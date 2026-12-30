@@ -60,6 +60,7 @@ function submit(form, build) {
 submit($('form-guest'), (f) => ({ t: 'guest', name: f.get('name') }));
 submit($('form-admin'), (f) => ({ t: 'login', user: f.get('user'), password: f.get('password') }));
 
+let statusTimer = null;
 const handlers = {
   welcome(m) {
     $('form-admin').reset();
@@ -71,7 +72,12 @@ const handlers = {
   invite(m) { screen?.setInvite?.(m); },
   rejected(m) { screen?.onRejected?.(m.game); },
   expired() { screen = null; show('entry'); showStatus(null); },
-  error(m) { screen ? showStatus(m.message) : showError(m.message); },
+  error(m) {
+    if (!screen) return showError(m.message);
+    showStatus(m.message);
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => showStatus(null), 4000);
+  },
   bye(m) {
     if (!m.reason) return location.reload();
     screen = null;

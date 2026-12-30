@@ -10,6 +10,7 @@ import { RoomError } from './room.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 const MAX_MSG_PER_SECOND = 40;
+const MIN_GAP_MS = 40; // como mucho, 25 envíos por segundo
 
 export function createApp({ room, admin }) {
   const server = http.createServer(serveStatic);
@@ -24,19 +25,28 @@ export function createApp({ room, admin }) {
 
   const send = (ws, msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
 
-  // Junta los cambios del mismo instante en un solo envío.
+  // Junta los cambios seguidos en un solo envío y a cada pantalla solo le manda lo
+  // que cambia para ella: un minijuego de pulsar rápido no satura los móviles.
   let queued = false;
+  let lastSent = 0;
+  function sendState(ws, view) {
+    const text = JSON.stringify({ t: 'state', ...view });
+    if (ws.lastState === text || ws.readyState !== ws.OPEN) return;
+    ws.lastState = text;
+    ws.send(text);
+  }
   function broadcast() {
     if (queued) return;
     queued = true;
-    setImmediate(() => {
+    setTimeout(() => {
       queued = false;
-      for (const [id, ws] of sockets) send(ws, { t: 'state', ...room.viewForPlayer(id) });
+      lastSent = Date.now();
+      for (const [id, ws] of sockets) sendState(ws, room.viewForPlayer(id));
       if (hosts.size) {
-        const view = { t: 'state', ...room.viewForHost() };
-        for (const ws of hosts) send(ws, view);
+        const view = room.viewForHost();
+        for (const ws of hosts) sendState(ws, view);
       }
-    });
+    }, Math.max(0, lastSent + MIN_GAP_MS - Date.now()));
   }
 
   function joinPlayer(ws, player) {

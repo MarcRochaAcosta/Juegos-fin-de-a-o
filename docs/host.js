@@ -60,14 +60,15 @@ export function createHost(root, { net }) {
 
   function buildRequests(asking, state) {
     if (!asking.length) return null;
+    const gameOf = (p) => state.games.find((g) => g.id === p.request) ?? {};
     return h('div', { class: 'ticket' },
       h('div', { class: 'row between' },
         h('h2', {}, asking.length === 1 ? 'Alguien quiere entrar' : `${asking.length} personas quieren entrar`),
-        asking.length > 1 && h('button', { class: 'primary', onclick: () => act('acceptAll') }, 'Aceptar a todos')),
+        asking.length > 1 && asking.some((p) => !gameOf(p).full) && h('button', { class: 'primary', onclick: () => act('acceptAll') }, 'Aceptar a todos')),
       h('ul', {}, asking.map((p) => h('li', {},
         dot(p),
-        h('span', { class: 'name' }, h('strong', {}, p.name), ` quiere jugar a ${state.games.find((g) => g.id === p.request)?.name}`),
-        h('button', { class: 'primary', onclick: () => act('accept', { id: p.id }) }, 'Aceptar'),
+        h('span', { class: 'name' }, h('strong', {}, p.name), ` quiere jugar a ${gameOf(p).name}`, gameOf(p).full && h('small', {}, ` Está lleno: ${gameOf(p).max} como mucho.`)),
+        h('button', { class: 'primary', disabled: Boolean(gameOf(p).full), onclick: () => act('accept', { id: p.id }) }, 'Aceptar'),
         h('button', { onclick: () => act('reject', { id: p.id }) }, 'Rechazar')))));
   }
 
@@ -79,7 +80,7 @@ export function createHost(root, { net }) {
         h('h3', {}, g.name),
         h('p', { class: 'muted' }, g.description),
         inside.length
-          ? h('p', { class: 'chips' }, inside.map((p) => h('span', { class: p.online ? 'chip' : 'chip off' }, dot(p), p.name)))
+          ? h('p', { class: 'chips' }, h('span', { class: 'chip muted' }, `${inside.length} de ${g.max}`), inside.map((p) => h('span', { class: p.online ? 'chip' : 'chip off' }, dot(p), p.name)))
           : h('p', { class: 'chips muted' }, 'Todavía no hay nadie dentro.'),
         inside.length > 0 && h('button', { class: 'primary', onclick: () => open(g.id) }, 'Ver partida'));
     });
@@ -136,12 +137,14 @@ export function createHost(root, { net }) {
     if (asking.some((p) => !knocking.has(p.id))) sound.knock();
     knocking = new Set(asking.map((p) => p.id));
     requests.hidden = !asking.length;
-    paint(requests, asking, () => buildRequests(asking, state));
+    paint(requests, [asking, state.games.map((g) => g.full)], () => buildRequests(asking, state));
 
     if (openGame && !state.tables[openGame]) openGame = null;
     games.hidden = Boolean(openGame);
     table.hidden = !openGame;
     root.classList.toggle('playing', Boolean(openGame));
+    // Un juego puede pedir la pantalla entera mientras se juega.
+    root.classList.toggle('wide', Boolean(openGame && state.tables[openGame].wide));
     if (openGame) {
       closeShowcase();
       const game = state.games.find((g) => g.id === openGame);

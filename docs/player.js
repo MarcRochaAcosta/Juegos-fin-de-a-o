@@ -20,6 +20,14 @@ export function createPlayer(root, { net, me }) {
     me: { id: me, isAdmin: false }, serverNow: net.serverNow, send: (action) => net.send({ t: 'action', action }),
   }));
 
+  // Mientras se juega, la pantalla del móvil no se apaga sola.
+  let awake = null;
+  async function keepAwake() {
+    if (!last?.game || document.hidden || (awake && !awake.released)) return;
+    try { awake = await navigator.wakeLock?.request('screen'); } catch { /* sin batería o sin permiso: da igual */ }
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+
   let rejected = null; // último juego al que no le han dejado entrar
   let last = null;
   let myScore = null;
@@ -45,10 +53,10 @@ export function createPlayer(root, { net, me }) {
             h('h3', {}, g.name),
             h('p', { class: 'muted' }, g.description),
             rejected === g.id && h('p', { class: 'error' }, 'Marc no te ha dejado entrar esta vez.'),
-            inside > 0 && h('p', { class: 'inside' }, inside === 1 ? '1 persona dentro' : `${inside} personas dentro`)),
+            inside > 0 && h('p', { class: 'inside' }, g.full ? `Lleno: ya son ${inside}` : `${inside} de ${g.max} dentro`)),
           mine
             ? h('button', { onclick: () => net.send({ t: 'cancel' }) }, 'Cancelar')
-            : h('button', { class: 'primary', onclick: () => { rejected = null; net.send({ t: 'request', game: g.id }); } }, 'Pedir entrar'));
+            : h('button', { class: 'primary', disabled: g.full, onclick: () => { rejected = null; net.send({ t: 'request', game: g.id }); } }, g.full ? 'Lleno' : 'Pedir entrar'));
         return mine ? bulbs(card, { gap: 27, inset: 12 }) : card;
       }),
     ];
@@ -71,8 +79,11 @@ export function createPlayer(root, { net, me }) {
       game.hidden = !state.game;
       if (state.game) {
         rejected = null;
+        keepAwake();
         stage.show(state.game.id, state.game.state, state.players.filter((p) => p.gameId === state.game.id));
       } else {
+        awake?.release?.().catch(() => {});
+        awake = null;
         stage.clear();
         paint(lobby, [state.games, state.request, rejected, state.players.map((p) => p.gameId)], () => buildLobby(state));
       }

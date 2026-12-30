@@ -1,4 +1,6 @@
 // Taller 3D: motor, luz de plató y los objetos de cada juego.
+import { muestraTablero } from './piezas.js';
+
 let ready = null;
 export function loadThree() {
   ready ??= new Promise((ok, no) => {
@@ -62,12 +64,12 @@ export function lights(T, scene, { size = 4, map = 1024 } = {}) {
   return key;
 }
 
-const metal = (T, color, rough = 0.2) => new T.MeshStandardMaterial({ color, metalness: 1, roughness: rough });
-const lacquer = (T, color, rough = 0.28) => new T.MeshPhysicalMaterial({ color, metalness: 0, roughness: rough, clearcoat: 1, clearcoatRoughness: 0.08 });
+export const metal = (T, color, rough = 0.2) => new T.MeshStandardMaterial({ color, metalness: 1, roughness: rough });
+export const lacquer = (T, color, rough = 0.28) => new T.MeshPhysicalMaterial({ color, metalness: 0, roughness: rough, clearcoat: 1, clearcoatRoughness: 0.08 });
 export const GOLD = '#f0b23e';
 
 let glow = null;
-function glowTexture(T) {
+export function glowTexture(T) {
   if (glow) return glow;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d');
@@ -320,6 +322,7 @@ export function prop(T, id) {
   }
   if (id === 'headbanz') { const g = headband(T); g.userData.sway = 0.55; return g; }
   if (id === 'pulsador') return buzzer(T);
+  if (id === 'tablero') return muestraTablero(T);
   return star(T);
 }
 

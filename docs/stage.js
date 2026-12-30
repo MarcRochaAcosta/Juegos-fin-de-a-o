@@ -22,7 +22,9 @@ export function createStage(root, options) {
       try {
         const game = await import(`./games/${id}.js`);
         if (mounted !== slot) return; // se cambió de juego mientras cargaba
-        slot.ui = game.mount(el, options(id));
+        const ui = await game.mount(el, options(id));
+        if (mounted !== slot) return ui.unmount?.();
+        slot.ui = ui;
       } catch (err) {
         console.error(err);
         el.textContent = 'No se ha podido cargar el juego. Recarga la página.';

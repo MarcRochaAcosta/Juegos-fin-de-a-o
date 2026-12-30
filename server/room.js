@@ -3,8 +3,11 @@
 // los móviles solo envían acciones y pintan lo que reciben.
 import { randomUUID } from 'node:crypto';
 
-const COLORS = ['#8fce5a', '#c9a2ff', '#ffd166', '#ff8fa3', '#6fd3e8', '#ffb067', '#b8e986', '#e29bff', '#7fb4ff', '#f7e27a'];
-export const MAX_PLAYERS = 40;
+// Diez colores fáciles de distinguir, uno por plaza de cada juego.
+const COLORS = ['#8fce5a', '#b98cff', '#ffd23f', '#ff7d9c', '#4fd0e6', '#ff9440', '#f4ead6', '#6f9bff', '#c99368', '#ff6fe0'];
+export const MAX_PLAYERS = 40; // en la sala
+export const MAX_IN_GAME = 10; // dentro de cada juego
+const AWAY_MS = 60_000; // con el juego lleno, quien lleva más de esto fuera cede su plaza
 const MAX_HOSTS = 5; // sesiones de admin recordadas
 
 export const cleanName = (raw) =>
@@ -21,14 +24,13 @@ export class Room {
   constructor({ games, saved = null, onChange = () => {} }) {
     this.games = games;
     this.onChange = onChange;
-    this.players = new Map(); // id -> { id, token, name, color, score, online, gameId, request }
+    this.players = new Map(); // id -> { id, token, name, color, score, online, awaySince, gameId, request }
     this.tables = new Map(); // idJuego -> { instance }
     this.hostTokens = saved?.hostTokens ?? [];
-    this.nextColor = saved?.nextColor ?? 0;
     for (const p of saved?.players ?? []) {
       if (p.isAdmin) continue; // formato antiguo
       const known = (id) => (games.has(id) ? id : null);
-      this.players.set(p.id, { ...p, online: false, gameId: known(p.gameId), request: known(p.request) });
+      this.players.set(p.id, { ...p, online: false, awaySince: Date.now(), gameId: known(p.gameId), request: known(p.request) });
     }
     for (const p of this.players.values()) if (p.gameId) this.#table(p.gameId);
   }
@@ -52,11 +54,17 @@ export class Room {
     if (this.players.size >= MAX_PLAYERS) throw new RoomError('La sala está llena.');
     const player = {
       id: randomUUID().slice(0, 8), token: randomUUID(), name,
-      color: COLORS[this.nextColor++ % COLORS.length], score: 0, online: false, gameId: null, request: null,
+      color: this.#freeColor(), score: 0, online: false, awaySince: Date.now(), gameId: null, request: null,
     };
     this.players.set(player.id, player);
     this.onChange();
     return player;
+  }
+
+  // El color que menos gente lleva ahora mismo.
+  #freeColor() {
+    const uses = (c) => [...this.players.values()].filter((p) => p.color === c).length;
+    return COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
   }
 
   byToken(token) {
@@ -67,6 +75,7 @@ export class Room {
     const p = this.players.get(id);
     if (!p) return;
     p.online = online;
+    p.awaySince = online ? null : Date.now();
     if (online && p.gameId) this.tables.get(p.gameId)?.instance.onJoin?.(id);
     this.onChange();
   }
@@ -83,6 +92,7 @@ export class Room {
     const p = this.players.get(id);
     if (!p || p.gameId) return;
     if (!this.games.has(gameId)) throw new RoomError('Ese juego no existe.');
+    if (this.#full(gameId)) throw new RoomError(`Ese juego ya está lleno: son ${MAX_IN_GAME} como mucho.`);
     p.request = gameId;
     this.onChange();
   }
@@ -99,13 +109,16 @@ export class Room {
   accept(id) {
     const p = this.players.get(id);
     if (!p?.request) return;
+    if (this.#full(p.request)) throw new RoomError(`No cabe nadie más: son ${MAX_IN_GAME} por juego como mucho.`);
+    if (this.#members(p.request).length >= MAX_IN_GAME) this.leaveGame(this.#absent(p.request).id);
     p.gameId = p.request;
     p.request = null;
     const table = this.#table(p.gameId);
     if (p.online) table.instance.onJoin?.(id);
     this.onChange();
   }
-  acceptAll() { for (const p of this.players.values()) this.accept(p.id); }
+  // Entran todos los que quepan; el resto sigue esperando.
+  acceptAll() { for (const p of this.players.values()) if (p.request && !this.#full(p.request)) this.accept(p.id); }
 
   leaveGame(id) {
     const p = this.players.get(id);
@@ -118,6 +131,10 @@ export class Room {
   }
 
   /* ---------- Partidas ---------- */
+  #absent(gameId) {
+    return this.#members(gameId).filter((p) => !p.online && Date.now() - p.awaySince > AWAY_MS).sort((a, b) => a.awaySince - b.awaySince)[0];
+  }
+  #full(gameId) { return this.#members(gameId).length >= MAX_IN_GAME && !this.#absent(gameId); }
   #members(gameId) { return [...this.players.values()].filter((p) => p.gameId === gameId); }
 
   #table(gameId) {
@@ -167,13 +184,13 @@ export class Room {
   }
 
   /* ---------- Lo que ve cada uno ---------- */
-  #games() { return [...this.games.values()].map(({ id, name, description }) => ({ id, name, description })); }
+  #games() { return [...this.games.values()].map(({ id, name, description }) => ({ id, name, description, max: MAX_IN_GAME, full: this.#full(id) })); }
 
   viewForPlayer(id) {
     const me = this.players.get(id);
     const table = me?.gameId && this.tables.get(me.gameId);
     return {
-      players: [...this.players.values()].map(({ token, request, ...visible }) => visible),
+      players: [...this.players.values()].map(({ token, request, awaySince, ...visible }) => visible),
       games: this.#games(),
       request: me?.request ?? null,
       game: table ? { id: me.gameId, state: table.instance.view(id) } : null,
@@ -182,7 +199,7 @@ export class Room {
   // La pantalla del PC la ve todo el mundo: view(null) no debe incluir secretos.
   viewForHost() {
     return {
-      players: [...this.players.values()].map(({ token, ...visible }) => visible),
+      players: [...this.players.values()].map(({ token, awaySince, ...visible }) => visible),
       games: this.#games(),
       tables: Object.fromEntries([...this.tables].map(([id, t]) => [id, t.instance.view(null)])),
     };
@@ -190,8 +207,8 @@ export class Room {
 
   toJSON() {
     return {
-      nextColor: this.nextColor, hostTokens: this.hostTokens,
-      players: [...this.players.values()].map(({ online, ...p }) => p),
+      hostTokens: this.hostTokens,
+      players: [...this.players.values()].map(({ online, awaySince, ...p }) => p),
     };
   }
 }

@@ -285,6 +285,17 @@ input:focus { border-color: var(--red); }
 .hb-wall { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 22px; perspective: 1600px; }
 .hb-wall:not(:has(li:nth-child(4))) li { width: clamp(200px, 30%, 330px); }
 .hb-wall li { width: clamp(170px, calc(25% - 17px), 300px); align-content: start; display: grid; gap: 12px; justify-items: center; text-align: center; animation: rise 560ms var(--i) var(--out) backwards; }
+/* Con 9 o 10 personas: cinco por fila y tarjetas más bajas, para que quepan sin bajar la página. */
+.hb-wall:has(li:nth-child(9)) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 16px; }
+.hb-wall:has(li:nth-child(9)) li { width: 100%; min-width: 0; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.hb-wall:has(li:nth-child(9)) .who { font-size: clamp(1rem, 1.25vw, 1.4rem); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-wall:has(li:nth-child(9)) .hb-flip { aspect-ratio: auto; height: clamp(168px, calc(50vh - 318px), 330px); }
+.hb-wall:has(li:nth-child(9)) button { padding-inline: 6px; font-size: 0.95rem; white-space: nowrap; }
+.hb-wall:has(li:nth-child(9)) .hb-side.front b { font-size: clamp(4rem, 13vh, 7rem); }
+.hb-wall:has(li:nth-child(9)) .hb-side { padding: 16px 14px; gap: 4px; }
+.hb-wall:has(li:nth-child(9)) .hb-side.back h3 { font-size: clamp(1rem, 1.25vw, 1.4rem); line-height: 1.05; }
+.hb-wall:has(li:nth-child(9)) .hb-side.back p { font-size: clamp(0.8rem, 0.95vw, 1rem); line-height: 1.15; }
+.hb-wall:has(li:nth-child(9)) .hb-side.back strong { font-size: clamp(1.05rem, 1.35vw, 1.6rem); white-space: nowrap; }
 .hb-flip { position: relative; width: 100%; aspect-ratio: 5 / 6.4; transform-style: preserve-3d; transition: transform 900ms var(--in-out); }
 .hb-wall .open .hb-flip { transform: rotateY(180deg); }
 .hb-side { position: absolute; inset: 0; border-radius: 22px; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 26px 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 18px 30px rgb(8 0 2 / 0.42); }

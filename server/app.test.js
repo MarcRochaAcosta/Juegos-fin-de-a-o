@@ -168,3 +168,26 @@ test('bloquea tras cinco contraseñas incorrectas', async () => {
   c.send({ t: 'login', user: 'Jefe', password: 'clave-de-prueba' });
   await c.until((m) => m.t === 'error' && m.message.startsWith('Demasiados'));
 });
+
+test('en cada juego caben 10; quien lleva rato fuera cede su plaza', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const sala = new Room({ games });
+  const gente = Array.from({ length: 12 }, (_, i) => {
+    const p = sala.addGuest(`J${i}`);
+    sala.setOnline(p.id, true);
+    return p;
+  });
+  assert.equal(new Set(gente.slice(0, 10).map((p) => p.color)).size, 10);
+  for (const p of gente) sala.request(p.id, 'bingo');
+  sala.acceptAll();
+  assert.equal(gente.filter((p) => p.gameId === 'bingo').length, 10);
+  assert.equal(sala.viewForHost().games.find((g) => g.id === 'bingo').full, true);
+  assert.throws(() => sala.accept(gente[10].id), /10/);
+  // Un móvil bloqueado un momento no pierde su sitio; uno que se fue hace rato, sí.
+  sala.setOnline(gente[3].id, false);
+  assert.throws(() => sala.accept(gente[10].id));
+  t.mock.timers.tick(61_000);
+  sala.accept(gente[10].id);
+  assert.equal(gente[10].gameId, 'bingo');
+  assert.equal(gente[3].gameId, null);
+});

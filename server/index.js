@@ -19,7 +19,14 @@ try { saved = JSON.parse(fs.readFileSync(ROOM_FILE, 'utf8')); } catch { /* prime
 
 let app;
 let saveTimer = null;
-const save = () => { clearTimeout(saveTimer); saveTimer = null; fs.writeFileSync(ROOM_FILE, JSON.stringify(room)); };
+let onDisk = '';
+const save = () => {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const text = JSON.stringify(room);
+  if (text !== onDisk) fs.writeFileSync(ROOM_FILE, text);
+  onDisk = text;
+};
 const room = new Room({
   games, saved,
   onChange() {
