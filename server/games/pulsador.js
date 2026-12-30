@@ -10,7 +10,7 @@ export default {
 
     return {
       onAction(player, action) {
-        if (action.type === 'press' && open && !presses.some((p) => p.id === player.id)) {
+        if (action.type === 'press' && player.id && open && !presses.some((p) => p.id === player.id)) {
           presses.push({ id: player.id, at: Date.now() });
         }
         if (!player.isAdmin) return;

@@ -82,6 +82,33 @@ label { display: grid; gap: 6px; font-weight: 600; }
   .room { grid-template-columns: 1fr 340px; gap: 24px 48px; }
   .bar { grid-column: 1 / -1; }
 }
+.game-pick button { flex: none; white-space: nowrap; }
+.game-pick.asked { outline: 3px solid var(--gold); }
+.inside { color: var(--grape); font-weight: 600; }
+
+/* Pantalla principal del PC */
+.host { padding: 16px 32px 40px; display: grid; gap: 28px 48px; max-width: 1500px; margin: 0 auto; }
+.host .bar strong { font-size: 1.3rem; font-weight: 800; }
+.host-main, .host-side { display: grid; gap: 28px; align-content: start; min-width: 0; }
+.requests { background: var(--gold); color: var(--night); border-radius: 20px; padding: 20px; display: grid; gap: 12px; }
+.requests ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.requests li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.requests .name { flex: 1 1 200px; font-size: 1.15rem; }
+.requests button { background: transparent; box-shadow: inset 0 0 0 2px var(--night); }
+.requests button.yes { background: var(--night); color: var(--grape); }
+.game-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.game-card { background: var(--skin); border-radius: 20px; padding: 20px; display: grid; gap: 12px; align-content: start; }
+.game-card h3 { margin: 0; font-size: 1.4rem; font-weight: 800; line-height: 1.1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.chip.off { opacity: 0.5; }
+.host .invite { justify-items: center; text-align: center; padding: 20px; border-radius: 20px; }
+.host .invite img { width: min(100%, 260px); border-radius: 14px; background: #fff; }
+.host .invite code { font-size: 0.95rem; color: var(--cream); font-family: inherit; font-weight: 600; }
+@media (min-width: 1000px) {
+  .host { grid-template-columns: 1fr 360px; }
+  .host .bar { grid-column: 1 / -1; }
+}
 
 /* Pulsador */
 .buzz { display: grid; justify-items: center; gap: 20px; }

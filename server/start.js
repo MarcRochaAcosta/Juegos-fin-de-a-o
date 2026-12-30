@@ -7,7 +7,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAdmin } from './auth.js';
-import { PAGES_URL, PORT, TUNNEL_FILE } from './config.js';
+import { PORT, TUNNEL_FILE } from './config.js';
 import { openTunnel } from './tunnel.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,7 +69,7 @@ if (!process.argv.includes('--local')) {
     },
     onReady(host) {
       fs.writeFileSync(TUNNEL_FILE, host);
-      console.log(`\n  ENLACE PARA TUS AMIGOS:\n  ${PAGES_URL}?s=${host}\n\n  (Si GitHub Pages fallara, también vale https://${host})\n\nDeja esta ventana abierta mientras juguéis.`);
+      console.log(`\n  ENLACE PARA TUS AMIGOS:\n  https://${host}\n\n  Pantalla principal, en este PC:  http://localhost:${PORT}\n\nDeja esta ventana abierta mientras juguéis.`);
     },
     onMissing: () => console.log('\nFalta cloudflared: de momento solo se puede jugar desde este PC.\nInstálalo con:  winget install --id Cloudflare.cloudflared\n'),
     onClose(reason) {

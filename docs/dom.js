@@ -8,7 +8,20 @@ export function h(tag, props = {}, ...children) {
     else if (typeof value === 'boolean') el.toggleAttribute(key, value);
     else el.setAttribute(key, value);
   }
-  el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  el.append(...clean(children));
   return el;
 }
+const clean = (children) => children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false);
+
 export const dot = (player) => h('span', { class: 'dot', style: `--c:${player.color}` });
+
+// Repinta una zona solo si sus datos han cambiado, para no perder un toque a medias.
+export function painter() {
+  const last = new Map();
+  return (zone, data, build) => {
+    const key = JSON.stringify(data);
+    if (last.get(zone) === key) return;
+    last.set(zone, key);
+    zone.replaceChildren(...clean([build()]));
+  };
+}

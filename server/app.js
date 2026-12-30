@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { DOCS_DIR, PAGES_URL, originAllowed } from './config.js';
+import qrcode from 'qrcode-generator';
+import { DOCS_DIR, originAllowed } from './config.js';
 import { LoginLimiter, checkAdmin } from './auth.js';
 import { RoomError } from './room.js';
 
@@ -17,11 +18,11 @@ export function createApp({ room, admin }) {
     verifyClient: ({ origin }) => originAllowed(origin),
   });
   const limiter = new LoginLimiter();
-  const sockets = new Map(); // playerId -> ws
-  let publicHost = null;
+  const sockets = new Map(); // idJugador -> ws
+  const hosts = new Set(); // pantallas principales abiertas
+  let invite = { link: null, qr: null };
 
   const send = (ws, msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
-  const inviteLink = () => (publicHost ? `${PAGES_URL}?s=${publicHost}` : null);
 
   // Junta los cambios del mismo instante en un solo envío.
   let queued = false;
@@ -30,14 +31,15 @@ export function createApp({ room, admin }) {
     queued = true;
     setImmediate(() => {
       queued = false;
-      for (const [id, ws] of sockets) {
-        const isAdmin = room.players.get(id)?.isAdmin;
-        send(ws, { t: 'state', now: Date.now(), ...room.viewFor(id), ...(isAdmin && { invite: inviteLink() }) });
+      for (const [id, ws] of sockets) send(ws, { t: 'state', ...room.viewForPlayer(id) });
+      if (hosts.size) {
+        const view = { t: 'state', ...room.viewForHost() };
+        for (const ws of hosts) send(ws, view);
       }
     });
   }
 
-  function join(ws, player) {
+  function joinPlayer(ws, player) {
     const old = sockets.get(player.id);
     if (old && old !== ws) {
       old.playerId = null;
@@ -46,8 +48,16 @@ export function createApp({ room, admin }) {
     }
     ws.playerId = player.id;
     sockets.set(player.id, ws);
-    send(ws, { t: 'welcome', you: player.id, token: player.token, isAdmin: player.isAdmin });
+    send(ws, { t: 'welcome', role: 'player', you: player.id, token: player.token });
     room.setOnline(player.id, true);
+  }
+
+  function joinHost(ws, token) {
+    ws.hostToken = token;
+    hosts.add(ws);
+    send(ws, { t: 'welcome', role: 'host', token });
+    send(ws, { t: 'invite', ...invite });
+    broadcast();
   }
 
   function drop(id, reason) {
@@ -55,51 +65,62 @@ export function createApp({ room, admin }) {
     if (!ws) return;
     sockets.delete(id);
     ws.playerId = null;
-    send(ws, { t: 'bye', reason });
+    send(ws, { t: 'bye', reason, forget: true });
     ws.close();
   }
 
-  const adminActions = {
-    start: (m) => room.startGame(m.game),
-    end: () => room.endGame(),
+  const hostActions = {
+    accept: (m) => room.accept(m.id),
+    acceptAll: () => room.acceptAll(),
+    reject: (m) => {
+      const game = room.reject(m.id);
+      if (game && sockets.has(m.id)) send(sockets.get(m.id), { t: 'rejected', game });
+    },
+    end: (m) => room.endGame(m.game),
+    action: (m) => room.hostAction(m.game, m.action),
     points: (m) => room.addPoints(m.id, m.points),
     resetScores: () => room.resetScores(),
-    kick: (m) => {
-      if (!room.players.has(m.id) || room.players.get(m.id).isAdmin) return;
-      room.remove(m.id);
-      drop(m.id, 'Marc te ha sacado de la sala.');
-    },
+    kick: (m) => { room.remove(m.id); drop(m.id, 'Marc te ha sacado de la sala.'); },
+  };
+  const playerActions = {
+    request: (id, m) => room.request(id, m.game),
+    cancel: (id) => room.cancelRequest(id),
+    leaveGame: (id) => room.leaveGame(id),
+    action: (id, m) => room.action(id, m.action),
+    leave: (id) => { drop(id, null); room.remove(id); },
   };
 
   function handle(ws, m) {
     if (m.t === 'ping') return send(ws, { t: 'pong', sent: m.sent, now: Date.now() });
 
-    if (!ws.playerId) {
-      if (m.t === 'resume') {
-        const player = room.byToken(m.token);
-        return player ? join(ws, player) : send(ws, { t: 'expired' });
-      }
-      if (m.t === 'guest') return join(ws, room.addGuest(m.name));
-      if (m.t === 'login') {
-        if (limiter.blocked(ws.ip)) throw new RoomError('Demasiados intentos. Espera un minuto.');
-        if (!checkAdmin(admin, m.user, m.password)) {
-          limiter.fail(ws.ip);
-          throw new RoomError('Usuario o contraseña incorrectos.');
-        }
-        limiter.reset(ws.ip);
-        return join(ws, room.addAdmin());
+    if (ws.playerId) {
+      if (Object.hasOwn(playerActions, m.t)) playerActions[m.t](ws.playerId, m);
+      return;
+    }
+    if (ws.hostToken) {
+      if (m.t === 'host' && Object.hasOwn(hostActions, m.do)) hostActions[m.do](m);
+      if (m.t === 'leave') {
+        room.removeHost(ws.hostToken);
+        send(ws, { t: 'bye', reason: null, forget: true });
+        ws.close();
       }
       return;
     }
 
-    if (m.t === 'action') return room.action(ws.playerId, m.action);
-    if (m.t === 'leave') {
-      const player = room.players.get(ws.playerId);
-      drop(player.id, null);
-      return player.isAdmin ? room.setOnline(player.id, false) : room.remove(player.id);
+    if (m.t === 'resume') {
+      if (room.isHostToken(m.token)) return joinHost(ws, m.token);
+      const player = room.byToken(m.token);
+      return player ? joinPlayer(ws, player) : send(ws, { t: 'expired' });
     }
-    if (m.t === 'admin' && room.players.get(ws.playerId)?.isAdmin && Object.hasOwn(adminActions, m.do)) {
-      adminActions[m.do](m);
+    if (m.t === 'guest') return joinPlayer(ws, room.addGuest(m.name));
+    if (m.t === 'login') {
+      if (limiter.blocked(ws.ip)) throw new RoomError('Demasiados intentos. Espera un minuto.');
+      if (!checkAdmin(admin, m.user, m.password)) {
+        limiter.fail(ws.ip);
+        throw new RoomError('Usuario o contraseña incorrectos.');
+      }
+      limiter.reset(ws.ip);
+      joinHost(ws, room.addHost());
     }
   }
 
@@ -127,6 +148,7 @@ export function createApp({ room, admin }) {
       }
     });
     ws.on('close', () => {
+      hosts.delete(ws);
       if (ws.playerId && sockets.get(ws.playerId) === ws) {
         sockets.delete(ws.playerId);
         room.setOnline(ws.playerId, false);
@@ -146,9 +168,21 @@ export function createApp({ room, admin }) {
 
   return {
     server, broadcast,
-    setPublicHost(host) { publicHost = host; broadcast(); },
+    setPublicHost(host) {
+      const link = host ? `https://${host}` : null;
+      if (link === invite.link) return;
+      invite = { link, qr: link && qrSvg(link) };
+      for (const ws of hosts) send(ws, { t: 'invite', ...invite });
+    },
     close() { for (const ws of wss.clients) ws.terminate(); wss.close(); server.close(); },
   };
+}
+
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 8, margin: 16, scalable: true });
 }
 
 function serveStatic(req, res) {

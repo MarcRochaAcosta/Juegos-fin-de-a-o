@@ -12,7 +12,7 @@ const open = [];
 before(async () => {
   const salt = randomBytes(16).toString('hex');
   const admin = { user: 'Jefe', salt, hash: scryptSync('clave-de-prueba', salt, 32).toString('hex') };
-  room = new Room({ games, adminName: 'Jefe', onChange: () => app?.broadcast() });
+  room = new Room({ games, onChange: () => app?.broadcast() });
   app = createApp({ room, admin });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   port = app.server.address().port;
@@ -55,48 +55,72 @@ test('rechaza webs desconocidas', async () => {
   await assert.rejects(client('https://otra-web.com'));
 });
 
-test('nombres: vacío, repetido y reservado', async () => {
+test('nombres: vacío y repetido', async () => {
   await guest('Lucía');
-  for (const name of ['  ', 'lucia', 'JEFE', null]) {
+  for (const name of ['  ', 'lucia', null]) {
     const c = await client();
     c.send({ t: 'guest', name });
     assert.ok((await c.until((m) => m.t === 'error')).message);
   }
 });
 
-test('partida completa sincronizada entre admin y dos invitados', async () => {
-  const [a, b, admin] = [await guest('Ana'), await guest('Bea'), await boss()];
-  assert.equal(admin.me.isAdmin, true);
-  admin.send({ t: 'admin', do: 'start', game: 'pulsador' });
-  await Promise.all([a, b].map((c) => c.until((m) => m.game?.id === 'pulsador')));
-  admin.send({ t: 'action', action: { type: 'open' } });
-  await a.until((m) => m.game?.state.open);
+test('pedir permiso, aceptar y jugar en partidas distintas a la vez', async () => {
+  const [a, b, c, host] = [await guest('Ana'), await guest('Bea'), await guest('Caro'), await boss()];
+  assert.equal(host.me.role, 'host');
+  a.send({ t: 'request', game: 'pulsador' });
+  b.send({ t: 'request', game: 'pulsador' });
+  c.send({ t: 'request', game: 'headbanz' });
+  await host.until((m) => m.players?.filter((p) => p.request).length === 3);
+  assert.equal(room.tables.size, 0, 'nadie entra sin permiso');
+
+  host.send({ t: 'host', do: 'acceptAll' });
+  await a.until((m) => m.game?.id === 'pulsador');
+  await c.until((m) => m.game?.id === 'headbanz');
+
+  host.send({ t: 'host', do: 'action', game: 'pulsador', action: { type: 'open' } });
+  await b.until((m) => m.game?.state.open);
   b.send({ t: 'action', action: { type: 'press' } });
-  await a.until((m) => m.game?.state.presses.length === 1);
+  await a.until((m) => m.game?.state.presses?.length === 1);
   a.send({ t: 'action', action: { type: 'press' } });
-  const s = await b.until((m) => m.game?.state.presses.length === 2);
+  const s = await b.until((m) => m.game?.state.presses?.length === 2);
   assert.deepEqual(s.game.state.presses.map((p) => p.id), [b.me.you, a.me.you]);
-  admin.send({ t: 'action', action: { type: 'correct' } });
+  host.send({ t: 'host', do: 'action', game: 'pulsador', action: { type: 'correct' } });
   await a.until((m) => m.players?.find((p) => p.name === 'Bea')?.score === 1);
-  admin.send({ t: 'admin', do: 'end' });
+
+  host.send({ t: 'host', do: 'end', game: 'pulsador' });
   await a.next((m) => m.t === 'state' && m.game === null);
+  assert.equal(room.players.get(c.me.you).gameId, 'headbanz', 'la otra partida sigue');
 });
 
-test('un invitado no puede usar las acciones de admin', async () => {
+test('rechazar avisa al jugador y no le deja entrar', async () => {
+  const [c, host] = [await guest('Rita'), await boss()];
+  c.send({ t: 'request', game: 'headbanz' });
+  await host.until((m) => m.players?.some((p) => p.name === 'Rita' && p.request));
+  host.send({ t: 'host', do: 'reject', id: c.me.you });
+  assert.equal((await c.until((m) => m.t === 'rejected')).game, 'headbanz');
+  assert.equal(room.players.get(c.me.you).gameId, null);
+});
+
+test('un invitado no puede aceptarse, puntuarse ni jugar sin permiso', async () => {
   const c = await guest('Curioso');
-  c.send({ t: 'admin', do: 'points', id: c.me.you, points: 99 });
-  c.send({ t: 'admin', do: 'start', game: 'pulsador' });
+  c.send({ t: 'request', game: 'pulsador' });
+  c.send({ t: 'host', do: 'acceptAll' });
+  c.send({ t: 'host', do: 'points', id: c.me.you, points: 99 });
+  c.send({ t: 'action', action: { type: 'press' } });
   c.send({ t: 'ping', sent: 1 });
   await c.until((m) => m.t === 'pong');
-  assert.equal(room.players.get(c.me.you).score, 0);
-  assert.equal(room.game, null);
+  const me = room.players.get(c.me.you);
+  assert.deepEqual([me.score, me.gameId], [0, null]);
 });
 
 test('al reconectar conserva puntos, y nadie ve los tokens', async () => {
-  const c = await guest('Dani');
+  const [c, host] = [await guest('Dani'), await boss()];
   room.addPoints(c.me.you, 3);
-  const s = await c.until((m) => m.players?.find((p) => p.name === 'Dani')?.score === 3);
-  assert.ok(!JSON.stringify(s).includes(c.me.token));
+  const isDani = (m) => m.players?.find((p) => p.name === 'Dani')?.score === 3;
+  for (const s of [await c.until(isDani), await host.until(isDani)]) {
+    assert.ok(!JSON.stringify(s).includes(c.me.token));
+    assert.ok(!JSON.stringify(s).includes(host.me.token));
+  }
   c.ws.terminate();
   const again = await client();
   again.send({ t: 'resume', token: c.me.token });
@@ -105,12 +129,37 @@ test('al reconectar conserva puntos, y nadie ve los tokens', async () => {
 });
 
 test('el invitado expulsado sale y no puede volver con su sesión', async () => {
-  const [c, admin] = [await guest('Eva'), await boss()];
-  admin.send({ t: 'admin', do: 'kick', id: c.me.you });
+  const [c, host] = [await guest('Eva'), await boss()];
+  host.send({ t: 'host', do: 'kick', id: c.me.you });
   await c.until((m) => m.t === 'bye');
   const again = await client();
   again.send({ t: 'resume', token: c.me.token });
   await again.until((m) => m.t === 'expired');
+});
+
+test('cerrar la sesión de admin invalida su token; la pantalla recibe enlace y QR', async () => {
+  const host = await boss();
+  app.setPublicHost('algo.trycloudflare.com');
+  const inv = await host.until((m) => m.t === 'invite' && m.link);
+  assert.equal(inv.link, 'https://algo.trycloudflare.com');
+  assert.match(inv.qr, /^<svg/);
+  host.send({ t: 'leave' });
+  await host.until((m) => m.t === 'bye');
+  const again = await client();
+  again.send({ t: 'resume', token: host.me.token });
+  await again.until((m) => m.t === 'expired');
+});
+
+test('tras reiniciar el servidor, cada uno sigue en su partida', () => {
+  const r1 = new Room({ games });
+  const p = r1.addGuest('Nil');
+  r1.request(p.id, 'headbanz');
+  r1.accept(p.id);
+  const token = r1.addHost();
+  const r2 = new Room({ games, saved: JSON.parse(JSON.stringify(r1)) });
+  assert.ok(r2.isHostToken(token));
+  r2.setOnline(p.id, true);
+  assert.equal(r2.viewForPlayer(p.id).game.state.cards.length, 1);
 });
 
 test('bloquea tras cinco contraseñas incorrectas', async () => {

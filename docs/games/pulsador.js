@@ -16,7 +16,8 @@ export function mount(root, { me, send }) {
   const correct = h('button', { onclick: () => send({ type: 'correct' }) }, 'Acierto: +1');
   const wrong = h('button', { onclick: () => send({ type: 'wrong' }) }, 'Fallo: pasa turno');
 
-  root.append(h('div', { class: 'buzz' }, title, button, order,
+  // La pantalla principal maneja la ronda, pero no pulsa.
+  root.append(h('div', { class: 'buzz' }, title, me.id && button, order,
     me.isAdmin && h('div', { class: 'row' }, open, correct, wrong)));
 
   return {

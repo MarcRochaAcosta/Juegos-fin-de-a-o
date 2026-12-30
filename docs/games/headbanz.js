@@ -1,5 +1,5 @@
 // Pantalla del Headbanz: arriba tu carta tapada, debajo las de los demás.
-import { h } from '../dom.js';
+import { h, painter } from '../dom.js';
 
 const PLACES = ['¡Primer acierto!', '¡Segundo acierto!'];
 const pts = (n) => `+${n} ${n === 1 ? 'punto' : 'puntos'}`;
@@ -11,14 +11,7 @@ export function mount(root, { me, send }) {
   const adminZone = h('div');
   root.append(h('div', { class: 'hb' }, claimZone, mineZone, adminZone, othersZone));
 
-  // Repinta una zona solo si cambia, para no perder un toque a medias.
-  const last = new Map();
-  function paint(zone, data, build) {
-    const key = JSON.stringify(data);
-    if (last.get(zone) === key) return;
-    last.set(zone, key);
-    zone.replaceChildren(...[build()].flat().filter(Boolean));
-  }
+  const paint = painter();
 
   function buildMine(card, waiting, color) {
     if (!card) return h('p', { class: 'muted' }, 'Repartiendo tu personaje…');
@@ -45,6 +38,11 @@ export function mount(root, { me, send }) {
   }
 
   function buildClaim(card, player) {
+    // La pantalla principal no sabe el personaje: deciden los demás jugadores.
+    if (!card.name) {
+      return h('div', { class: 'hb-verdict' }, h('h2', {}, `¡${player.name} cree que lo tiene!`),
+        h('p', {}, 'Que lo diga en voz alta. Los demás, contestad en el móvil.'));
+    }
     const judge = (ok) => () => send({ type: 'judge', id: card.id, ok });
     return h('div', { class: 'hb-verdict' },
       h('p', {}, `${player.name} cree que lo tiene. ¿Ha dicho…?`),
@@ -56,15 +54,17 @@ export function mount(root, { me, send }) {
 
   function buildOthers(cards, playerOf) {
     if (!cards.length) return h('p', { class: 'muted' }, 'Aún no hay nadie más. Hacen falta al menos dos para jugar.');
-    return [h('h2', {}, 'Los demás'), h('ul', { class: 'hb-cards' }, cards.map((card) => {
+    return [me.id && h('h2', {}, 'Los demás'), h('ul', { class: 'hb-cards' }, cards.map((card) => {
       const player = playerOf(card.id);
       const note = card.status === 'guessed' ? `Acertó, ${pts(card.points)}`
         : card.status === 'passed' ? 'Se ha rendido'
           : player.online ? null : 'Desconectado';
       return h('li', { class: card.status === 'playing' && player.online ? '' : 'done', style: `--c:${player.color}` },
         h('span', { class: 'hb-owner' }, player.name, note && ` · ${note}`),
-        h('strong', {}, card.name),
-        h('span', { class: 'hb-who' }, card.who));
+        h('strong', {}, card.name ?? '¿…?'),
+        card.name
+          ? h('span', { class: 'hb-who' }, card.who)
+          : h('span', { class: 'hb-who' }, card.misses ? `Adivinando, ${card.misses} ${card.misses === 1 ? 'fallo' : 'fallos'}` : 'Adivinando…'));
     }))];
   }
 
@@ -79,7 +79,7 @@ export function mount(root, { me, send }) {
       const color = byId.get(me.id)?.color;
 
       paint(claimZone, claim ?? null, () => (claim ? buildClaim(claim, byId.get(claim.id)) : null));
-      paint(mineZone, [mine ?? null, waiting, color], () => buildMine(mine, waiting, color));
+      if (me.id) paint(mineZone, [mine ?? null, waiting, color], () => buildMine(mine, waiting, color));
       paint(othersZone, [others, others.map((c) => [byId.get(c.id).name, byId.get(c.id).online])], () => buildOthers(others, (id) => byId.get(id)));
       paint(adminZone, state.finished, () => {
         if (!me.isAdmin) return state.finished ? h('p', { class: 'muted hb-center' }, 'Ronda terminada. Marc reparte la siguiente.') : null;

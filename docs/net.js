@@ -46,7 +46,7 @@ export function connect({ onMessage, onStatus }) {
       }
       if (m.t === 'welcome') store.set('token', m.token);
       if (m.t === 'expired') store.set('token', null);
-      if (m.t === 'bye') stopped = true;
+      if (m.t === 'bye') { stopped = true; if (m.forget) store.set('token', null); }
       onMessage(m);
     };
     socket.onclose = () => {
@@ -72,6 +72,9 @@ export function connect({ onMessage, onStatus }) {
   return {
     send,
     serverNow: () => Date.now() + offset,
-    forget() { store.set('token', null); },
+    leave() {
+      store.set('token', null);
+      if (!send({ t: 'leave' })) location.reload();
+    },
   };
 }

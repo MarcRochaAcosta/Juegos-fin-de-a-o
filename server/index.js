@@ -21,7 +21,7 @@ let app;
 let saveTimer = null;
 const save = () => { clearTimeout(saveTimer); saveTimer = null; fs.writeFileSync(ROOM_FILE, JSON.stringify(room)); };
 const room = new Room({
-  games, saved, adminName: admin.user,
+  games, saved,
   onChange() {
     app?.broadcast();
     saveTimer ??= setTimeout(save, 500);

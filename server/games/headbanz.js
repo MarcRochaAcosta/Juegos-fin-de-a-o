@@ -83,7 +83,8 @@ export default {
           claims: claims.map(([id]) => id),
           cards: [...cards].map(([id, { name, who, status, misses, place, points }]) => {
             // El secreto: tu personaje no sale del servidor mientras no lo adivines.
-            const hidden = id === viewer && status === 'playing';
+            // La pantalla principal (viewer null) tampoco los enseña: la ve todo el mundo.
+            const hidden = status === 'playing' && (id === viewer || viewer === null);
             return { id, status, misses, place, points, ...(!hidden && { name, who }) };
           }),
         };

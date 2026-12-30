@@ -1,50 +1,58 @@
-// La sala: jugadores, puntos y juego en curso. El servidor es el único que decide;
+// La sala: jugadores, peticiones para entrar y partidas en curso. Puede haber una
+// partida abierta de cada juego a la vez. El servidor es el único que decide;
 // los móviles solo envían acciones y pintan lo que reciben.
 import { randomUUID } from 'node:crypto';
 
 const COLORS = ['#8fce5a', '#c9a2ff', '#ffd166', '#ff8fa3', '#6fd3e8', '#ffb067', '#b8e986', '#e29bff', '#7fb4ff', '#f7e27a'];
 export const MAX_PLAYERS = 40;
+const MAX_HOSTS = 5; // sesiones de admin recordadas
 
 export const cleanName = (raw) =>
   typeof raw === 'string' ? raw.normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16).trim() : '';
 
 const sameName = (a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
 
+// Quien maneja la pantalla principal. No es un jugador: no tiene id ni puntos.
+const HOST = { id: null, name: 'Marc', isAdmin: true };
+
 export class RoomError extends Error {}
 
 export class Room {
-  constructor({ games, adminName = 'Admin', saved = null, onChange = () => {} }) {
+  constructor({ games, saved = null, onChange = () => {} }) {
     this.games = games;
-    this.adminName = adminName;
     this.onChange = onChange;
-    this.players = new Map();
-    this.game = null;
+    this.players = new Map(); // id -> { id, token, name, color, score, online, gameId, request }
+    this.tables = new Map(); // idJuego -> { instance }
+    this.hostTokens = saved?.hostTokens ?? [];
     this.nextColor = saved?.nextColor ?? 0;
-    for (const p of saved?.players ?? []) this.players.set(p.id, { ...p, online: false });
+    for (const p of saved?.players ?? []) {
+      if (p.isAdmin) continue; // formato antiguo
+      const known = (id) => (games.has(id) ? id : null);
+      this.players.set(p.id, { ...p, online: false, gameId: known(p.gameId), request: known(p.request) });
+    }
+    for (const p of this.players.values()) if (p.gameId) this.#table(p.gameId);
   }
+
+  /* ---------- Entrar en la sala ---------- */
+  addHost() {
+    const token = randomUUID();
+    this.hostTokens = [...this.hostTokens, token].slice(-MAX_HOSTS);
+    this.onChange();
+    return token;
+  }
+  isHostToken(token) { return typeof token === 'string' && this.hostTokens.includes(token); }
+  removeHost(token) { this.hostTokens = this.hostTokens.filter((t) => t !== token); this.onChange(); }
 
   addGuest(rawName) {
     const name = cleanName(rawName);
     if (!name) throw new RoomError('Escribe tu nombre para entrar.');
-    if (sameName(name, this.adminName)) throw new RoomError('Ese nombre está reservado. Elige otro.');
     if ([...this.players.values()].some((p) => sameName(p.name, name))) {
       throw new RoomError('Ya hay alguien con ese nombre. Prueba con otro.');
     }
     if (this.players.size >= MAX_PLAYERS) throw new RoomError('La sala está llena.');
-    return this.#add(name, false);
-  }
-
-  addAdmin() {
-    const existing = [...this.players.values()].find((p) => p.isAdmin);
-    // Token nuevo en cada login: cierra cualquier sesión de admin anterior.
-    if (existing) { existing.token = randomUUID(); this.onChange(); return existing; }
-    return this.#add(this.adminName, true);
-  }
-
-  #add(name, isAdmin) {
     const player = {
-      id: randomUUID().slice(0, 8), token: randomUUID(), name, isAdmin,
-      color: COLORS[this.nextColor++ % COLORS.length], score: 0, online: false,
+      id: randomUUID().slice(0, 8), token: randomUUID(), name,
+      color: COLORS[this.nextColor++ % COLORS.length], score: 0, online: false, gameId: null, request: null,
     };
     this.players.set(player.id, player);
     this.onChange();
@@ -59,67 +67,131 @@ export class Room {
     const p = this.players.get(id);
     if (!p) return;
     p.online = online;
-    if (online) this.game?.instance.onJoin?.(id);
+    if (online && p.gameId) this.tables.get(p.gameId)?.instance.onJoin?.(id);
     this.onChange();
   }
 
   remove(id) {
-    if (!this.players.delete(id)) return;
-    this.game?.instance.onLeave?.(id);
+    if (!this.players.has(id)) return;
+    this.leaveGame(id);
+    this.players.delete(id);
     this.onChange();
   }
 
+  /* ---------- Pedir permiso y entrar en un juego ---------- */
+  request(id, gameId) {
+    const p = this.players.get(id);
+    if (!p || p.gameId) return;
+    if (!this.games.has(gameId)) throw new RoomError('Ese juego no existe.');
+    p.request = gameId;
+    this.onChange();
+  }
+  cancelRequest(id) {
+    const p = this.players.get(id);
+    if (p?.request) { p.request = null; this.onChange(); }
+  }
+  // Devuelve el juego rechazado para poder avisar al jugador.
+  reject(id) {
+    const gameId = this.players.get(id)?.request ?? null;
+    this.cancelRequest(id);
+    return gameId;
+  }
+  accept(id) {
+    const p = this.players.get(id);
+    if (!p?.request) return;
+    p.gameId = p.request;
+    p.request = null;
+    const table = this.#table(p.gameId);
+    if (p.online) table.instance.onJoin?.(id);
+    this.onChange();
+  }
+  acceptAll() { for (const p of this.players.values()) this.accept(p.id); }
+
+  leaveGame(id) {
+    const p = this.players.get(id);
+    if (!p?.gameId) return;
+    const { gameId } = p;
+    p.gameId = null;
+    this.tables.get(gameId)?.instance.onLeave?.(id);
+    if (!this.#members(gameId).length) this.endGame(gameId);
+    this.onChange();
+  }
+
+  /* ---------- Partidas ---------- */
+  #members(gameId) { return [...this.players.values()].filter((p) => p.gameId === gameId); }
+
+  #table(gameId) {
+    if (this.tables.has(gameId)) return this.tables.get(gameId);
+    const table = { instance: null };
+    const alive = () => this.tables.get(gameId) === table;
+    this.tables.set(gameId, table);
+    table.instance = this.games.get(gameId).create({
+      players: () => this.#members(gameId).map(({ id, name, color, online }) => ({ id, name, color, online })),
+      addPoints: (id, points) => alive() && this.addPoints(id, points),
+      update: () => alive() && this.onChange(),
+      // setTimeout que se ignora si la partida ya ha terminado.
+      after: (ms, fn) => setTimeout(() => { if (alive()) { fn(); this.onChange(); } }, ms),
+    });
+    return table;
+  }
+
+  endGame(gameId) {
+    const table = this.tables.get(gameId);
+    if (!table) return;
+    this.tables.delete(gameId);
+    table.instance.onEnd?.();
+    for (const p of this.#members(gameId)) p.gameId = null;
+    this.onChange();
+  }
+
+  action(id, action) {
+    const p = this.players.get(id);
+    if (p?.gameId) this.#act(p.gameId, { id, name: p.name, isAdmin: false }, action);
+  }
+  hostAction(gameId, action) { this.#act(gameId, HOST, action); }
+  #act(gameId, who, action) {
+    const table = this.tables.get(gameId);
+    if (!table || !action || typeof action !== 'object') return;
+    table.instance.onAction(who, action);
+    this.onChange();
+  }
+
+  /* ---------- Puntos ---------- */
   addPoints(id, points) {
     const p = this.players.get(id);
     if (p && Number.isFinite(points)) { p.score += points; this.onChange(); }
   }
-
   resetScores() {
     for (const p of this.players.values()) p.score = 0;
     this.onChange();
   }
 
-  startGame(gameId) {
-    const def = this.games.get(gameId);
-    if (!def) throw new RoomError('Ese juego no existe.');
-    this.endGame();
-    const game = { id: gameId, instance: null };
-    const alive = () => this.game === game;
-    this.game = game;
-    game.instance = def.create({
-      players: () => [...this.players.values()].map(({ id, name, color, online, isAdmin }) => ({ id, name, color, online, isAdmin })),
-      addPoints: (id, points) => alive() && this.addPoints(id, points),
-      update: () => alive() && this.onChange(),
-      // setTimeout que se ignora si el juego ya ha terminado.
-      after: (ms, fn) => setTimeout(() => { if (alive()) { fn(); this.onChange(); } }, ms),
-    });
-    this.onChange();
-  }
+  /* ---------- Lo que ve cada uno ---------- */
+  #games() { return [...this.games.values()].map(({ id, name, description }) => ({ id, name, description })); }
 
-  endGame() {
-    if (!this.game) return;
-    this.game.instance?.onEnd?.();
-    this.game = null;
-    this.onChange();
+  viewForPlayer(id) {
+    const me = this.players.get(id);
+    const table = me?.gameId && this.tables.get(me.gameId);
+    return {
+      players: [...this.players.values()].map(({ token, request, ...visible }) => visible),
+      games: this.#games(),
+      request: me?.request ?? null,
+      game: table ? { id: me.gameId, state: table.instance.view(id) } : null,
+    };
   }
-
-  action(id, action) {
-    const player = this.players.get(id);
-    if (!this.game || !player || !action || typeof action !== 'object') return;
-    this.game.instance.onAction({ id, name: player.name, isAdmin: player.isAdmin }, action);
-    this.onChange();
-  }
-
-  // Lo que ve un jugador concreto. view(id) permite que cada juego oculte secretos.
-  viewFor(id) {
+  // La pantalla del PC la ve todo el mundo: view(null) no debe incluir secretos.
+  viewForHost() {
     return {
       players: [...this.players.values()].map(({ token, ...visible }) => visible),
-      games: [...this.games.values()].map(({ id, name, description }) => ({ id, name, description })),
-      game: this.game?.instance ? { id: this.game.id, state: this.game.instance.view(id) } : null,
+      games: this.#games(),
+      tables: Object.fromEntries([...this.tables].map(([id, t]) => [id, t.instance.view(null)])),
     };
   }
 
   toJSON() {
-    return { nextColor: this.nextColor, players: [...this.players.values()].map(({ online, ...p }) => p) };
+    return {
+      nextColor: this.nextColor, hostTokens: this.hostTokens,
+      players: [...this.players.values()].map(({ online, ...p }) => p),
+    };
   }
 }
