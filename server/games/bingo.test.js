@@ -102,3 +102,17 @@ test('un jugador no puede sacar bolas ni empezar otra partida', (t) => {
   t.mock.timers.tick(SPIN_MS);
   assert.equal(screen().phase, 'waiting');
 });
+
+test('cantar línea con el bombo girando lo para, y la bola no sale', (t) => {
+  const { guests: [a], view, act, host, draw, markAll } = setup(t, 'Ana');
+  const row = () => [0, 1, 2, 3].some((r) => [0, 1, 2].every((k) => view(a).card.marks.includes(r * 3 + k)));
+  while (!row()) { draw(); markAll(a); }
+  const before = view(a).drawn.length;
+  host({ type: 'draw' });
+  act(a, { type: 'claim', kind: 'line' });
+  assert.equal(view(a).spinning, false);
+  assert.equal(view(a).news.kind, 'line');
+  t.mock.timers.tick(SPIN_MS * 2);
+  assert.equal(view(a).drawn.length, before);
+  assert.equal(view(a).news.kind, 'line');
+});

@@ -15,6 +15,9 @@ const clean = (children) => children.flat(Infinity).filter((c) => c !== null && 
 
 export const dot = (player) => h('span', { class: 'dot', style: `--c:${player.color}` });
 
+// Imagen del objeto de un juego (hecha con el taller 3D).
+export const propImage = (id) => h('img', { src: `img/${id}.webp`, alt: '', onerror: (e) => { e.currentTarget.src = 'img/otro.webp'; } });
+
 // Repinta una zona solo si sus datos han cambiado, para no perder un toque a medias.
 export function painter() {
   const last = new Map();
@@ -24,4 +27,15 @@ export function painter() {
     last.set(zone, key);
     zone.replaceChildren(...clean([build()]));
   };
+}
+
+// Pregunta con el estilo de la casa. Devuelve true si se acepta.
+export function ask(text, yes, no = 'Cancelar') {
+  return new Promise((done) => {
+    const box = h('dialog', { class: 'ticket-wrap', onclose: () => { box.remove(); done(box.returnValue === 'si'); }, onclick: (e) => { if (e.target === box) box.close(); } },
+      h('form', { method: 'dialog', class: 'ticket' }, h('p', {}, text),
+        h('div', { class: 'row' }, h('button', { class: 'quiet', value: 'no' }, no), h('button', { class: 'primary', value: 'si' }, yes))));
+    document.body.append(box);
+    box.showModal();
+  });
 }

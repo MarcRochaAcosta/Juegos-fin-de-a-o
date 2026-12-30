@@ -39,6 +39,7 @@ export default {
     let g;
     let auto = false;
     let nextTimer = null;
+    let spinTimer = null;
     let serial = 0; // identifica cartones y novedades
     const cards = new Map(); // idJugador -> { key, cells, marks, wrong, blockedUntil }
 
@@ -50,6 +51,7 @@ export default {
 
     function reset() {
       clearTimeout(nextTimer);
+      clearTimeout(spinTimer);
       auto = false;
       const pool = pickPool();
       g = { phase: 'waiting', pool, bag: shuffle(pool), drawn: [], spinning: false, news: null, line: null, bingo: null, calm: 0 };
@@ -69,7 +71,7 @@ export default {
       g.phase = 'playing';
       g.spinning = true;
       const game = g;
-      after(SPIN_MS, () => { if (g === game && g.phase === 'playing') reveal(); });
+      spinTimer = after(SPIN_MS, () => { if (g === game && g.phase === 'playing') reveal(); });
     }
 
     function reveal() {
@@ -116,14 +118,16 @@ export default {
       const right = kind === 'line' ? hasLine(c) : c.marks.size === CELLS;
       if (!right) {
         c.blockedUntil = Date.now() + FALSE_BLOCK_MS;
-        announce('false', { who: nameOf(id), claim: kind });
+        announce('false', { who: nameOf(id), claim: kind, during: g.spinning });
         return;
       }
       g[kind] = id;
       addPoints(id, POINTS[kind]);
       announce(kind, { who: nameOf(id), points: POINTS[kind] });
-      if (kind === 'bingo') { g.phase = 'ended'; g.spinning = false; clearTimeout(nextTimer); auto = false; }
-      else if (!g.spinning) plan(PAUSE.line);
+      // Si el bombo estaba girando se para, para que se vea bien quién ha cantado.
+      clearTimeout(spinTimer);
+      g.spinning = false;
+      if (kind === 'bingo') { g.phase = 'ended'; clearTimeout(nextTimer); auto = false; } else plan(PAUSE.line);
     }
 
     function mark(id, cell) {
@@ -136,7 +140,7 @@ export default {
     return {
       onJoin(id) { if (!cards.has(id)) deal(id); },
       onLeave(id) { cards.delete(id); },
-      onEnd() { clearTimeout(nextTimer); },
+      onEnd() { clearTimeout(nextTimer); clearTimeout(spinTimer); },
 
       onAction(who, action) {
         if (who.isAdmin) {

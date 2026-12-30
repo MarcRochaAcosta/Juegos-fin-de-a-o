@@ -1,34 +1,58 @@
 // Pantalla principal (el PC): invitar, conceder permisos y seguir las partidas.
 // La puede ver todo el mundo, así que aquí nunca llegan secretos.
 import { countdown } from './countdown.js';
-import { dot, h, painter } from './dom.js';
+import { ask, dot, h, painter, propImage } from './dom.js';
+import { createShowcase } from './escaparate.js';
+import { sound } from './sonido.js';
 import { createStage } from './stage.js';
 
 export function createHost(root, { net }) {
   const paint = painter();
   const act = (what, extra = {}) => net.send({ t: 'host', do: what, ...extra });
-  const clock = h('span', { class: 'digits' });
+  const clock = h('p', { class: 'clock' });
   countdown(clock);
-  const requests = h('section', { class: 'requests', 'aria-live': 'polite' });
-  const games = h('section', { class: 'stage' });
+  const mute = h('button', { class: 'quiet', onclick: () => { sound.toggle(); mute.textContent = muteText(); } });
+  const muteText = () => (sound.on ? 'Quitar sonido' : 'Poner sonido');
+  mute.textContent = muteText();
+  const requests = h('section', { class: 'requests ticket-wrap', 'aria-live': 'polite' });
+  const grid = h('div', { class: 'game-grid' });
+  const games = h('section', { class: 'showcase' }, grid);
   const table = h('section', { class: 'stage' });
-  const invite = h('section', { class: 'invite' });
+  const invite = h('section', { class: 'invite ticket-wrap' });
   const list = h('section', { class: 'players' });
   root.className = 'host';
   root.replaceChildren(
     h('header', { class: 'bar' },
       h('strong', {}, 'Juegos de Fin de Año'),
-      h('p', { class: 'countdown' }, clock, ' para las uvas'),
-      h('button', { class: 'quiet', onclick: () => confirm('¿Cerrar la sesión de admin en esta pantalla?') && net.leave() }, 'Cerrar sesión')),
+      clock,
+      h('div', { class: 'row' }, mute, h('button', { class: 'quiet', onclick: async () => await ask('¿Cerrar la sesión de admin en esta pantalla?', 'Cerrar sesión') && net.leave() }, 'Cerrar sesión'))),
     h('div', { class: 'host-main' }, requests, games, table),
     h('aside', { class: 'host-side' }, invite, list));
 
-  const tableBar = h('div', { class: 'row between' });
+  const tableBar = h('div', { class: 'table-bar' });
   const slot = h('div');
   table.append(tableBar, slot);
 
   let openGame = null; // partida que se está mostrando en grande
   let last = null;
+  let scores = new Map();
+  let knocking = new Set(); // quién estaba ya pidiendo entrar
+  let showcase = null;
+
+  // Los objetos en 3D de la sala. Si el PC no puede con ellos, quedan sus fotos.
+  async function openShowcase() {
+    if (showcase) return;
+    const canvas = h('canvas', { 'aria-hidden': 'true' });
+    const mine = showcase = { destroy() { canvas.remove(); } };
+    games.prepend(canvas);
+    try {
+      const ready = await createShowcase(canvas, grid);
+      if (showcase !== mine) return ready.destroy();
+      showcase = { destroy() { ready.destroy(); canvas.remove(); } };
+      grid.classList.add('live');
+    } catch (err) { console.warn(err); canvas.remove(); }
+  }
+  function closeShowcase() { showcase?.destroy(); showcase = null; grid.classList.remove('live'); }
   const stage = createStage(slot, (id) => ({
     me: { id: null, isAdmin: true }, serverNow: net.serverNow, send: (action) => act('action', { game: id, action }),
   }));
@@ -36,36 +60,36 @@ export function createHost(root, { net }) {
 
   function buildRequests(asking, state) {
     if (!asking.length) return null;
-    return [
+    return h('div', { class: 'ticket' },
       h('div', { class: 'row between' },
         h('h2', {}, asking.length === 1 ? 'Alguien quiere entrar' : `${asking.length} personas quieren entrar`),
-        asking.length > 1 && h('button', { onclick: () => act('acceptAll') }, 'Aceptar a todos')),
+        asking.length > 1 && h('button', { class: 'primary', onclick: () => act('acceptAll') }, 'Aceptar a todos')),
       h('ul', {}, asking.map((p) => h('li', {},
         dot(p),
         h('span', { class: 'name' }, h('strong', {}, p.name), ` quiere jugar a ${state.games.find((g) => g.id === p.request)?.name}`),
-        h('button', { class: 'yes', onclick: () => act('accept', { id: p.id }) }, 'Aceptar'),
-        h('button', { onclick: () => act('reject', { id: p.id }) }, 'Rechazar')))),
-    ];
+        h('button', { class: 'primary', onclick: () => act('accept', { id: p.id }) }, 'Aceptar'),
+        h('button', { onclick: () => act('reject', { id: p.id }) }, 'Rechazar')))));
   }
 
   function buildGames(state) {
-    return [h('h2', {}, 'Juegos'), h('div', { class: 'game-grid' }, state.games.map((g) => {
+    return state.games.map((g, i) => {
       const inside = state.players.filter((p) => p.gameId === g.id);
-      return h('article', { class: 'game-card' },
+      return h('article', { class: 'game-card', style: `--i:${i * 90}ms` },
+        h('div', { class: 'prop', 'data-prop': g.id }, propImage(g.id)),
         h('h3', {}, g.name),
         h('p', { class: 'muted' }, g.description),
         inside.length
           ? h('p', { class: 'chips' }, inside.map((p) => h('span', { class: p.online ? 'chip' : 'chip off' }, dot(p), p.name)))
-          : h('p', { class: 'muted' }, 'Todavía no hay nadie dentro.'),
+          : h('p', { class: 'chips muted' }, 'Todavía no hay nadie dentro.'),
         inside.length > 0 && h('button', { class: 'primary', onclick: () => open(g.id) }, 'Ver partida'));
-    }))];
+    });
   }
 
   function buildTableBar(game) {
     return [
       h('button', { class: 'quiet', onclick: () => open(null) }, '← Todos los juegos'),
-      h('h2', {}, game.name),
-      h('button', { class: 'quiet', onclick: () => confirm(`¿Terminar la partida de ${game.name}? Todos volverán a elegir juego.`) && act('end', { game: game.id }) }, 'Terminar partida'),
+      h('h2', { class: 'letters' }, game.name),
+      h('button', { class: 'quiet', onclick: async () => await ask(`¿Terminar la partida de ${game.name}? Todos volverán a elegir juego.`, 'Terminar') && act('end', { game: game.id }) }, 'Terminar partida'),
     ];
   }
 
@@ -74,14 +98,14 @@ export function createHost(root, { net }) {
     if (!sorted.length) return [h('h2', {}, 'Clasificación'), h('p', { class: 'muted' }, 'Aquí irán apareciendo tus amigos cuando abran el enlace.')];
     return [
       h('div', { class: 'row between' }, h('h2', {}, 'Clasificación'),
-        h('button', { class: 'quiet', onclick: () => confirm('¿Poner todos los puntos a cero?') && act('resetScores') }, 'Poner a cero')),
-      h('ol', {}, sorted.map((p) => h('li', { class: p.online ? '' : 'off' },
+        h('button', { class: 'quiet', onclick: async () => await ask('¿Poner todos los puntos a cero?', 'A cero') && act('resetScores') }, 'Poner a cero')),
+      h('ol', {}, sorted.map((p, i) => h('li', { class: `${p.online ? '' : 'off'} ${i === 0 && p.score > 0 ? 'lead' : ''}` },
         dot(p),
-        h('span', { class: 'name' }, p.name, p.online ? '' : ' · desconectado'),
+        h('span', { class: 'name' }, p.name, !p.online && h('small', {}, 'Fuera')),
         h('button', { class: 'quiet', 'aria-label': `Quitar un punto a ${p.name}`, onclick: () => act('points', { id: p.id, points: -1 }) }, '−'),
-        h('span', { class: 'score digits' }, String(p.score)),
+        h('span', { class: scores.has(p.id) && p.score > scores.get(p.id) ? 'score digits up' : 'score digits' }, String(p.score)),
         h('button', { class: 'quiet', 'aria-label': `Dar un punto a ${p.name}`, onclick: () => act('points', { id: p.id, points: 1 }) }, '+'),
-        h('button', { class: 'quiet', 'aria-label': `Sacar a ${p.name}`, onclick: () => confirm(`¿Sacar a ${p.name} de la sala? Perderá sus puntos.`) && act('kick', { id: p.id }) }, '✕')))),
+        h('button', { class: 'quiet', 'aria-label': `Sacar a ${p.name}`, onclick: async () => await ask(`¿Sacar a ${p.name} de la sala? Perderá sus puntos.`, 'Sacar') && act('kick', { id: p.id }) }, '✕')))),
     ];
   }
 
@@ -93,11 +117,11 @@ export function createHost(root, { net }) {
   }
 
   function setInvite({ link, qr }) {
-    paint(invite, link, () => (link ? [
+    paint(invite, link, () => h('div', { class: 'ticket' }, link ? [
       h('h2', {}, 'Entra desde el móvil'),
       h('img', { src: `data:image/svg+xml,${encodeURIComponent(qr)}`, alt: 'Código QR con el enlace para entrar' }),
       h('code', {}, link.replace('https://', '')),
-      h('button', { onclick: (e) => copy(e, link) }, 'Copiar enlace'),
+      h('div', { class: 'cut' }, h('button', { class: 'gold', onclick: (e) => copy(e, link) }, 'Copiar enlace')),
     ] : [
       h('h2', {}, 'Preparando el enlace…'),
       h('p', { class: 'muted' }, 'El enlace y el código QR aparecerán aquí cuando funcionen. Con JUGAR.bat abierto, puede tardar varios minutos.'),
@@ -109,21 +133,27 @@ export function createHost(root, { net }) {
     last = state;
     const asking = state.players.filter((p) => p.request);
     document.title = `${asking.length ? `(${asking.length}) ` : ''}Juegos de Fin de Año`;
+    if (asking.some((p) => !knocking.has(p.id))) sound.knock();
+    knocking = new Set(asking.map((p) => p.id));
     requests.hidden = !asking.length;
     paint(requests, asking, () => buildRequests(asking, state));
 
     if (openGame && !state.tables[openGame]) openGame = null;
     games.hidden = Boolean(openGame);
     table.hidden = !openGame;
+    root.classList.toggle('playing', Boolean(openGame));
     if (openGame) {
+      closeShowcase();
       const game = state.games.find((g) => g.id === openGame);
       paint(tableBar, game, () => buildTableBar(game));
       stage.show(openGame, state.tables[openGame], state.players.filter((p) => p.gameId === openGame));
     } else {
       stage.clear();
-      paint(games, [state.games, state.players.map((p) => [p.name, p.color, p.online, p.gameId])], () => buildGames(state));
+      paint(grid, [state.games, state.players.map((p) => [p.name, p.color, p.online, p.gameId])], () => buildGames(state));
+      openShowcase();
     }
     paint(list, state.players.map(({ id, name, color, score, online }) => [id, name, color, score, online]), () => buildList(state));
+    scores = new Map(state.players.map((p) => [p.id, p.score]));
   }
 
   return { update, setInvite };

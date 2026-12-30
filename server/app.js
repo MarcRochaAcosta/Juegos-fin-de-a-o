@@ -8,7 +8,7 @@ import { DOCS_DIR, originAllowed } from './config.js';
 import { LoginLimiter, checkAdmin } from './auth.js';
 import { RoomError } from './room.js';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 const MAX_MSG_PER_SECOND = 40;
 
 export function createApp({ room, admin }) {

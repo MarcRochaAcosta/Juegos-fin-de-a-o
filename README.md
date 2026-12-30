@@ -47,3 +47,13 @@ Los puntos, el tiempo entre bolas y la frecuencia de las bolas locas están al p
    - Opcionales: `onJoin(id)`, `onLeave(id)` y `onEnd()`.
 2. `docs/games/<id>.js`: la pantalla. `mount(root, { me, send, serverNow })` devuelve `update(estado, jugadores)`. En la pantalla principal `me.id` es `null`.
 3. Añádelo a la lista de `server/games/index.js`.
+4. Opcional: su objeto en 3D, en la función `prop` de `docs/tres.js`, y su foto para los móviles en `docs/img/<id>.webp`. Sin ellos sale una estrella dorada.
+
+### El aspecto
+
+Todo es un plató de Nochevieja: telón, bombillas y papel de imprenta.
+
+- `docs/style.css`: colores, letras y movimiento. Los colores están al principio.
+- `docs/telon.js`: el telón. `docs/luces.js`: las bombillas. `docs/fiesta.js`: el confeti. `docs/sonido.js`: todos los sonidos y la voz.
+- `docs/tres.js`: los objetos en 3D, solo en el PC. Los móviles usan fotos de esos mismos objetos, para no gastar batería. Si el PC no puede con el 3D, también usa las fotos.
+- A las 00:00 todas las pantallas felicitan el año a la vez (`docs/countdown.js`).

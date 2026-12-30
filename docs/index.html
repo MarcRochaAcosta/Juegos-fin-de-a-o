@@ -3,51 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1c0f26">
+  <meta name="theme-color" content="#7a0c1a">
   <meta name="robots" content="noindex">
   <title>Juegos de Fin de Año</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍇</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Shrikhand&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <p id="status" class="status" role="status" hidden></p>
+  <canvas id="telon" aria-hidden="true"></canvas>
 
-  <main id="entry" class="entry">
+  <main id="entry" class="entry" hidden>
     <header class="hero">
-      <svg class="grapes" viewBox="0 0 200 178" aria-hidden="true"></svg>
-      <h1>Juegos de Fin&nbsp;de&nbsp;Año</h1>
-      <p class="countdown"><span id="countdown" class="digits"></span> para las uvas</p>
+      <div class="sign" id="sign"><h1 class="letters">Juegos de<br>Fin de Año</h1></div>
+      <p class="clock" id="countdown"></p>
     </header>
 
-    <section class="panel" id="access">
-      <div class="tabs" role="tablist">
-        <button role="tab" id="tab-guest" aria-controls="form-guest" aria-selected="true">Invitado</button>
-        <button role="tab" id="tab-admin" aria-controls="form-admin" aria-selected="false">Admin</button>
+    <section class="ticket-wrap access" id="access">
+      <div class="ticket">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-guest" aria-controls="form-guest" aria-selected="true">Invitado</button>
+          <button role="tab" id="tab-admin" aria-controls="form-admin" aria-selected="false">Admin</button>
+        </div>
+        <form id="form-guest" role="tabpanel" aria-labelledby="tab-guest">
+          <label>Tu nombre
+            <input name="name" maxlength="16" required autocomplete="nickname" enterkeyhint="go">
+          </label>
+          <button class="primary">Entrar en la sala</button>
+        </form>
+        <form id="form-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+          <label>Usuario
+            <input name="user" required autocomplete="username" autocapitalize="none">
+          </label>
+          <label>Contraseña
+            <input name="password" type="password" required autocomplete="current-password">
+          </label>
+          <button class="primary">Iniciar sesión</button>
+        </form>
+        <p id="error" class="error" role="alert" hidden></p>
       </div>
-      <form id="form-guest" role="tabpanel" aria-labelledby="tab-guest">
-        <label>Tu nombre
-          <input name="name" maxlength="16" required autocomplete="nickname" enterkeyhint="go">
-        </label>
-        <button class="primary">Entrar en la sala</button>
-      </form>
-      <form id="form-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
-        <label>Usuario
-          <input name="user" required autocomplete="username" autocapitalize="none">
-        </label>
-        <label>Contraseña
-          <input name="password" type="password" required autocomplete="current-password">
-        </label>
-        <button class="primary">Iniciar sesión</button>
-      </form>
-      <p id="error" class="error" role="alert" hidden></p>
     </section>
 
-    <section class="panel" id="no-server" hidden>
-      <h2>Te falta el enlace de invitación</h2>
-      <p>Pídele a Marc el enlace de esta noche y ábrelo. Sin él, la página no sabe a qué sala conectarse.</p>
+    <section class="ticket-wrap access" id="no-server" hidden>
+      <div class="ticket">
+        <h2>Te falta el enlace de invitación</h2>
+        <p>Pídele a Marc el enlace de esta noche y ábrelo. Sin él, la página no sabe a qué sala conectarse.</p>
+      </div>
     </section>
   </main>
 

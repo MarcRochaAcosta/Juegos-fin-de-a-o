@@ -1,6 +1,8 @@
 // Entrada: identificarse como invitado o admin y abrir la pantalla que toca.
-import { countdown } from './countdown.js';
+import { countdown, waitForMidnight } from './countdown.js';
 import { h } from './dom.js';
+import { bulbs } from './luces.js';
+import { createCurtain } from './telon.js';
 import { createHost } from './host.js';
 import { connect, serverUrl } from './net.js';
 import { createPlayer } from './player.js';
@@ -8,11 +10,9 @@ import { createPlayer } from './player.js';
 const $ = (id) => document.getElementById(id);
 let screen = null; // pantalla del jugador o del PC, una vez dentro
 
-const grapes = [4, 3, 3, 2].flatMap((n, row) =>
-  Array.from({ length: n }, (_, i) => [100 + (i - (n - 1) / 2) * 40 + (row === 2 ? 8 : 0), 52 + row * 33]));
-document.querySelector('.grapes').innerHTML =
-  '<path d="M100 40C100 20 108 10 122 4" fill="none" stroke="#8a6a45" stroke-width="6" stroke-linecap="round"/>' +
-  grapes.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="21.5" fill="#b9dc62" stroke="#1c0f26" stroke-width="3"/><circle cx="${x - 7}" cy="${y - 7}" r="4.5" fill="#f3fbd8"/>`).join('');
+const curtain = createCurtain($('telon'));
+bulbs($('sign'));
+waitForMidnight();
 countdown($('countdown'));
 
 function selectTab(which) {
@@ -29,7 +29,26 @@ if (location.hostname === 'localhost') selectTab('admin');
 
 function showError(text) { $('error').textContent = text ?? ''; $('error').hidden = !text; }
 function showStatus(text) { $('status').textContent = text ?? ''; $('status').hidden = !text; }
-function show(which) { $('entry').hidden = which !== 'entry'; $('room').hidden = which !== 'room'; }
+
+// Al entrar se abre el telón; al salir se vuelve a cerrar.
+let shown = null;
+function show(which) {
+  if (shown === which) return;
+  const entry = $('entry');
+  if (which === 'room') {
+    $('room').hidden = false;
+    curtain.open(true);
+    entry.classList.add('leaving');
+    setTimeout(() => { if (shown === 'room') entry.hidden = true; }, shown ? 950 : 0);
+    scrollTo(0, 0);
+  } else {
+    entry.classList.remove('leaving');
+    entry.hidden = false;
+    $('room').hidden = true;
+    curtain.open(false);
+  }
+  shown = which;
+}
 
 function submit(form, build) {
   form.onsubmit = (e) => {
@@ -56,9 +75,10 @@ const handlers = {
   bye(m) {
     if (!m.reason) return location.reload();
     screen = null;
+    show('room');
     $('room').className = 'room';
-    $('room').replaceChildren(h('div', { class: 'panel' }, h('h2', {}, m.reason),
-      h('button', { class: 'primary', onclick: () => location.reload() }, 'Volver a entrar')));
+    $('room').replaceChildren(h('div', { class: 'ticket-wrap access' }, h('div', { class: 'ticket' }, h('h2', {}, m.reason),
+      h('button', { class: 'primary', onclick: () => location.reload() }, 'Volver a entrar'))));
   },
 };
 
@@ -66,9 +86,14 @@ let net = null;
 if (serverUrl) {
   net = connect({
     onMessage: (m) => handlers[m.t]?.(m),
-    onStatus: (s) => showStatus(s === 'open' ? null : screen ? 'Conexión perdida. Reconectando…' : 'Buscando la sala… Si tarda, pide a Marc el enlace más reciente.'),
+    onStatus: (s, returning) => {
+      // Quien ya estaba dentro va directo a la sala, sin ver la portada.
+      if (!screen && !returning) show('entry');
+      showStatus(s === 'open' ? null : screen ? 'Conexión perdida. Reconectando…' : 'Buscando la sala… Si tarda, pide a Marc el enlace más reciente.');
+    },
   });
 } else {
+  show('entry');
   $('access').hidden = true;
   $('no-server').hidden = false;
 }

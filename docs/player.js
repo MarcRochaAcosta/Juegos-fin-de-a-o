@@ -1,10 +1,11 @@
 // Pantalla del móvil: elegir juego, pedir permiso y jugar.
-import { dot, h, painter } from './dom.js';
+import { ask, dot, h, painter, propImage } from './dom.js';
+import { bulbs } from './luces.js';
 import { createStage } from './stage.js';
 
 export function createPlayer(root, { net, me }) {
   const paint = painter();
-  const name = h('strong');
+  const name = h('span', { class: 'me' });
   const lobby = h('section', { class: 'stage' });
   const game = h('section', { class: 'stage' });
   const list = h('section', { class: 'players' });
@@ -21,47 +22,51 @@ export function createPlayer(root, { net, me }) {
 
   let rejected = null; // último juego al que no le han dejado entrar
   let last = null;
+  let myScore = null;
 
-  function leave() {
-    if (confirm('Si sales, pierdes tus puntos. ¿Salir?')) net.leave();
+  async function leave() {
+    if (await ask('Si sales, pierdes tus puntos.', 'Salir', 'Me quedo')) net.leave();
   }
-  function leaveGame() {
-    if (confirm('Saldrás de esta partida y tendrás que pedir permiso para volver. Tus puntos se quedan. ¿Salir?')) net.send({ t: 'leaveGame' });
+  async function leaveGame() {
+    if (await ask('Saldrás de esta partida y tendrás que pedir permiso para volver. Tus puntos se quedan.', 'Salir', 'Me quedo')) net.send({ t: 'leaveGame' });
   }
 
   function buildLobby(state) {
     const asked = state.games.find((g) => g.id === state.request);
     return [
-      h('h2', {}, asked ? 'Esperando permiso…' : '¿A qué quieres jugar?'),
-      asked && h('p', { class: 'muted' }, `Has pedido entrar en ${asked.name}. Entrarás solo en cuanto Marc te acepte.`),
-      state.games.map((g) => {
+      h('h2', { class: 'letters' }, asked ? 'Llamando a la puerta…' : '¿A qué jugamos?'),
+      asked && h('p', { class: 'muted' }, `Entrarás solo en ${asked.name} en cuanto Marc te acepte.`),
+      state.games.map((g, i) => {
         const inside = state.players.filter((p) => p.gameId === g.id).length;
         const mine = g.id === state.request;
-        return h('div', { class: mine ? 'game-pick asked' : 'game-pick' },
-          h('div', {},
-            h('strong', {}, g.name),
+        const card = h('article', { class: mine ? 'pick sign asked' : asked ? 'pick dim' : 'pick', style: `--i:${i * 70}ms` },
+          propImage(g.id),
+          h('div', { class: 'text' },
+            h('h3', {}, g.name),
             h('p', { class: 'muted' }, g.description),
             rejected === g.id && h('p', { class: 'error' }, 'Marc no te ha dejado entrar esta vez.'),
             inside > 0 && h('p', { class: 'inside' }, inside === 1 ? '1 persona dentro' : `${inside} personas dentro`)),
           mine
             ? h('button', { onclick: () => net.send({ t: 'cancel' }) }, 'Cancelar')
             : h('button', { class: 'primary', onclick: () => { rejected = null; net.send({ t: 'request', game: g.id }); } }, 'Pedir entrar'));
+        return mine ? bulbs(card, { gap: 27, inset: 12 }) : card;
       }),
     ];
   }
 
   function buildList(state) {
     const sorted = [...state.players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'es'));
-    return [h('h2', {}, 'Clasificación'), h('ol', {}, sorted.map((p) => h('li', { class: p.online ? '' : 'off' },
+    return [h('h2', {}, 'Clasificación'), h('ol', {}, sorted.map((p, i) => h('li', { class: `${p.online ? '' : 'off'} ${i === 0 && p.score > 0 ? 'lead' : ''}` },
       dot(p),
-      h('span', { class: 'name' }, p.name, p.id === me ? ' (tú)' : '', p.online ? '' : ' · desconectado'),
-      h('span', { class: 'score digits' }, String(p.score)))))];
+      h('span', { class: 'name' }, p.name, p.id === me ? ' (tú)' : '', !p.online && h('small', {}, 'Desconectado')),
+      h('span', { class: p.id === me && myScore !== null && p.score > myScore ? 'score digits up' : 'score digits' }, String(p.score)))))];
   }
 
   return {
     update(state) {
       last = state;
-      name.textContent = state.players.find((p) => p.id === me)?.name ?? '';
+      const mine = state.players.find((p) => p.id === me);
+      if (mine) paint(name, [mine.name, mine.color], () => [dot(mine), mine.name]);
       lobby.hidden = Boolean(state.game);
       game.hidden = !state.game;
       if (state.game) {
@@ -72,6 +77,7 @@ export function createPlayer(root, { net, me }) {
         paint(lobby, [state.games, state.request, rejected, state.players.map((p) => p.gameId)], () => buildLobby(state));
       }
       paint(list, state.players, () => buildList(state));
+      myScore = mine?.score ?? null;
     },
     onRejected(gameId) { rejected = gameId; if (last) this.update(last); },
   };
