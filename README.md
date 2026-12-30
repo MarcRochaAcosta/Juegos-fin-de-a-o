@@ -33,6 +33,11 @@ El PC no puede entrar en suspensión mientras jugáis.
 
 Edita `server/games/headbanz-personajes.js`: una línea por personaje, `['Nombre', 'Quién es']`.
 
+### Cambiar las bolas del bingo
+
+Edita `server/games/bingo-bolas.js`: una línea por bola, `['emoji', 'Texto', 'Chascarrillo']`. Hay tres listas (personajes, palabras y pueblos) y los retos de la bola loca.
+Los puntos, el tiempo entre bolas y la frecuencia de las bolas locas están al principio de `server/games/bingo.js`.
+
 ### Añadir un juego
 
 1. `server/games/<id>.js`: las reglas. Copia `pulsador.js`.
