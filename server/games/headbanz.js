@@ -1,4 +1,5 @@
-// Headbanz: cada uno ve los personajes de los demás, pero no el suyo.
+// Headbanz: cada uno se pone el móvil en la frente con su personaje, de cara a
+// los demás, y lo adivina haciendo preguntas.
 import personajes from './headbanz-personajes.js';
 
 const POINTS = [3, 2]; // primero y segundo; el resto, 1
@@ -22,16 +23,17 @@ export function draw(inPlay, seen = used, all = personajes) {
 export default {
   id: 'headbanz',
   name: 'Headbanz',
-  description: 'Adivina qué famoso eres haciendo preguntas de sí o no.',
+  description: 'El móvil en la frente y a adivinar qué famoso eres.',
 
   create({ players, addPoints }) {
     let round = 0;
     let guessed = 0;
-    const cards = new Map(); // idJugador -> { name, who, status, claimAt, misses, place, points }
+    let dealt = 0;
+    const cards = new Map(); // idJugador -> { key, name, who, status, up, place, points }
 
     const deal = (id) => cards.set(id, {
-      ...draw([...cards.values()].map((c) => c.name)),
-      status: 'playing', claimAt: null, misses: 0, place: null, points: 0,
+      key: ++dealt, ...draw([...cards.values()].map((c) => c.name)),
+      status: 'playing', up: false, place: null, points: 0,
     });
     function newRound() {
       round += 1;
@@ -41,51 +43,41 @@ export default {
     }
     newRound();
 
+    function finish(id, status) {
+      const card = cards.get(id);
+      if (card?.status !== 'playing') return;
+      card.status = status;
+      card.up = false;
+      if (status !== 'guessed') return;
+      card.place = ++guessed;
+      card.points = POINTS[card.place - 1] ?? 1;
+      addPoints(id, card.points);
+    }
+
     return {
       onJoin(id) { if (!cards.has(id)) deal(id); },
       onLeave(id) { cards.delete(id); },
 
-      onAction(player, action) {
-        const mine = cards.get(player.id);
-        switch (action.type) {
-          case 'claim':
-            if (mine?.status === 'playing') mine.claimAt ??= Date.now();
-            break;
-          case 'unclaim':
-            if (mine) mine.claimAt = null;
-            break;
-          case 'pass':
-            if (mine?.status === 'playing') { mine.status = 'passed'; mine.claimAt = null; }
-            break;
-          case 'judge': {
-            const card = cards.get(action.id);
-            if (!card?.claimAt || action.id === player.id) break;
-            card.claimAt = null;
-            if (action.ok !== true) { card.misses += 1; break; }
-            card.status = 'guessed';
-            card.place = ++guessed;
-            card.points = POINTS[card.place - 1] ?? 1;
-            addPoints(action.id, card.points);
-            break;
-          }
-          case 'newRound':
-            if (player.isAdmin) newRound();
-            break;
-        }
+      onAction(who, action) {
+        // Desde el PC se puede marcar el acierto de cualquiera; un jugador, solo el suyo.
+        const id = who.isAdmin ? action.id : who.id;
+        const card = cards.get(id);
+        if (action.type === 'guessed') finish(id, 'guessed');
+        if (action.type === 'pass') finish(id, 'passed');
+        if (action.type === 'up' && card?.status === 'playing') card.up = action.up === true;
+        if (action.type === 'newRound' && who.isAdmin) newRound();
       },
 
       view(viewer) {
         const online = new Set(players().filter((p) => p.online).map((p) => p.id));
-        const claims = [...cards].filter(([, c]) => c.claimAt).sort((a, b) => a[1].claimAt - b[1].claimAt);
         return {
           round,
           finished: ![...cards].some(([id, c]) => c.status === 'playing' && online.has(id)),
-          claims: claims.map(([id]) => id),
-          cards: [...cards].map(([id, { name, who, status, misses, place, points }]) => {
-            // El secreto: tu personaje no sale del servidor mientras no lo adivines.
-            // La pantalla principal (viewer null) tampoco los enseña: la ve todo el mundo.
-            const hidden = status === 'playing' && (id === viewer || viewer === null);
-            return { id, status, misses, place, points, ...(!hidden && { name, who }) };
+          cards: [...cards].map(([id, { key, name, who, status, up, place, points }]) => {
+            // El personaje solo se envía al móvil de su dueño, y cuando ya va a la
+            // frente. El PC y los demás móviles no lo reciben hasta que se acierta.
+            const visible = status !== 'playing' || (id === viewer && up);
+            return { id, key, status, up, place, points, ...(visible && { name, who }) };
           }),
         };
       },

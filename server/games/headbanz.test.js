@@ -28,20 +28,18 @@ test('la lista de personajes no tiene repetidos', () => {
   assert.ok(personajes.every(([n, who]) => n && who));
 });
 
-test('cada uno ve los demás personajes pero nunca el suyo', () => {
-  const { guests: [a, b], card, state } = setup('Ana', 'Bea');
-  const secret = card(b, a).name;
-  assert.ok(secret);
+test('el personaje solo llega a su dueño, y cuando se lo pone en la frente', () => {
+  const { guests: [a, b], act, card, screen } = setup('Ana', 'Bea');
   assert.equal(card(a, a).name, undefined);
-  assert.ok(!JSON.stringify(state(a)).includes(secret));
-});
-
-test('la pantalla del PC no enseña personajes hasta que se aciertan', () => {
-  const { guests: [a, b], act, screen } = setup('Ana', 'Bea');
-  assert.ok(screen().cards.every((c) => !c.name));
-  act(a, { type: 'claim' });
-  act(b, { type: 'judge', id: a.id, ok: true });
-  assert.deepEqual(screen().cards.map((c) => Boolean(c.name)), [true, false]);
+  act(a, { type: 'up', up: true });
+  assert.ok(card(a, a).name);
+  assert.equal(card(b, a).name, undefined);
+  assert.equal(screen().cards[0].name, undefined);
+  assert.equal(screen().cards[0].up, true);
+  act(a, { type: 'up', up: false });
+  assert.equal(card(a, a).name, undefined);
+  act(a, { type: 'guessed' });
+  assert.ok(card(b, a).name && screen().cards[0].name);
 });
 
 test('no se repite ninguno, ni entre rondas ni al agotar la lista', () => {
@@ -50,42 +48,37 @@ test('no se repite ninguno, ni entre rondas ni al agotar la lista', () => {
   assert.equal(new Set([1, 2, 3].map(() => draw([], seen, all).name)).size, 3);
   assert.equal(draw(['A', 'B'], seen, all).name, 'C');
 
-  const { guests: [a, b], host, card } = setup('Ana', 'Bea', 'Caro');
+  const { guests: [a], act, host, card } = setup('Ana', 'Bea', 'Caro');
   const names = [];
-  for (let i = 0; i < 8; i++) { names.push(card(b, a).name); host({ type: 'newRound' }); }
+  for (let i = 0; i < 8; i++) { act(a, { type: 'up', up: true }); names.push(card(a, a).name); host({ type: 'newRound' }); }
   assert.equal(new Set(names).size, names.length);
 });
 
 test('puntos 3, 2, 1, 1 según el orden de acierto', () => {
   const { room, guests, act, screen } = setup('Ana', 'Bea', 'Caro', 'Dani');
-  guests.forEach((p, i) => {
-    act(p, { type: 'claim' });
-    act(guests[(i + 1) % 4], { type: 'judge', id: p.id, ok: true });
-  });
+  for (const p of guests) act(p, { type: 'guessed' });
   assert.deepEqual(guests.map((p) => room.players.get(p.id).score), [3, 2, 1, 1]);
   assert.equal(screen().finished, true);
 });
 
-test('nadie se valida a sí mismo ni puntúa dos veces', () => {
-  const { room, guests: [a, b, c], act, card } = setup('Ana', 'Bea', 'Caro');
-  act(b, { type: 'judge', id: a.id, ok: true }); // sin haber pulsado «Lo tengo»
-  act(a, { type: 'claim' });
-  act(a, { type: 'judge', id: a.id, ok: true });
-  assert.equal(room.players.get(a.id).score, 0);
-  act(b, { type: 'judge', id: a.id, ok: false });
-  assert.equal(card(a, a).misses, 1);
-  assert.equal(card(a, a).name, undefined);
-  act(a, { type: 'claim' });
-  act(b, { type: 'judge', id: a.id, ok: true });
-  act(c, { type: 'judge', id: a.id, ok: true });
-  assert.equal(room.players.get(a.id).score, 3);
-  assert.ok(card(a, a).name);
+test('nadie puntúa dos veces ni marca el acierto de otro; el PC sí puede', () => {
+  const { room, guests: [a, b, c], act, host } = setup('Ana', 'Bea', 'Caro');
+  const scores = () => [a, b, c].map((p) => room.players.get(p.id).score);
+  act(a, { type: 'guessed', id: b.id }); // cuenta como suyo, no de Bea
+  act(a, { type: 'guessed' });
+  assert.deepEqual(scores(), [3, 0, 0]);
+  host({ type: 'guessed', id: b.id });
+  host({ type: 'guessed', id: b.id });
+  assert.deepEqual(scores(), [3, 2, 0]);
+  act(c, { type: 'pass' });
+  act(c, { type: 'guessed' });
+  assert.deepEqual(scores(), [3, 2, 0]);
 });
 
 test('quien llega tarde recibe personaje y un desconectado no bloquea la ronda', () => {
   const { room, guests: [a], act, card, state, enter } = setup('Ana');
   const late = enter('Tarde');
-  assert.ok(card(a, late).name);
+  assert.equal(card(a, late).status, 'playing');
   act(a, { type: 'pass' });
   assert.equal(state(a).finished, false);
   room.setOnline(late.id, false);
