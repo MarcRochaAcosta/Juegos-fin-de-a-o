@@ -41,7 +41,11 @@ app.server.listen(PORT, '127.0.0.1', () => {
   if (!process.argv.includes('--tunnel')) return;
   console.log('Abriendo el túnel para tus amigos...');
   tunnel = openTunnel(PORT, {
-    onUrl(host) {
+    onWaiting(seconds) {
+      if (seconds < 5) console.log('Túnel abierto. Cloudflare está publicando la dirección; a veces tarda varios minutos.\nNo cierres esta ventana: el enlace aparecerá aquí cuando funcione.');
+      else if (seconds % 60 < 11) console.log(`  ...esperando (${Math.round(seconds / 60)} min)`);
+    },
+    onReady(host) {
       app.setPublicHost(host);
       console.log(`\n  ENLACE PARA TUS AMIGOS:\n  ${PAGES_URL}?s=${host}\n\n  (Si GitHub Pages fallara, también vale https://${host})\n\nDeja esta ventana abierta mientras juguéis.`);
     },

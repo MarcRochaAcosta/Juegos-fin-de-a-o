@@ -8,8 +8,8 @@ Juegos para jugar con amigos desde el móvil, sincronizados en tiempo real.
 
 ## La noche de la fiesta
 
-1. Abre `JUGAR.bat` y deja la ventana abierta.
-2. Envía a tus amigos el enlace que aparece. Es distinto cada vez que lo abres.
+1. Abre `JUGAR.bat` **con al menos media hora de margen** y deja la ventana abierta. Cloudflare puede tardar varios minutos en activar el enlace.
+2. Envía a tus amigos el enlace cuando aparezca. Es distinto cada vez que abres `JUGAR.bat`, así que no lo cierres en toda la noche.
 3. Entra en http://localhost:3000, pestaña **Admin**, y elige un juego.
 
 El PC no puede entrar en suspensión mientras jugáis.

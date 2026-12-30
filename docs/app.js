@@ -146,7 +146,7 @@ function buildLobby() {
       h('strong', {}, 'Invitar a los amigos'),
       state.invite
         ? [h('code', {}, state.invite), h('button', { onclick: copyInvite }, 'Copiar enlace')]
-        : h('p', { class: 'muted' }, 'El enlace aparecerá cuando abras el servidor con JUGAR.bat y el túnel esté listo.')),
+        : h('p', { class: 'muted' }, 'El enlace aparecerá aquí cuando funcione. Con JUGAR.bat abierto, puede tardar varios minutos.')),
   ];
 }
 
