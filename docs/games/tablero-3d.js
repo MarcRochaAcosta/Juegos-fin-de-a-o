@@ -1,24 +1,17 @@
-// El plató de La Ruta de las Uvas: el tablero, las fichas, los dados y la cámara.
+// El plató de La Ruta de las Uvas: el mapa, las fichas, los dados y la cámara.
 // No tiene bucle propio: tablero-tele.js llama a frame() en cada fotograma.
-import { campana, botella, dado, ficha, letra, olvidarPiezas, racimo, reloj } from '../piezas.js';
-import { GOLD, createRenderer, forgetSkins, glowTexture, lacquer, lights, loadThree, metal, studio } from '../tres.js';
-import { CASILLAS } from './tablero-datos.js';
+import { botella, campana, copa, dado, ficha, letra, olvidarPiezas } from '../piezas.js';
+import { createRenderer, forgetSkins, glowTexture, lacquer, lights, loadThree, metal, studio } from '../tres.js';
+import { tren as crearTren } from './mapa-figuras.js';
+import { escenarios } from './tablero-escenarios.js';
+import { ARTE, cargarArte, precargar } from './mapa-material.js';
+import { crearMundo } from './mapa-mundo.js';
 import { ARENAS } from './tablero-juegos-3d.js';
 
-const RX = 6.5, RZ = 3.55; // medio ancho y medio fondo del recorrido
 const TALLA = 0.62; // de las fichas en el tablero
 const clamp = (t) => Math.min(1, Math.max(0, t));
 const suave = (t) => t * t * (3 - 2 * t);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// Casillas repartidas a la misma distancia por un óvalo cuadradote.
-function recorrido(n) {
-  const punto = (a) => { const s = -Math.sin(a), c = Math.cos(a); return [RX * Math.sign(s) * Math.abs(s) ** 0.72, RZ * Math.sign(c) * Math.abs(c) ** 0.72]; };
-  const pts = Array.from({ length: 2401 }, (_, i) => punto((i / 2400) * Math.PI * 2));
-  const largo = [0];
-  for (let i = 1; i < pts.length; i++) largo.push(largo[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, casillas: Array.from({ length: n }, (_, k) => pts[largo.findIndex((l) => l >= (k / n) * largo.at(-1))]) };
-}
 
 function luces(T, puntos, size) {
   const g = new T.Group();
@@ -37,66 +30,6 @@ function luces(T, puntos, size) {
   return g;
 }
 
-function tablero(T, mapa) {
-  const g = new T.Group();
-  const { pts, casillas } = recorrido(mapa.length);
-  const poner = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-  // Tarima
-  const ovalo = (k, extra) => { const s = new T.Shape(); pts.forEach(([x, z], i) => { const l = Math.hypot(x / RX, z / RZ); s[i ? 'lineTo' : 'moveTo'](x * k + (x / RX / l) * extra, -(z * k + (z / RZ / l) * extra)); }); return s; };
-  const losa = (forma, alto, mat, y) => { const m = new T.Mesh(new T.ExtrudeGeometry(forma, { depth: alto, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 4 }), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; g.add(m); return m; };
-  losa(ovalo(1, 1.25), 0.5, lacquer(T, '#7a0c1a'), -0.62);
-  losa(ovalo(1, 1.22), 0.04, metal(T, GOLD, 0.3), -0.1);
-  losa(ovalo(1, 1.08), 0.04, new T.MeshStandardMaterial({ color: '#5e0c1a', roughness: 0.95 }), -0.05);
-  // Camino claro bajo las casillas
-  const via = ovalo(1, 0.3); via.holes.push(new T.Path(ovalo(1, -0.3).getPoints()));
-  losa(via, 0.02, new T.MeshStandardMaterial({ color: '#e9c98f', roughness: 0.8 }), 0);
-  // Kilómetro cero, en el centro de la plaza
-  const km = letra(T, 512, 512, (x) => {
-    x.fillStyle = '#5a0c1a'; x.fillRect(0, 0, 512, 512);
-    x.fillStyle = '#e9c98f'; x.beginPath(); x.arc(256, 256, 250, 0, 7); x.fill();
-    x.fillStyle = '#a5303a'; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(256, 256); x.arc(256, 256, 236, (i * Math.PI) / 12, ((i + 0.5) * Math.PI) / 12); x.fill(); }
-    x.fillStyle = '#fff3dc'; x.beginPath(); x.arc(256, 256, 172, 0, 7); x.fill();
-    x.strokeStyle = '#b3122a'; x.lineWidth = 7; x.beginPath(); x.arc(256, 256, 156, 0, 7); x.stroke();
-    x.fillStyle = '#b3122a'; x.font = '62px Shrikhand, serif'; x.fillText('Km', 256, 196); x.font = '150px Shrikhand, serif'; x.fillText('0', 250, 292);
-  });
-  const plaza = new T.Mesh(new T.CircleGeometry(1.7, 72), new T.MeshStandardMaterial({ map: km, roughness: 0.7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.05, 0.15); plaza.scale.x = 1.25; plaza.receiveShadow = true; g.add(plaza);
-
-  const oro = metal(T, GOLD, 0.22);
-  casillas.forEach(([x, z], i) => {
-    const c = CASILLAS[mapa[i]];
-    const r = i ? 0.55 : 0.86;
-    const claro = mapa[i] === 'ave' || mapa[i] === 'sol';
-    const map = letra(T, 256, 256, (k) => {
-      k.fillStyle = c.color; k.fillRect(0, 0, 256, 256);
-      const luz = k.createRadialGradient(100, 80, 10, 128, 128, 140); luz.addColorStop(0, 'rgba(255,255,255,.2)'); luz.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = luz; k.fillRect(0, 0, 256, 256);
-      k.strokeStyle = claro ? '#b3122a' : 'rgba(255,243,220,.75)'; k.lineWidth = 7; k.beginPath(); k.arc(128, 128, 108, 0, 7); k.stroke();
-      const texto = /[+−¿]/.test(c.icono);
-      k.fillStyle = '#fff3dc'; k.font = texto ? '112px Shrikhand, serif' : '112px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-      k.fillText(c.icono, texto ? 122 : 128, 138);
-    });
-    poner(new T.Mesh(new T.CylinderGeometry(r, r * 1.05, 0.14, 48), oro), x, 0.1, z);
-    const tapa = new T.Mesh(new T.CircleGeometry(r * 0.93, 48), new T.MeshStandardMaterial({ map, color: '#cfc9c4', roughness: 0.55 }));
-    tapa.rotation.x = -Math.PI / 2; tapa.position.set(x, 0.176, z); tapa.receiveShadow = true; g.add(tapa);
-  });
-
-  // Decorado
-  const casa = reloj(T, '¡Feliz Año Nuevo!'); casa.scale.setScalar(1.75); casa.position.set(0, -0.6, -RZ - 2.35); g.add(casa);
-  const pone = (m, x, z, s, giro = 0) => { m.scale.setScalar(s); m.position.set(x, 0, z); m.rotation.y = giro; g.add(m); };
-  pone(botella(T), -3.7, -0.2, 1.05, 0.4);
-  pone(racimo(T), 3.75, -0.15, 1.05);
-  const luz = [];
-  for (let i = 0; i < 66; i++) { const [x, z] = pts[Math.round((i / 66) * 2400)]; const l = Math.hypot(x / RX, z / RZ); luz.push([x + (x / RX / l) * 1.31, -0.32, z + (z / RZ / l) * 1.31]); }
-  const guia = (a, b, n, cae) => { for (let i = 0; i <= n; i++) { const k = i / n; luz.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * cae, a[2] + (b[2] - a[2]) * k]); } };
-  const palo = lacquer(T, '#7a0c1a');
-  for (const s of [-1, 1]) {
-    poner(new T.Mesh(new T.CylinderGeometry(0.06, 0.09, 4.1, 16), palo), s * 7.35, 1.5, -2.9);
-    poner(new T.Mesh(new T.SphereGeometry(0.17, 20, 16), oro), s * 7.35, 3.65, -2.9);
-    guia([s * 7.35, 3.6, -2.9], [s * 0.7, 4.4, -RZ - 1.7], 17, 0.95);
-  }
-  const bombillas = luces(T, luz, 0.062); g.add(bombillas);
-  return { g, casa, casillas, chase: bombillas.userData.chase };
-}
-
 // Hueco de cada ficha cuando comparten casilla.
 function hueco(k, n) {
   if (n === 1) return [0, 0];
@@ -109,15 +42,16 @@ export async function crearEscena(lienzo, capa) {
   const T = await loadThree();
   const renderer = createRenderer(T, lienzo);
   renderer.autoClear = true;
-  const camara = new T.PerspectiveCamera(27, 1, 0.1, 120);
+  renderer.shadowMap.autoUpdate = false;
+  await cargarArte(T, renderer);
+  precargar(T, ['boombox', 'croissant', 'football', 'rubber_duck_toy', 'garden_gnome', 'ocean_buoy', 'plastic_monobloc_chair_01', 'wine_barrel_01', 'namaqualand_boulder_02', 'namaqualand_boulder_03']);
+  const camara = new T.PerspectiveCamera(27, 1, 0.5, 260);
   const ambiente = studio(T, renderer);
   const nueva = (size) => { const s = new T.Scene(); s.environment = ambiente; const luz = lights(T, s, { size, map: 2048 }); luz.intensity *= 0.42; luz.shadow.camera.near = 2; return { s, luz }; };
-  const plaza = nueva(8.5);
   const arena = nueva(7);
-  let mesa = null;
+  let mundo = null;
   let podio = null;
   const gente = new Map(); // id -> { g, emoji, color, p }
-  const campanas = [];
   let dados = null; // { n, piezas }
   let juego = null; // arena montada: { clave, ui, grupo }
   let medidas = '';
@@ -154,15 +88,14 @@ export async function crearEscena(lienzo, capa) {
       const antes = gente.get(p.id);
       const emoji = emojis[p.id] ?? '🍇';
       if (antes?.emoji === emoji && antes.color === p.color) { antes.nombre = p.name; continue; }
-      const g = ficha(T, emoji, p.color);
+      const g = ficha(T, emoji, p.color); g.traverse((o) => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) m.envMapIntensity = 0.7; });
       if (antes) { g.position.copy(antes.g.position); g.scale.copy(antes.g.scale); antes.g.removeFromParent(); }
       gente.set(p.id, { g, emoji, color: p.color, nombre: p.name, nueva: !antes });
     }
   }
-  const en = (i, y = 0.18) => v.set(mesa.casillas[i][0], y, mesa.casillas[i][1]);
   function lleva(f, x, y, z, dt, escala = TALLA) {
     const { g } = f;
-    if (g.parent !== mesa.g) { mesa.g.add(g); f.nueva = true; }
+    if (g.parent !== mundo.g) { mundo.g.add(g); f.nueva = true; }
     if (f.nueva) { g.position.set(x, y, z); g.scale.setScalar(escala); f.nueva = false; }
     const k = 1 - Math.exp(-dt * 9);
     g.position.x += (x - g.position.x) * k; g.position.y += (y - g.position.y) * k; g.position.z += (z - g.position.z) * k;
@@ -171,29 +104,23 @@ export async function crearEscena(lienzo, capa) {
   }
 
   // Dónde está la ficha que se mueve, según el guion que mandó el servidor.
-  const VIAJE = { ave: [450, 900, 0.25], suerte: [2100, 900, 1.8] };
+  const VIAJE = { tren: [350, 1500], meme: [2100, 1050] };
   function guion(t, ms) {
     let a = t.desde;
     let previo = 0;
     for (const p of t.pasos) {
       const sale = Math.max(previo, p.t - 250);
       if (ms < sale) return { a };
-      if (ms < p.t) return { a, b: p.a, k: (ms - sale) / (p.t - sale), alto: 0.55 };
+      if (ms < p.t) return { a, b: p.a, k: (ms - sale) / (p.t - sale), alto: 0.5 };
       a = p.a; previo = p.t;
     }
     for (const av of t.avisos) {
       const viaje = VIAJE[av.tipo];
       if (!viaje || av.a === undefined) continue;
       const k = (ms - av.t - viaje[0]) / viaje[1];
-      if (k >= 1) a = av.a; else if (k > 0) return { a, b: av.a, k: suave(k), alto: viaje[2], viaje: av.tipo };
+      if (k >= 1) a = av.a; else if (k > 0) return { a, b: av.a, k: suave(k), alto: av.aire ? 2.6 : 0.4, aire: Boolean(av.aire), viaje: av.tipo };
     }
     return { a };
-  }
-  function enGuion(sitio, destino) {
-    const [ax, az] = mesa.casillas[sitio.a];
-    if (sitio.b === undefined) return destino.set(ax, 0.18, az);
-    const [bx, bz] = mesa.casillas[sitio.b];
-    return destino.set(ax + (bx - ax) * sitio.k, 0.18 + Math.sin(sitio.k * Math.PI) * sitio.alto, az + (bz - az) * sitio.k);
   }
 
   /* ---------- Cámara ---------- */
@@ -209,138 +136,226 @@ export async function crearEscena(lienzo, capa) {
     camara.setViewOffset(ancho, alto, panel / 2, 0, ancho, alto);
     camara.updateMatrixWorld();
   }
+  // Si la gráfica no llega, se dibuja con algo menos de definición y no a tirones.
+  const FINURA = [1, 0.88, 0.77, 0.67, 0.6]; const fino = { mapa: 0, arena: 0 }; let donde3d = 'mapa', antes = 0, suma = 0, cuadros = 0, turno = 0; const calma = { mapa: 0, arena: 0 }, espera = { mapa: 5, arena: 5 };
+  function mide(sitio) {
+    const t = performance.now(), ms = t - antes; antes = t;
+    if (sitio !== donde3d) { donde3d = sitio; suma = cuadros = 0; medidas = ''; return; }
+    if (ms > 120) { suma = cuadros = 0; return; }
+    suma += ms; cuadros++;
+    if (cuadros < 50) return; const media = suma / 50; suma = cuadros = 0;
+    if (media > 20.5) { if (fino[sitio] < FINURA.length - 1) { fino[sitio]++; medidas = ''; } if (calma[sitio] < 0) espera[sitio] *= 2; calma[sitio] = 0; }
+    // Va sobrado un buen rato: prueba a recuperar definición. Si no aguanta, tardará más en volver a probar.
+    else if (media < 17.6 && fino[sitio] && ++calma[sitio] >= espera[sitio]) { fino[sitio]--; medidas = ''; calma[sitio] = -4; }
+  }
+  // Las sombras se recalculan un cuadro sí y otro no.
+  const sombras = () => { renderer.shadowMap.needsUpdate = turno++ % 2 === 0; };
   function encaja() {
     const w = lienzo.clientWidth, t = lienzo.clientHeight;
     if (!w || !t) return false;
     ancho = w; alto = t;
     if (medidas !== `${w}x${t}`) {
-      medidas = `${w}x${t}`;
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+      if (medidas) cam.lista = false; medidas = `${w}x${t}`;
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6) * FINURA[fino[donde3d]]);
       renderer.setSize(w, t, false);
       camara.aspect = w / t;
-      cam.lista = false;
     }
     return true;
   }
 
-  /* ---------- El tablero ---------- */
+  /* ---------- El mapa ---------- */
   const mira = new T.Vector3(), donde = new T.Vector3();
   let podioAlto = 0;
-  function pintaTablero(st, now, dt, panel) {
-    if (!mesa) { mesa = tablero(T, st.mapa); plaza.s.add(mesa.g); plaza.luz.target.position.set(0, 0, -0.5); }
-    const t = now / 1000;
-    const { turno } = st;
-    const ms = turno ? now - turno.t0 : 0;
-    mesa.chase(t, st.fase === 'fin' ? 6 : 2.4);
-    // El reloj va de las once a las doce según avanza la partida.
-    const parte = st.ronda ? clamp((st.ronda - 1 + (turno ? 0.5 : 0)) / st.rondas) : 0;
-    mesa.casa.userData.esfera.userData.pon(st.fase === 'fin' || st.fase === 'premios' ? 12 : 11.5 + parte * 0.48);
-    mesa.casa.userData.bola.position.y = st.fase === 'fin' ? 3.35 : 3.75;
-    const ids = [...gente.keys()];
+  let tren = null, vuela = null; // el tren y la campana que vuela hasta quien la gana
+  const colgadas = [];
+  const ALTO = 0.16; // de la ficha sobre la casilla
+  function montaMapa(mapa) {
+    mundo = crearMundo(T, renderer, mapa);
+    mundo.g = new T.Group(); mundo.s.add(mundo.g);
+    for (const p of Object.values(mundo.deco.puertas)) { const m = campana(T); m.position.set(...p.sitio); m.scale.setScalar(0.62); mundo.g.add(m); colgadas.push(m); }
+    tren = crearTren(T); mundo.g.add(tren);
+    vuela = campana(T); vuela.visible = false; mundo.g.add(vuela);
+  }
+  const casilla = (i) => mundo.sitios[i];
+  // Por dónde va una ficha entre dos casillas: a saltitos por el camino o por el aire.
+  function tramo(a, b, k, alto, aire) {
+    if (aire) { const p = casilla(a), q2 = casilla(b); return donde.set(p[0] + (q2[0] - p[0]) * k, p[1] + (q2[1] - p[1]) * k + Math.sin(k * Math.PI) * alto + ALTO, p[2] + (q2[2] - p[2]) * k); }
+    const s = a + (b - a) * k; const [x, y, z] = mundo.camino.punto(s);
+    return donde.set(x, y + 0.15 + ALTO + Math.abs(Math.sin((s - a) * Math.PI)) * alto, z);
+  }
 
-    if (st.fase === 'espera' || st.fase === 'fin' || st.fase === 'premios') {
-      const fin = st.fin?.map((f) => f.id).filter((id) => gente.has(id)) ?? null;
-      if (fin && !podio) {
-        podio = new T.Group();
-        [[0, 1.15, '#f6b92f'], [-1.35, 0.75, '#d7d3cf'], [1.35, 0.45, '#d08a4e']].forEach(([x, y, c], i) => {
-          const m = new T.Mesh(new T.CylinderGeometry(0.6, 0.64, y, 48), [lacquer(T, '#8f1326'), metal(T, c, 0.28), metal(T, c, 0.28)]); m.position.set(x, y / 2, 0.1); m.castShadow = m.receiveShadow = true; podio.add(m);
-          const map = letra(T, 128, 128, (k) => { k.fillStyle = '#fff3dc'; k.font = '100px Shrikhand, serif'; k.fillText(i + 1, 62, 70); });
-          const n = new T.Mesh(new T.PlaneGeometry(0.42, 0.42), new T.MeshBasicMaterial({ map, transparent: true })); n.position.set(x, y * 0.52, 0.76); podio.add(n);
-        });
-        mesa.g.add(podio); podioAlto = 0;
+  // El dado se pinta por encima de todo: que un arco no tape el número.
+  const encima = new WeakMap();
+  const porEncima = (d) => {
+    d.material = d.material.map((m) => { if (!encima.has(m)) { const c = m.clone(); c.depthTest = false; encima.set(m, c); } return encima.get(m); });
+    d.renderOrder = 60; return d;
+  };
+
+  function ponDados(turno, f, ms) {
+    if (dados?.n !== turno.n) {
+      dados?.piezas.forEach((d) => d.removeFromParent());
+      const { dado: tipo, caras } = turno.tirada;
+      dados = { n: turno.n, piezas: caras.map((c) => porEncima(dado(T, tipo, [1, 6, 2, 5, c, 3]))) };
+      dados.piezas.forEach((d) => mundo.g.add(d));
+    }
+    // El dado cae sobre la ficha y se para en su número.
+    dados.piezas.forEach((d, i) => {
+      const k = clamp(ms / 620), sale = clamp((ms - 980) / 260);
+      d.visible = sale < 1;
+      d.position.copy(f.g.position); d.position.x += (i - (dados.piezas.length - 1) / 2) * 0.95; d.position.y += 1.75 + (1 - suave(k)) * 1.1;
+      d.scale.setScalar(0.8 * (1 - sale) * (0.6 + 0.4 * k) + 0.001);
+      d.quaternion.copy(camara.quaternion).multiply(q.setFromEuler(e.set((1 - k) ** 2 * 15, (1 - k) ** 2 * -11, 0)));
+    });
+  }
+
+  function hazPodio(x, y, z) {
+    podio = new T.Group(); podio.position.set(x, y, z);
+    [[0, 1.15, '#f6b92f'], [-1.35, 0.75, '#d7d3cf'], [1.35, 0.45, '#d08a4e']].forEach(([px, h, c], i) => {
+      const m = new T.Mesh(new T.CylinderGeometry(0.6, 0.64, h, 48), [lacquer(T, '#8f1326'), metal(T, c, 0.28), metal(T, c, 0.28)]); m.position.set(px, h / 2, 0); m.castShadow = m.receiveShadow = true; podio.add(m);
+      const map = letra(T, 128, 128, (k) => { k.fillStyle = '#fff3dc'; k.font = '100px Shrikhand, serif'; k.fillText(i + 1, 62, 70); });
+      const n = new T.Mesh(new T.PlaneGeometry(0.42, 0.42), new T.MeshBasicMaterial({ map, transparent: true })); n.position.set(px, h * 0.52, 0.66); podio.add(n);
+    });
+    mundo.g.add(podio); podioAlto = 0;
+  }
+
+  // En la espera, el grupo posa en el prado del pueblo con todo el viaje detrás.
+  function pintaEspera(t, dt, panel, ids) {
+    const n = ids.length, porFila = n > 5 ? Math.ceil(n / 2) : n;
+    ids.forEach((id, i) => {
+      const f = gente.get(id); const fila = Math.floor(i / porFila), hay = fila ? n - porFila : porFila;
+      const x = -8.1 + (i % porFila - (hay - 1) / 2) * 1.35, z = n > 5 ? 9.15 + fila * 1.15 : 9.6;
+      lleva(f, x, mundo.camino.suelo(x, z) + 0.02 + Math.max(0, Math.sin(t * 2.4 + i * 1.1) - 0.72) * 1.1, z, dt, 0.8);
+      etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + 1.15), { color: f.color });
+    });
+    if (n) { mira.set(-7.7 + Math.sin(t * 0.12) * 0.7, 1.25, 7.6); enfoca(mira, [Math.sin(t * 0.12) * 0.16 + 0.05, 0.34, 1], 12.5, 8.2, dt, panel); }
+    else { mira.set(0, 1.2, 0); enfoca(mira, [Math.sin(t * 0.1) * 0.3, 0.62, 1], 34, 19, dt, panel); }
+    return { ancho: n ? 12 : 20, noche: 0.05 };
+  }
+
+  function pintaFinal(st, t, dt, panel, ids) {
+    const fin = st.fin?.map((f) => f.id).filter((id) => gente.has(id)) ?? null;
+    const X = 11.3, Z = -4.9, Y = mundo.camino.suelo(X, Z) + 0.02;
+    mundo.deco.despeja(true);
+    if (fin && !podio) hazPodio(X, Y, Z);
+    if (podio) { podioAlto += (1 - podioAlto) * (1 - Math.exp(-dt * 3)); podio.scale.y = Math.max(0.01, podioAlto); }
+    const orden = fin ?? ids; const n = orden.length;
+    orden.forEach((id, i) => {
+      const f = gente.get(id); let x, y = Y, z, s = 0.8;
+      if (fin && i < 3) { x = X + [0, -1.35, 1.35][i]; y += [1.15, 0.75, 0.45][i] * podioAlto + (i === 0 ? Math.abs(Math.sin(t * 4)) * 0.3 : 0); z = Z; s = 0.92; } else {
+        const k = fin ? i - 3 : i, m = fin ? n - 3 : n; const porFila = !fin && m > 5 ? Math.ceil(m / 2) : m; const fila = Math.floor(k / porFila), hay = fila ? m - porFila : porFila;
+        x = X + (k % porFila - (hay - 1) / 2) * (fin ? 0.98 : 1.25); z = fin ? -3.75 : -5.2 + fila * 1.15; if (fin) s = 0.62;
       }
-      if (podio) { podioAlto += (1 - podioAlto) * (1 - Math.exp(-dt * 3)); podio.scale.y = Math.max(0.01, podioAlto); }
-      const orden = fin ?? ids;
-      const n = orden.length;
-      orden.forEach((id, i) => {
-        const f = gente.get(id);
-        let x, y = 0.06, z, s = 0.92;
-        if (fin && i < 3) { x = [0, -1.35, 1.35][i]; y = [1.15, 0.75, 0.45][i] * podioAlto; z = 0.1; y += i === 0 ? Math.abs(Math.sin(t * 4)) * 0.3 : 0; } else {
-          const k = fin ? i - 3 : i; const m = fin ? n - 3 : n;
-          const porFila = m > 6 ? Math.ceil(m / 2) : m;
-          const fila = Math.floor(k / porFila); const enFila = fila ? m - porFila : porFila;
-          x = (k % porFila - (enFila - 1) / 2) * 1.3; z = fin ? 1.55 + fila * 0.8 : (m > 6 ? -0.5 : 0.3) + fila * 1.35; if (fin) s = 0.7;
-          if (!fin) y += Math.max(0, Math.sin(t * 2.4 + i * 1.1) - 0.72) * 1.1;
-        }
-        lleva(f, x, y, z, dt, s);
-        etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + 1.4 * s), { color: f.color });
-      });
-      mira.set(0, fin ? 1.55 : 1.15, -0.6);
-      enfoca(mira, [Math.sin(t * 0.14) * 0.1, 0.42, 1], fin ? 8.6 : 10.5, fin ? 6 : 6.4, dt, panel);
-    } else {
-      if (podio) { podio.removeFromParent(); podio = null; }
+      lleva(f, x, y, z, dt, s);
+      etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + 1.42 * s), { color: f.color });
+    });
+    mira.set(X + 0.2, Y + (fin ? 2.0 : 1.7), Z - 1);
+    enfoca(mira, [Math.sin(t * 0.14) * 0.12, 0.2, 1], fin ? 9.4 : 10.5, fin ? 6.9 : 6.8, dt, panel);
+    return { ancho: 9, noche: 1, fuegos: Boolean(fin) };
+  }
+
+  // La avioneta que presenta el viaje: de la meta a la salida.
+  function pintaIntro(st, now, t, dt, panel) {
+    const total = 15_000, k = clamp(1 - (st.hasta - now) / total);
+    if (k < 0.16) { mira.set(0, 1.4, -0.5); enfoca(mira, [-0.25, 0.62, 1], 34, 19, dt, panel); return { ancho: 20, noche: 0.1 }; }
+    const s = 59 + (st.desde - 59) * suave(clamp((k - 0.18) / 0.72));
+    const [x, y, z] = mundo.camino.punto(s);
+    mira.set(x, y + 1.1, z - 0.9);
+    enfoca(mira, [0.22, 0.46, 1], 11.5, 6.8, dt, panel, 3.2);
+    return { ancho: 13, noche: clamp(s / 59) * 0.9 };
+  }
+
+  // Todo el grupo a la vista: del último al primero.
+  function grupo(st, t, dt, panel, op, pos) {
+    let a = [99, 99, 99], b = [-99, -99, -99];
+    for (const p of pos.map(casilla)) { a = a.map((x, i) => Math.min(x, p[i])); b = b.map((x, i) => Math.max(x, p[i])); }
+    const w = Math.max(15, b[0] - a[0] + 9), h = Math.max(8.6, (b[1] - a[1]) + (b[2] - a[2]) * 0.55 + 6.5);
+    mira.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.6, (a[2] + b[2]) / 2 - 0.9);
+    enfoca(mira, [Math.sin(t * 0.16) * 0.14, 0.56, 1], w, h, dt, panel); op.ancho = Math.max(12, Math.min(20, w * 0.62));
+  }
+
+  function pintaMapa(st, now, dt, panel) {
+    if (!mundo) montaMapa(st.mapa);
+    const t = now / 1000; const { turno } = st; const ms = turno ? now - turno.t0 : 0;
+    const ids = [...gente.keys()]; const final = st.fase === 'fin' || st.fase === 'premios';
+    renderer.toneMappingExposure = 0.86;
+    mundo.deco.casa.userData.bola.position.y = st.fase === 'fin' ? 3.35 : 3.75;
+    if (!final) { mundo.deco.despeja(false); podio?.removeFromParent(); podio = null; }
+    for (const [i, m] of colgadas.entries()) m.rotation.z = Math.sin(t * 2.6 + i) * 0.2;
+    // El viaje empieza al atardecer y se hace de noche según se acerca la meta.
+    const lejos = st.j ? Math.max(0, ...Object.values(st.j).map((x) => x.pos)) / 59 : 0;
+    mundo.deco.casa.userData.esfera.userData.pon(final ? 12 : 11 + lejos * 0.98);
+    let op;
+    if (!turno) { dados?.piezas.forEach((d) => d.removeFromParent()); dados = null; }
+    let subidos = false; vuela.visible = false;
+
+    if (st.fase === 'espera' || !st.j) op = pintaEspera(t, dt, panel, ids);
+    else if (final) op = pintaFinal(st, t, dt, panel, ids);
+    else {
       const sitios = new Map();
       for (const id of ids) { const x = st.j[id]; if (x && id !== turno?.id) sitios.set(x.pos, [...(sitios.get(x.pos) ?? []), id]); }
-      const cambio = turno?.avisos.find((a) => a.otro);
-      for (const [pos, lista] of sitios) lista.forEach((id, k) => {
-        const f = gente.get(id);
-        const [dx, dz] = hueco(k, lista.length);
-        const r = pos === 0 ? 1 : 0.8;
-        if (cambio?.otro === id && ms > cambio.t + 2100) { // el otro lado del cambiazo
-          enGuion({ a: pos, b: cambio.otroA, k: suave(clamp((ms - cambio.t - 2100) / 900)), alto: 2.6 }, donde);
-          f.g.position.copy(donde); return;
-        }
-        lleva(f, mesa.casillas[pos][0] + dx * r, 0.18, mesa.casillas[pos][1] + dz * r, dt);
+      const cambio = turno?.avisos.find((a) => a.otros);
+      for (const [pos, lista] of sitios) lista.forEach((id, i) => {
+        const f = gente.get(id); const [dx, dz] = hueco(i, lista.length); const [x, y, z] = casilla(pos); const r = pos === 0 || pos === 59 ? 1.15 : 0.8;
+        if (cambio?.otros[id] !== undefined && ms > cambio.t + VIAJE.meme[0]) { f.g.position.copy(tramo(pos, cambio.otros[id], suave(clamp((ms - cambio.t - VIAJE.meme[0]) / VIAJE.meme[1])), cambio.aire ? 2.4 + i * 0.7 : 0.4, Boolean(cambio.aire))); return; }
+        lleva(f, x + dx * r, y + ALTO, z + dz * r, dt);
       });
-      const f = turno && gente.get(turno.id);
-      if (f) {
-        const sitio = guion(turno, ms);
-        if (f.g.parent !== mesa.g) { mesa.g.add(f.g); f.nueva = false; }
-        enGuion(sitio, donde);
+      op = { ancho: 12, noche: clamp(lejos * 1.05) };
+      if (st.fase === 'intro') op = pintaIntro(st, now, t, dt, panel);
+      else if (turno && gente.get(turno.id)) {
+        const f = gente.get(turno.id); const sitio = guion(turno, ms);
+        if (f.g.parent !== mundo.g) { mundo.g.add(f.g); f.nueva = false; }
+        if (sitio.b === undefined) { const [x, y, z] = casilla(sitio.a); donde.set(x, y + ALTO, z); } else tramo(sitio.a, sitio.b, sitio.k, sitio.alto, sitio.aire);
+        const av = [...turno.avisos].reverse().find((x) => ms >= x.t) ?? null; const pasa = av ? ms - av.t : 0;
+        if (sitio.viaje === 'tren') { // va subido al techo del tren
+          const s = sitio.a + (sitio.b - sitio.a) * sitio.k; const [x, y, z] = mundo.camino.punto(s), [rx, rz] = mundo.camino.rumbo(s);
+          tren.position.set(x, y + 0.16, z); tren.rotation.y = Math.atan2(-rz, rx); subidos = true; donde.set(x, y + 0.72, z);
+        }
+        if (av?.tipo === 'llega') donde.y += Math.abs(Math.sin(pasa / 170)) * 0.7;
         if (ms < 700) f.g.position.lerp(donde, 1 - Math.exp(-dt * 12)); else f.g.position.copy(donde);
         f.g.scale.setScalar(TALLA * 1.18);
-        f.g.rotation.y = sitio.viaje === 'suerte' ? sitio.k * 12 : 0;
+        f.g.rotation.y = av?.en === 'gato' && pasa > 700 && pasa < 3200 ? pasa / 45 : sitio.viaje === 'meme' ? sitio.k * 12.566 : 0;
         const quedan = turno.pasos.filter((p) => p.t > ms).length;
-        const rodando = ms < 620;
-        if (!rodando && quedan) etiqueta('pasos', String(quedan), donde.copy(f.g.position).setY(f.g.position.y + 1.62), { clase: 'pasos' });
-        etiqueta('turno', f.nombre, donde.copy(f.g.position).setY(f.g.position.y + 1.02), { color: f.color, clase: 'turno' });
-        // El dado cae sobre la ficha y se para en su número.
-        if (dados?.n !== turno.n) {
-          dados?.piezas.forEach((d) => d.removeFromParent());
-          const { dado: tipo, caras } = turno.tirada;
-          dados = { n: turno.n, piezas: caras.map((c) => dado(T, tipo, [1, 6, 2, 5, c, 3])) };
-          dados.piezas.forEach((d) => mesa.g.add(d));
+        if (ms > 620 && quedan) etiqueta('pasos', String(quedan), v.copy(f.g.position).setY(f.g.position.y + 1.62), { clase: 'pasos' });
+        etiqueta('turno', f.nombre, v.copy(f.g.position).setY(f.g.position.y + 1.02), { color: f.color, clase: 'turno' });
+        ponDados(turno, f, ms);
+
+        // Encuadre: la ficha, y si hay número, también su decorado.
+        const deco = av?.tipo === 'meme' && pasa < 2600 ? mundo.deco.paradas[av.en] : null;
+        const { x, y, z } = f.g.position;
+        if (av?.otros && Object.keys(av.otros).length > 1 && pasa > 1700) grupo(st, t, dt, panel, op, Object.entries(av.otros).flatMap(([o, p]) => [st.j[o]?.pos ?? p, p]).concat(turno.desde, av.a)); // se mueve mucha gente: plano general
+        else if (deco) { deco.getWorldPosition(v); mira.set((x + v.x) / 2, Math.min(y, v.y) + 1.15, (Math.min(z, v.z) + z) / 2 - 0.2); enfoca(mira, [(v.x - x) * 0.05, 0.34, 1], 7.4, 4.7 + Math.abs(v.z - z) * 0.25, dt, panel, 3.4); }
+        else if (av?.tipo === 'zona' && pasa < 2300) { const [zx, zy, zz] = mundo.camino.punto(Math.min(59, sitio.a + 4)); mira.set(zx, zy + 1.3, zz - 0.8); enfoca(mira, [0, 0.42, 1], 14.5, 8.2, dt, panel, 2.8); }
+        else if (av?.tipo === 'llega') { mira.set(x, y + 1.9, z - 1.4); enfoca(mira, [0.1, 0.24, 1], 9.6, 7, dt, panel, 2.6); op.fuegos = true; op.noche = 1; }
+        else { mira.set(x + 0.3, y + 0.75, z - 0.35); enfoca(mira, [Math.sin(t * 0.3) * 0.06, 0.52, 1], 8.6, 5.3, dt, panel, 3.6); }
+
+        // La campana que se gana vuela desde la puerta (o desde el cielo) hasta la cabeza.
+        if (av && (av.tipo === 'campana' || av.tipo === 'llega' || av.gratis) && pasa < 2100) {
+          const p = av.de !== undefined ? mundo.deco.puertas[av.de].sitio : [x, y + 4, z]; const k = suave(clamp(pasa / 700)); const fuera = clamp((pasa - 1700) / 400);
+          vuela.visible = true; vuela.position.set(p[0] + (x - p[0]) * k, p[1] + (y + 1.75 - p[1]) * k, p[2] + (z - p[2]) * k); vuela.rotation.set(0, pasa / 150, 0); vuela.scale.setScalar((0.62 + 0.7 * k) * (1 - fuera) + 0.001);
         }
-        dados.piezas.forEach((d, i) => {
-          const k = clamp(ms / 620);
-          const sale = clamp((ms - 980) / 260);
-          d.visible = sale < 1;
-          d.position.copy(f.g.position); d.position.x += (i - (dados.piezas.length - 1) / 2) * 0.95; d.position.y += 1.75 + (1 - suave(k)) * 1.1;
-          d.scale.setScalar(0.8 * (1 - sale) * (0.6 + 0.4 * k) + 0.001);
-          q.setFromEuler(e.set((1 - k) ** 2 * 15, (1 - k) ** 2 * -11 + i, 0));
-          d.quaternion.copy(camara.quaternion).multiply(q.setFromEuler(e.set((1 - k) ** 2 * 15, (1 - k) ** 2 * -11, 0)));
-        });
-        const ultimo = turno.avisos.find((a) => a.tipo === 'campana' && ms > a.t && ms < a.t + 2400);
-        mira.set(f.g.position.x * 0.86, 0.9, f.g.position.z * 0.8 - 0.4);
-        enfoca(mira, [f.g.position.x * -0.02, 0.62, 1], ultimo ? 5.4 : 7.4, ultimo ? 3.7 : 4.9, dt, panel, 3.4);
+        op.salta = av?.tipo === 'meme' && pasa < 3000 ? av.en : null;
+        op.apagon = av?.en === 'apagon' && pasa > 500 && pasa < 3000;
       } else {
-        dados?.piezas.forEach((d) => d.removeFromParent()); dados = null;
-        mira.set(0, 0.75, -0.55);
-        enfoca(mira, [Math.sin(t * 0.16) * 0.16, 0.72, 1], 16.6, 9.4, dt, panel);
+        grupo(st, t, dt, panel, op, ids.map((id) => st.j[id]?.pos).filter((p) => p !== undefined));
       }
     }
-
-    // Campanas
-    const lista = (st.fase !== 'fin' && st.campanas) || [];
-    while (campanas.length > lista.length) campanas.pop().removeFromParent();
-    lista.forEach((c, i) => {
-      const m = campanas[i] ??= mesa.g.add(campana(T)).children.at(-1);
-      const av = turno?.avisos.find((a) => a.tipo === 'campana' && a.de === c && ms > a.t);
-      const x = av ? ms - av.t : 0;
-      m.rotation.set(0, 0, Math.sin(t * 3 + i) * 0.22);
-      if (av && x < 1500) { // la recoge: gira sobre su cabeza
-        en(c, 2.1); m.position.lerp(v, 1 - Math.exp(-dt * 7)); m.scale.setScalar(1.1 + 0.5 * suave(clamp(x / 500))); m.rotation.y = x / 130;
-      } else {
-        const [ax, az] = mesa.casillas[c]; const [bx, bz] = mesa.casillas[av ? av.a : c];
-        const k = av ? suave(clamp((x - 1500) / 900)) : 1;
-        m.position.set(ax + (bx - ax) * k, 1.32 + Math.sin(t * 2 + i) * 0.07 + Math.sin(k * Math.PI) * 1.6, az + (bz - az) * k);
-        m.scale.setScalar(0.82);
-      }
-    });
-    renderer.render(plaza.s, camara);
+    if (!subidos) { const [x, , z] = [12.7, 0, 8.35]; tren.position.set(x, mundo.camino.suelo(x, z) + 0.02, z); tren.rotation.y = 0.35; }
+    mundo.tick(t, dt, { centro: cam.mira.toArray(), ...op });
+    mide('mapa'); sombras(); renderer.render(mundo.s, camara);
   }
 
   /* ---------- Los minijuegos ---------- */
+  // Pone la luz del escenario: cielo de verdad fuera, focos dentro.
+  function ambienta(esc, grupo) {
+    if (!esc) return;
+    // Siempre el mismo número de luces: así la gráfica no tiene que preparar otra vez los materiales.
+    let n = 0; grupo.traverse((o) => { n += o.isPointLight ? 1 : 0; }); for (; n < 3; n++) grupo.add(new T.PointLight('#ffffff', 0, 1));
+    arena.s.environment = esc.interior ? ambiente : ARTE.env; arena.s.fog = new T.Fog(...esc.niebla); arena.luz.color.set(esc.luz[0]); arena.luz.intensity = esc.luz[1];
+    for (const m of ARTE.mats) m.envMapIntensity = esc.aire;
+    // Fichas, metales y cristales: al aire libre hay mucha más luz alrededor que en el plató.
+    const propios = new Set(ARTE.mats); arena.s.traverse((o) => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial && !propios.has(m)) m.envMapIntensity = esc.interior ? 0.8 : esc.aire * 1.25; });
+    mundo?.refresca();
+  }
   function pintaArena(st, now, dt, panel) {
     const clave = `${st.mini.id}${st.mini.t0 ?? ''}${[...gente].map(([id, f]) => id + f.emoji)}`;
     const base = `${st.mini.id}|${[...gente.keys()]}`;
@@ -350,16 +365,18 @@ export async function crearEscena(lienzo, capa) {
       const ids = [...gente.keys()];
       for (const id of ids) { const { g } = gente.get(id); grupo.add(g); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); }
       juego = { base, clave, grupo, ui: ARENAS[st.mini.id]({ T, grupo, ids, gente, etiqueta, donde, luces: (p, s) => luces(T, p, s) }) };
+      ambienta(juego.ui.esc, grupo);
       cam.lista = false;
     }
     if (juego.clave !== clave) { juego.clave = clave; for (const f of gente.values()) if (f.g.parent !== juego.grupo) juego.grupo.add(f.g); }
     const { vista } = juego.ui;
     juego.ui.pinta({ st, juego: st.juego, now, ms: st.mini.t0 ? now - st.mini.t0 : -9999, t: now / 1000, dt, final: st.resultado?.final ?? null });
+    renderer.toneMappingExposure = 0.95; juego.ui.esc?.tick(now / 1000, dt);
     mira.set(...vista.mira);
     const tiembla = calm ? 0 : juego.ui.tiembla ?? 0;
     enfoca(mira, vista.dir, vista.w, vista.t, dt, panel);
     if (tiembla > 0.01) { camara.position.x += Math.sin(now * 0.09) * tiembla * 0.2; camara.position.y += Math.cos(now * 0.11) * tiembla * 0.2; camara.updateMatrixWorld(); }
-    renderer.render(arena.s, camara);
+    mide('arena'); sombras(); renderer.render(arena.s, camara);
   }
   function quitaArena() {
     if (!juego) return;
@@ -367,6 +384,7 @@ export async function crearEscena(lienzo, capa) {
     for (const f of gente.values()) { f.g.removeFromParent(); f.g.visible = true; f.g.rotation.set(0, 0, 0); f.g.userData.cabeza.visible = true; }
     juego.grupo.removeFromParent();
     juego.grupo.traverse((o) => { if (o.isMesh && !o.geometry.userData?.comun) o.geometry.dispose(); });
+    for (const f of gente.values()) f.g.traverse((o) => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) m.envMapIntensity = 0.7; });
     juego = null; cam.lista = false;
   }
 
@@ -376,7 +394,7 @@ export async function crearEscena(lienzo, capa) {
       if (!encaja()) return;
       vivas = new Set();
       if (st.mini && ['explica', 'mini', 'resultado'].includes(st.fase)) pintaArena(st, now, dt, panel);
-      else { quitaArena(); pintaTablero(st, now, dt, panel); }
+      else { quitaArena(); pintaMapa(st, now, dt, panel); }
       colocaEtiquetas();
     },
     // Punto de la pantalla donde está una ficha, para los «+3» que flotan.
@@ -386,6 +404,16 @@ export async function crearEscena(lienzo, capa) {
       f.g.getWorldPosition(v); v.y += 1; v.project(camara);
       return [((v.x + 1) / 2) * ancho, ((1 - v.y) / 2) * alto];
     },
-    destruir() { quitaArena(); olvidarPiezas(); forgetSkins(); renderer.dispose(); renderer.forceContextLoss(); capa.replaceChildren(); },
+    // Con el telón de carga puesto, pinta dos escenarios una vez: luego los minijuegos entran sin parón.
+    calienta() {
+      if (juego) return;
+      camara.clearViewOffset(); camara.position.set(0, 3, 22); camara.lookAt(0, 2, 0); camara.updateMatrixWorld();
+      for (const id of ['contar', 'rifa']) {
+        const grupo = new T.Group(); arena.s.add(grupo); const f = ficha(T, '🍇', '#fff3dc'); grupo.add(f, copa(T), botella(T)); const esc = escenarios[id]({ T, grupo, n: 2, w: 6 }); ambienta(esc, grupo);
+        renderer.shadowMap.needsUpdate = true; renderer.render(arena.s, camara); grupo.removeFromParent(); grupo.traverse((o) => { if (o.isMesh && !o.geometry.userData?.comun) o.geometry.dispose(); });
+      }
+      cam.lista = false;
+    },
+    destruir() { quitaArena(); mundo?.olvidar(); olvidarPiezas(); forgetSkins(); renderer.dispose(); renderer.forceContextLoss(); capa.replaceChildren(); },
   };
 }

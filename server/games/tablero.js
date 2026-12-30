@@ -1,16 +1,20 @@
-// La Ruta de las Uvas: tablero con dados especiales y un minijuego por ronda.
+// La Ruta de las Uvas: un viaje del pueblo a las campanadas de Barcelona con dados especiales.
 // Todos lanzan a la vez, las fichas se mueven una tras otra en la tele y después
-// juegan todos al minijuego. Gana quien reúna más campanas; las uvas desempatan.
-import { DADOS, ESPECIALES, MAPA, SUERTE } from './tablero-mapa.js';
+// juegan todos al minijuego. Cuando alguien llega a la meta queda una última ronda,
+// que vale doble. Gana quien reúna más campanas; las uvas desempatan.
+import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
 
-export const RONDAS = [5, 8, 12];
-const PRECIO = 12; // uvas que cuesta una campana
+const PRECIO = 10; // uvas que cuesta una campana en una puerta
+const MAX_COMPRA = 2; // campanas por puerta
+const CAMBIO = 15; // al acabar, cada tantas uvas son otra campana
+const LLEGADA = [3, 2, 1]; // campanas por llegar a la meta; del 3.º en adelante, 1
+const MAX_RONDAS = 24; // por si nadie llega nunca
 const UVAS_INICIO = 10;
 const MAX_DADOS = 3;
 const PREMIOS = [10, 7, 5, 4, 3, 2]; // uvas por puesto en el minijuego; del 6.º en adelante, 2
 const PUNTOS_FINAL = [5, 3, 2]; // puntos para la clasificación general
-export const T = { dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200 };
+export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200 };
 export const FICHAS = ['💃', '🐂', '🍾', '🎸', '🥘', '🦐', '🐓', '👵', '🧀', '🌶️', '🥖', '🦔'];
 
 const elige = (lista) => lista[Math.floor(Math.random() * lista.length)];
@@ -23,12 +27,12 @@ const barajar = (lista) => {
 export default {
   id: 'tablero',
   name: 'La Ruta de las Uvas',
-  description: 'Tablero con dados especiales y minijuegos para todos.',
+  description: 'Un viaje lleno de memes del pueblo a las campanadas de Barcelona, con minijuegos para todos.',
 
   create({ players, addPoints, after }) {
     const fichas = new Map(); // id -> emoji
     let g = null; // partida en marcha; null mientras se espera
-    let fase = 'espera'; // espera | dados | turno | explica | mini | resultado | premios | fin
+    let fase = 'espera'; // espera | intro | dados | turno | explica | mini | resultado | premios | fin
     let hasta = null; // cuándo se pasa solo a lo siguiente
     let reloj = null;
     let siguiente = null;
@@ -58,35 +62,36 @@ export default {
     }
 
     /* ---------- Partida ---------- */
-    const nuevo = (uvas) => ({ uvas, campanas: 0, pos: 0, dados: [elige(ESPECIALES)], tirada: null, minis: 0, carbon: 0, pasos: 0 });
+    const nuevo = (uvas, pos) => ({ uvas, campanas: 0, pos, llegada: 0, dados: [elige(ESPECIALES)], tirada: null, minis: 0, carbon: 0, atras: 0, memes: 0 });
 
-    function empezar(rondas) {
+    function empezar(desde) {
       const ids = gente().map((p) => p.id);
       if (ids.length < 2) return;
-      g = { ronda: 0, rondas, j: new Map(ids.map((id) => [id, nuevo(UVAS_INICIO)])), orden: barajar(ids), campanas: [], turno: null, cola: [], mazo: [], fin: null };
-      // Con mucha gente hay dos campanas a la vez, para que haya para todos.
-      for (let i = 0; i < (ids.length > 5 ? 2 : 1); i++) g.campanas.push(sitioCampana());
+      g = { ronda: 0, final: 0, desde, llegados: 0, zonas: new Set([Math.floor(desde / 10)]), empuje: [], j: new Map(ids.map((id) => [id, nuevo(UVAS_INICIO, desde)])), orden: barajar(ids), turno: null, cola: [], mazo: [], fin: null };
       publicar();
-      ronda();
-    }
-
-    function sitioCampana(evita = null) {
-      const lejos = (a, b) => Math.min((a - b + MAPA.length) % MAPA.length, (b - a + MAPA.length) % MAPA.length);
-      const libres = MAPA.map((_, i) => i).filter((i) => i > 0 && MAPA[i] === 'uva' && !g.campanas.includes(i) && (evita === null || lejos(i, evita) > 5) && g.campanas.every((c) => lejos(c, i) > 4));
-      return elige(libres.length ? libres : [3, 11, 16].filter((i) => !g.campanas.includes(i)));
+      pasar('intro', T.intro, ronda); // la cámara recorre el camino
     }
 
     // La tele enseña los marcadores de antes del turno hasta que la ficha llega.
     function publicar() {
-      g.visto = { campanas: [...g.campanas], j: new Map([...g.j].map(([id, x]) => [id, { uvas: x.uvas, campanas: x.campanas, pos: x.pos, dados: [...x.dados] }])) };
+      g.visto = new Map([...g.j].map(([id, x]) => [id, { uvas: x.uvas, campanas: x.campanas, pos: x.pos, llegada: x.llegada, dados: [...x.dados] }]));
     }
 
-    const ultima = () => g.ronda === g.rondas;
+    const ultima = () => g.final > 0 && g.ronda === g.final;
 
     function ronda() {
       g.ronda += 1;
       g.turno = null;
       for (const x of g.j.values()) x.tirada = null;
+      if (g.ronda >= MAX_RONDAS && !g.final) g.final = g.ronda;
+      // Quien va por detrás recibe un dado especial, para que nadie se descuelgue.
+      g.empuje = [];
+      if (g.ronda > 1) {
+        const cola = [...g.j].filter(([, x]) => x.pos < META).sort((a, b) => a[1].pos - b[1].pos);
+        const delante = Math.max(...[...g.j.values()].map((x) => x.pos));
+        for (const [id, x] of cola.slice(0, g.j.size > 5 ? 2 : 1)) if (x.dados.length < MAX_DADOS && x.pos < delante) { x.dados.push(elige(ESPECIALES)); g.empuje.push(id); }
+      }
+      publicar();
       pasar('dados', pausa ? null : T.dados, aMover);
     }
 
@@ -126,87 +131,139 @@ export default {
       const pasos = []; // { t, a } la ficha llega a la casilla `a` en el momento t
       const avisos = []; // { t, tipo, texto, uvas: { id: cambio } }
       let t = 900 * ritmo;
-      const salto = (x.tirada.total > 6 ? 170 : 250) * ritmo;
+      const { total, dado: tipo } = x.tirada;
+      const salto = (total > 6 ? 190 : 260) * ritmo;
       const doble = ultima() ? 2 : 1;
-      const avisa = (tipo, ms, mas = {}) => { avisos.push({ t: Math.round(t), tipo, ...mas }); t += ms * ritmo; };
+      const avisa = (que, ms, mas = {}) => { avisos.push({ t: Math.round(t), tipo: que, ...mas }); t += ms * ritmo; };
       const cambia = (quien, n) => { const y = g.j.get(quien); const real = Math.max(-y.uvas, n); y.uvas += real; return real; };
+      const desde = g.visto.get(id).pos;
 
-      if (x.tirada.dado === 'oro') avisa('oro', 700, { uvas: { [id]: cambia(id, x.tirada.total) } });
-      for (let i = 0; i < x.tirada.total; i++) {
-        x.pos = (x.pos + 1) % MAPA.length;
-        x.pasos += 1;
-        t += salto;
-        pasos.push({ t: Math.round(t), a: x.pos });
-        if (x.pos === 0) avisa('sol', 600, { uvas: { [id]: cambia(id, 5) } });
-        if (x.tirada.dado === 'ladron') {
-          const pillados = [...g.j].filter(([otro, y]) => otro !== id && y.pos === x.pos && y.uvas > 0);
-          if (pillados.length) {
-            const uvas = {};
-            for (const [otro] of pillados) { uvas[otro] = cambia(otro, -2); uvas[id] = (uvas[id] ?? 0) - uvas[otro]; }
-            cambia(id, uvas[id]);
-            avisa('ladron', 800, { uvas });
+      // En cada puerta se compran campanas, y quien abre una zona la presenta.
+      const puerta = (pos) => {
+        const z = pos / 10;
+        if (!g.zonas.has(z)) { g.zonas.add(z); avisa('zona', 2300, { z }); }
+        const n = Math.min(MAX_COMPRA, Math.floor(x.uvas / PRECIO));
+        if (n) { cambia(id, -n * PRECIO); x.campanas += n; avisa('campana', 2300, { n, de: pos, uvas: { [id]: -n * PRECIO } }); } else avisa('pobre', 1200, { faltan: PRECIO - x.uvas });
+      };
+      const llega = () => {
+        x.llegada = ++g.llegados;
+        const n = LLEGADA[x.llegada - 1] ?? LLEGADA.at(-1);
+        x.campanas += n;
+        const primera = !g.final;
+        if (primera) g.final = g.ronda + 1;
+        avisa('llega', primera ? 4800 : 2800, { n, puesto: x.llegada, primera });
+      };
+      // Para los viajes que no son del dado: compra en las puertas que se salta hacia delante.
+      const viaja = (n) => {
+        const antes = x.pos;
+        x.pos = Math.min(META, Math.max(g.desde, x.pos + n));
+        x.atras += Math.max(0, antes - x.pos);
+        return () => { for (let p = antes + 1; p <= x.pos; p++) if (MAPA[p] === 'puerta') puerta(p); if (x.pos === META) llega(); };
+      };
+
+      if (x.pos === META) {
+        // Ya ha llegado a la plaza: lo que saque son uvas.
+        avisa('campeando', 1500, { uvas: { [id]: cambia(id, total) } });
+      } else {
+        if (total === 6 || total === 7) avisa('seis', 1000, { uvas: { [id]: cambia(id, 2) } });
+        if (tipo === 'oro') avisa('oro', 700, { uvas: { [id]: cambia(id, total) } });
+        for (let i = 0; i < total && x.pos < META; i++) {
+          x.pos += 1;
+          t += salto;
+          pasos.push({ t: Math.round(t), a: x.pos });
+          if (tipo === 'ladron') {
+            const pillados = [...g.j].filter(([otro, y]) => otro !== id && y.pos === x.pos && x.pos < META && y.uvas > 0);
+            if (pillados.length) {
+              const uvas = {};
+              for (const [otro] of pillados) { uvas[otro] = cambia(otro, -2); uvas[id] = (uvas[id] ?? 0) - uvas[otro]; }
+              cambia(id, uvas[id]);
+              avisa('ladron', 800, { uvas });
+            }
           }
+          if (MAPA[x.pos] === 'puerta') puerta(x.pos);
         }
-        const c = g.campanas.indexOf(x.pos);
-        if (c >= 0 && x.uvas >= PRECIO) {
-          cambia(id, -PRECIO);
-          x.campanas += 1;
-          g.campanas[c] = -1;
-          g.campanas[c] = sitioCampana(x.pos);
-          avisa('campana', 2600, { uvas: { [id]: -PRECIO }, de: x.pos, a: g.campanas[c] });
-        } else if (c >= 0) avisa('pobre', 1100, { faltan: PRECIO - x.uvas });
+        t += 250 * ritmo;
+        const casilla = MAPA[x.pos];
+        if (casilla === 'meta') llega();
+        if (casilla === 'uva') avisa('uva', 1000, { uvas: { [id]: cambia(id, 3 * doble) } });
+        if (casilla === 'carbon') { x.carbon += 1; avisa('carbon', 1200, { uvas: { [id]: cambia(id, -3 * doble) } }); }
+        if (casilla === 'dado') {
+          if (x.dados.length < MAX_DADOS) { const d = elige(ESPECIALES); x.dados.push(d); avisa('dado', 1600, { dado: d }); } else avisa('uva', 1000, { uvas: { [id]: cambia(id, 4) } });
+        }
+        if (casilla === 'tren') {
+          const otra = MAPA.indexOf('tren', x.pos + 1);
+          if (otra > 0) { const sigue = viaja(otra - x.pos); avisa('tren', 2600, { a: x.pos }); sigue(); } else avisa('retraso', 1900, { uvas: { [id]: cambia(id, 5) } });
+        }
+        if (casilla === 'meme' || Object.hasOwn(PARADAS, casilla)) {
+          x.memes += 1;
+          const uvas = {};
+          const suma = (quien, n) => { const real = cambia(quien, n); uvas[quien] = (uvas[quien] ?? 0) + real; return real; };
+          const mas = {};
+          let sigue = null;
+          const otros = () => [...g.j.keys()].filter((o) => o !== id);
+          const j = {
+            uvas: () => x.uvas,
+            dar: (n) => suma(id, n),
+            pedir: (n) => { for (const o of otros()) { if (n > 0) suma(id, -suma(o, -n)); else suma(o, -suma(id, n)); } },
+            todos: (n) => { for (const o of g.j.keys()) suma(o, n); },
+            pareja: (n) => { const o = elige(otros()); if (!o) return null; suma(id, n); suma(o, n); return nombre(o); },
+            robar: (n) => {
+              const [o] = elige([...g.j].filter(([o2, y]) => o2 !== id && y.uvas > 0).sort((a, b) => b[1].uvas - a[1].uvas).slice(0, 3)) ?? [];
+              if (!o) return null;
+              const real = -suma(o, -n);
+              suma(id, real);
+              return { n: real, quien: nombre(o) };
+            },
+            mover: (n) => { sigue = viaja(n); mas.a = x.pos; },
+            cambiar: () => {
+              const o = elige(otros().filter((o2) => g.j.get(o2).pos !== x.pos && g.j.get(o2).pos < META));
+              if (!o) return null;
+              const y = g.j.get(o);
+              [x.pos, y.pos] = [y.pos, x.pos];
+              Object.assign(mas, { a: x.pos, otros: { [o]: y.pos }, aire: true });
+              return nombre(o);
+            },
+            // Vuelta a la última puerta. Devuelve cuántas casillas son.
+            volver: () => { const antes = x.pos; const n = antes % 10; if (n) { sigue = viaja(-n); mas.a = x.pos; } return antes - x.pos; },
+            // Todos los que siguen en camino pasan al sitio del siguiente.
+            girar: () => {
+              const rueda = [...g.j].filter(([, y]) => y.pos < META).sort((a, b) => a[1].pos - b[1].pos);
+              if (new Set(rueda.map(([, y]) => y.pos)).size < 2) return false;
+              const sitios = rueda.map(([, y]) => y.pos);
+              mas.otros = {};
+              rueda.forEach(([o, y], i) => { y.pos = sitios[(i + 1) % sitios.length]; if (o === id) mas.a = y.pos; else mas.otros[o] = y.pos; });
+              mas.a = x.pos; mas.aire = true;
+              return true;
+            },
+            // Quien esté a menos de `radio` casillas retrocede `n`. Devuelve cuántas personas corren.
+            asusta: (n, radio) => {
+              const aqui = x.pos; mas.otros = {};
+              for (const [o, y] of g.j) if (o !== id && y.pos < META && Math.abs(y.pos - aqui) <= radio) { const antes = y.pos; y.pos = Math.max(g.desde, antes - n); y.atras += antes - y.pos; mas.otros[o] = y.pos; }
+              sigue = viaja(-n); mas.a = x.pos;
+              return 1 + Object.keys(mas.otros).length;
+            },
+            dado: () => { if (x.dados.length < MAX_DADOS) { mas.dado = elige(ESPECIALES); x.dados.push(mas.dado); } else suma(id, 4); },
+            campana: () => { x.campanas += 1; mas.gratis = true; },
+          };
+          let titulo;
+          let texto;
+          if (casilla === 'meme') {
+            if (!g.mazo.length) g.mazo = barajar(MEMES.flatMap((s) => Array(s.veces).fill(s)));
+            const carta = g.mazo.pop();
+            titulo = carta.t; texto = carta.hace(j);
+          } else texto = PARADAS[casilla](j);
+          avisa('meme', 4200, { en: casilla, titulo, texto, uvas, ...mas });
+          sigue?.();
+        }
       }
-      t += 250 * ritmo;
-      const casilla = MAPA[x.pos];
-      if (casilla === 'uva') avisa('uva', 1000, { uvas: { [id]: cambia(id, 3 * doble) } });
-      if (casilla === 'carbon') { x.carbon += 1; avisa('carbon', 1100, { uvas: { [id]: cambia(id, -3 * doble) } }); }
-      if (casilla === 'dado') {
-        if (x.dados.length < MAX_DADOS) { const d = elige(ESPECIALES); x.dados.push(d); avisa('dado', 1500, { dado: d }); } else avisa('uva', 1000, { uvas: { [id]: cambia(id, 4) } });
-      }
-      if (casilla === 'cunado') {
-        const ricos = [...g.j].filter(([otro, y]) => otro !== id && y.uvas > 0).sort((a, b) => b[1].uvas - a[1].uvas).slice(0, 3);
-        if (ricos.length) {
-          const [otro] = elige(ricos);
-          const n = -cambia(otro, -5);
-          cambia(id, n);
-          avisa('cunado', 2400, { texto: `Tu cuñado le saca ${n} ${n === 1 ? 'uva' : 'uvas'} a ${nombre(otro)} y te las da.`, uvas: { [otro]: -n, [id]: n } });
-        } else avisa('cunado', 1600, { texto: 'Tu cuñado viene a pedir, pero nadie tiene uvas.' });
-      }
-      if (casilla === 'ave') {
-        x.pos = MAPA.findIndex((c, i) => c === 'ave' && i !== x.pos);
-        avisa('ave', 1700, { a: x.pos });
-      }
-      if (casilla === 'suerte') {
-        const uvas = {};
-        const suma = (quien, n) => { const real = cambia(quien, n); uvas[quien] = (uvas[quien] ?? 0) + real; return real; };
-        const mas = {};
-        const otros = () => [...g.j.keys()].filter((o) => o !== id);
-        if (!g.mazo.length) g.mazo = barajar(SUERTE.flatMap((s) => Array(s.veces).fill(s)));
-        const texto = g.mazo.pop().hace({
-          dar: (n) => suma(id, n),
-          pedir: (n) => { for (const o of otros()) { if (n > 0) suma(id, -suma(o, -n)); else suma(o, -suma(id, n)); } },
-          todos: (n) => { for (const o of g.j.keys()) suma(o, n); },
-          mover: (n) => { x.pos = (x.pos + n + MAPA.length) % MAPA.length; mas.a = x.pos; },
-          cambiar: () => {
-            const o = elige(otros().filter((o2) => g.j.get(o2).pos !== x.pos));
-            if (!o) return null;
-            const y = g.j.get(o);
-            [x.pos, y.pos] = [y.pos, x.pos];
-            Object.assign(mas, { a: x.pos, otro: o, otroA: y.pos });
-            return nombre(o);
-          },
-          dado: () => { if (x.dados.length < MAX_DADOS) { mas.dado = elige(ESPECIALES); x.dados.push(mas.dado); } else suma(id, 4); },
-          campana: () => { x.campanas += 1; mas.gratis = true; },
-        });
-        avisa('suerte', 3600, { texto, uvas, ...mas });
-      }
-      g.turno = { n: ++serie, id, tirada: x.tirada, desde: g.visto.j.get(id).pos, t0: Date.now(), pasos, avisos, quedan: g.cola.length };
+      g.turno = { n: ++serie, id, tirada: x.tirada, desde, t0: Date.now(), pasos, avisos, quedan: g.cola.length };
       pasar('turno', Math.round(t + 250), turno);
     }
 
     /* ---------- Minijuegos ---------- */
     function sacarMini(n) {
-      const vale = (id) => MINIJUEGOS.get(id).min <= n;
+      if (ultima()) return 'uvas'; // el viaje siempre acaba con las doce uvas
+      const vale = (id) => id !== 'uvas' && MINIJUEGOS.get(id).min <= n;
       if (!bolsa.some(vale)) {
         const previo = mini?.def.id;
         bolsa = barajar([...MINIJUEGOS.keys()]);
@@ -283,12 +340,17 @@ export default {
       g.premios = barajar([
         { tipo: 'minis', ids: mejor('minis') },
         { tipo: 'carbon', ids: mejor('carbon') },
-        { tipo: 'pasos', ids: mejor('pasos') },
+        { tipo: 'atras', ids: mejor('atras') },
+        { tipo: 'memes', ids: mejor('memes') },
       ].filter((p) => p.ids.length)).slice(0, 2);
+      // Lo primero, cambiar las uvas que han sobrado.
+      const cambios = [...g.j].map(([id, x]) => [id, Math.floor(x.uvas / CAMBIO)]).filter(([, n]) => n > 0);
+      if (cambios.length) g.premios.unshift({ tipo: 'cambio', ids: cambios.map(([id]) => id), n: Object.fromEntries(cambios) });
       g.visibles = 0;
       const abre = () => {
         if (g.visibles >= g.premios.length) return final();
-        for (const id of g.premios[g.visibles].ids) if (g.j.has(id)) g.j.get(id).campanas += 1;
+        const p = g.premios[g.visibles];
+        for (const id of p.ids) if (g.j.has(id)) { const x = g.j.get(id); const n = p.n?.[id] ?? 1; x.campanas += n; if (p.n) x.uvas -= n * CAMBIO; }
         g.visibles += 1;
         publicar();
         pasar('premios', T.premio, abre);
@@ -317,7 +379,9 @@ export default {
         if (!g || g.j.has(id) || g.fin) return;
         // Quien llega tarde empieza con las uvas medias de los demás.
         const media = [...g.j.values()].reduce((s, x) => s + x.uvas, 0) / (g.j.size || 1);
-        g.j.set(id, nuevo(Math.round(media)));
+        // …y a la altura del que va el último.
+        const pos = Math.min(META - 1, ...[...g.j.values()].map((x) => x.pos));
+        g.j.set(id, nuevo(Math.round(media), pos));
         g.orden.push(id);
         publicar();
       },
@@ -325,14 +389,14 @@ export default {
         fichas.delete(id);
         if (!g) return;
         g.j.delete(id);
-        g.visto.j.delete(id);
+        g.visto.delete(id);
         if (g.j.size < 2) { clearTimeout(reloj); volver(); } else if (!pausa) revisarDados();
       },
       onEnd() { clearTimeout(reloj); },
 
       onAction(who, a) {
         if (who.isAdmin) {
-          if (a.type === 'empezar' && fase === 'espera' && RONDAS.includes(a.rondas)) empezar(a.rondas);
+          if (a.type === 'empezar' && fase === 'espera' && SALIDAS.includes(a.desde)) empezar(a.desde);
           if (a.type === 'ensayo' && fase === 'espera' && MINIJUEGOS.has(a.mini) && gente().length >= MINIJUEGOS.get(a.mini).min) explicar(a.mini, true);
           if (a.type === 'saltar' && siguiente && fase !== 'mini') { clearTimeout(reloj); siguiente(); }
           if (a.type === 'pausa' && g && !g.fin) {
@@ -355,16 +419,16 @@ export default {
         for (const p of gente()) ponFicha(p.id);
         const base = {
           fase, hasta, ficha: Object.fromEntries(fichas),
-          ...(g && { ronda: g.ronda, rondas: g.rondas, precio: PRECIO }),
+          ...(g && { ronda: g.ronda, ultima: ultima(), precio: PRECIO, meta: META }),
           ...(mini && { mini: miniBase() }),
           ...(resultado && fase === 'resultado' && { resultado }),
           ...(g?.fin && { fin: g.fin }),
         };
-        const datos = (id) => { const v = g.visto.j.get(id); return v && { ...v, tirada: g.j.get(id)?.tirada ?? null }; };
+        const datos = (id) => { const v = g.visto.get(id); return v && { ...v, tirada: g.j.get(id)?.tirada ?? null }; };
         if (viewer === null) {
           return {
-            ...base, wide: fase !== 'espera', pausa, mapa: MAPA, opciones: RONDAS, minijuegos: [...MINIJUEGOS.values()].map(({ id, min }) => ({ id, min })),
-            ...(g && { j: Object.fromEntries([...g.j.keys()].map((id) => [id, datos(id)])), orden: g.orden, campanas: g.visto.campanas, turno: fase === 'turno' ? g.turno : null }),
+            ...base, wide: fase !== 'espera', pausa, mapa: MAPA, opciones: SALIDAS, minijuegos: [...MINIJUEGOS.values()].map(({ id, min }) => ({ id, min })),
+            ...(g && { j: Object.fromEntries([...g.j.keys()].map((id) => [id, datos(id)])), orden: g.orden, desde: g.desde, empuje: g.empuje, cambio: CAMBIO, turno: fase === 'turno' ? g.turno : null }),
             ...(mini && { listos: [...mini.listos], juego: fase === 'mini' || fase === 'resultado' ? mini.juego.tele() : null }),
             ...(g?.premios && (fase === 'premios' || fase === 'fin') && { premios: g.premios.slice(0, g.visibles) }),
           };

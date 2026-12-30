@@ -70,12 +70,13 @@ const cava = {
 
 /* Contar las uvas que pasan volando por la tele. */
 const VUELO = 10_000;
+const ESTORBOS = ['🦆', '🥐', '🐈', '🍍', '⚽', '📻']; // cada una tiene su modelo en tablero-juegos-3d.js
 const contar = {
   id: 'contar', ms: VUELO + 9_000, min: 1,
   crear({ ids, t0, ahora, azar, acabar, dentro, luego }) {
     const cuantas = Math.floor(entre(azar, 11, 27));
-    const otras = Math.floor(entre(azar, 6, 14));
-    const cosas = barajar(azar, [...Array(cuantas).fill('🍇'), ...Array.from({ length: otras }, (_, i) => ['🫒', '🍒', '🥦'][i % 3])])
+    const otras = Math.floor(entre(azar, 8, 16));
+    const cosas = barajar(azar, [...Array(cuantas).fill('🍇'), ...Array.from({ length: otras }, (_, i) => ESTORBOS[i % ESTORBOS.length])])
       .map((e) => ({ e, t: Math.round(entre(azar, 0, VUELO - 2300)), y: +entre(azar, 0.1, 1).toFixed(2), z: +entre(azar, -1, 1).toFixed(2), lado: azar() < 0.5 ? 1 : -1 }));
     const dicho = new Map();
     let abierto = false;

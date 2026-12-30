@@ -1,7 +1,7 @@
 // El mando: elegir ficha, lanzar el dado y jugar a los minijuegos desde el móvil.
 import { h, painter } from '../dom.js';
 import { party } from '../fiesta.js';
-import { DADOS_TXT, JUEGOS_TXT, juntar, uvasTxt } from './tablero-datos.js';
+import { DADOS_TXT, JUEGOS_TXT, ZONAS, juntar, uvasTxt } from './tablero-datos.js';
 
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 const vibra = (ms) => navigator.vibrate?.(ms);
@@ -78,17 +78,17 @@ const MANDOS = {
   },
   cuerda(o) {
     const m = aporrear('¡Tira!', 'cuerda')(o);
-    return { ...m, pinta(j) { const mio = j.equipo ? 1 : -1; m.b.classList.toggle('azul', j.equipo === 1); m.num.textContent = j.equipo ? 'Equipo azul' : 'Equipo rojo'; m.b.disabled = j.fin; m.b.lastChild.textContent = j.fin ? (j.nudo * mio > 0 ? '¡Ganáis!' : 'Os han arrastrado') : j.nudo * mio > 20 ? '¡Vais ganando!' : j.nudo * mio < -20 ? '¡Más fuerte!' : '¡Tira!'; } };
+    return { ...m, pinta(j) { const mio = j.equipo ? 1 : -1; m.b.classList.toggle('azul', j.equipo === 1); m.num.textContent = j.equipo ? 'Sin cebolla' : 'Con cebolla'; m.b.disabled = j.fin; m.b.lastChild.textContent = j.fin ? (j.nudo * mio > 0 ? '¡Ganáis!' : 'Os han arrastrado') : j.nudo * mio > 20 ? '¡Vais ganando!' : j.nudo * mio < -20 ? '¡Más fuerte!' : '¡Tira!'; } };
   },
   contar({ manda }) {
     let n = 15;
     const num = h('b', { class: 'tm-cuantas digits' }, '15');
     const mas = (d) => h('button', { onclick: () => { n = Math.max(0, Math.min(60, n + d)); num.textContent = n; } }, d > 0 ? `+${d}` : `−${-d}`);
     const caja = h('div', { class: 'tm-pila' });
-    const pide = [h('h3', {}, '¿Cuántas uvas había?'), num, h('div', { class: 'tm-cuatro' }, mas(-5), mas(-1), mas(1), mas(5)), h('button', { class: 'primary alto', onclick: () => manda({ n }) }, 'Eso es')];
+    const pide = [h('h3', {}, '¿Cuántos racimos había?'), num, h('div', { class: 'tm-cuatro' }, mas(-5), mas(-1), mas(1), mas(5)), h('button', { class: 'primary alto', onclick: () => manda({ n }) }, 'Eso es')];
     let paso = '';
     return { el: caja, pinta(j) { const p = j.dicho !== null ? `d${j.dicho}` : String(j.abierto); if (p === paso) return; paso = p;
-      caja.replaceChildren(...(j.dicho !== null ? [h('h3', {}, 'Has dicho'), h('b', { class: 'tm-cuantas' }, String(j.dicho))] : j.abierto ? pide : [h('span', { class: 'tm-ojos' }, '👀'), h('h3', {}, 'Mira la tele y cuenta las uvas')])); } };
+      caja.replaceChildren(...(j.dicho !== null ? [h('h3', {}, 'Has dicho'), h('b', { class: 'tm-cuantas' }, String(j.dicho))] : j.abierto ? pide : [h('span', { class: 'tm-ojos' }, '👀'), h('h3', {}, 'Mira la tele y cuenta los racimos')])); } };
   },
   petardo({ manda }) {
     const t = h('span');
@@ -102,7 +102,7 @@ const MANDOS = {
   },
   luces({ manda }) {
     const t = h('p', { class: 'tm-orden' });
-    const pads = ['rojo', 'amarillo', 'verde', 'azul'].map((c, i) => tecla({ class: `tm-luz ${c}`, 'aria-label': c }, () => { vibra(14); manda({ luz: i }); }));
+    const pads = [['rojo', '🦀'], ['amarillo', '🦆'], ['verde', '🐸'], ['azul', '🐧']].map(([c, e], i) => tecla({ class: `tm-luz ${c}`, 'aria-label': c }, () => { vibra(14); manda({ luz: i }); }, null, h('span', {}, e)));
     return { el: h('div', { class: 'tm-pila' }, t, h('div', { class: 'tm-luces' }, pads)), pinta(j) {
       const puede = j.fase === 'repite' && !j.fuera && j.va < j.largo;
       for (const p of pads) p.disabled = !puede;
@@ -205,6 +205,7 @@ export function montar(root, { me, send, serverNow }) {
             h('div', { class: 'tm-fichas' }, st.fichas.map((f) => h('button', { class: st.ficha[me.id] === f ? 'si' : '', disabled: otras.includes(f), 'aria-pressed': String(st.ficha[me.id] === f), onclick: () => { vibra(15); send({ type: 'ficha', ficha: f }); } }, f))),
             h('p', { class: 'tm-orden' }, jugadores.length < 2 ? 'Falta alguien más para empezar.' : `Ya sois ${jugadores.length}. Marc empieza cuando quiera.`));
         }
+        case 'intro': return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, '¡Empieza el viaje!'), h('p', { class: 'tm-orden' }, 'Hay que llegar a las campanadas de Barcelona. Gana quien junte más campanas, y en cada puerta te venden una por 10 uvas.'));
         case 'dados': return st.yo ? dados(st) : h('p', { class: 'tm-orden' }, 'Entras en un momento…');
         case 'turno': {
           const { id, faltan } = st.turno;
@@ -219,7 +220,7 @@ export function montar(root, { me, send, serverNow }) {
           if (!r?.puesto) return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, 'Sin premio'), h('p', { class: 'tm-orden' }, 'Esta vez no has jugado.'));
           return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters enorme' }, r.puesto === 1 ? '¡Has ganado!' : `${r.puesto}.º`), !st.resultado.ensayo && h('p', { class: 'tm-gana' }, `+${r.uvas}`, uva()));
         }
-        case 'premios': return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, st.premios?.at(-1)?.ids.includes(me.id) ? '¡Campana extra para ti!' : 'Últimos premios…'), h('p', { class: 'tm-orden' }, 'Mira la tele'));
+        case 'premios': return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, st.premios?.at(-1)?.ids.includes(me.id) ? '¡Campanas para ti!' : 'El recuento final…'), h('p', { class: 'tm-orden' }, 'Mira la tele'));
         case 'fin': {
           const f = st.fin.find((x) => x.id === me.id);
           return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters enorme' }, f?.puesto === 1 ? '¡Has ganado!' : f ? `${f.puesto}.º puesto` : 'Fin'),
@@ -235,9 +236,9 @@ export function montar(root, { me, send, serverNow }) {
       const yo = jugadores.find((p) => p.id === me.id);
       caja.style.setProperty('--c', yo?.color ?? '#c6e85a');
       cabecera.hidden = !st.yo;
-      if (st.yo) pinta(cabecera, [st.yo.uvas, st.yo.campanas, st.ficha[me.id], st.ronda], () => [
+      if (st.yo) pinta(cabecera, [st.yo.uvas, st.yo.campanas, st.ficha[me.id], st.yo.pos, st.ultima], () => [
         h('span', { class: 'tb-cara', style: `--c:${yo?.color}` }, st.ficha[me.id]),
-        h('span', { class: 'muted' }, `Ronda ${st.ronda} de ${st.rondas}`),
+        h('span', { class: 'tm-donde' }, h('b', {}, `${ZONAS[Math.min(5, Math.floor(st.yo.pos / 10))].icono} ${st.yo.pos === st.meta ? 'Las campanadas' : ZONAS[Math.floor(st.yo.pos / 10)].nombre}`), h('small', {}, st.ultima ? '¡Última ronda!' : st.yo.pos === st.meta ? '¡Has llegado!' : st.meta - st.yo.pos === 1 ? 'Te falta 1 casilla' : `Te faltan ${st.meta - st.yo.pos} casillas`)),
         h('span', { class: 'v' }, '🔔 ', String(st.yo.campanas)), h('span', { class: 'v' }, uva(), String(st.yo.uvas))]);
       if (fase !== st.fase) {
         if (fase && st.fase === 'dados') vibra([40, 60, 40]);

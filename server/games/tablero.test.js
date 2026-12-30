@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
 import tablero, { FICHAS } from './tablero.js';
-import { DADOS, ESPECIALES, MAPA, SUERTE } from './tablero-mapa.js';
+import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
 
 function setup(t, cuantos) {
@@ -46,30 +46,42 @@ function juega({ ve, hace }, p, i) {
   })[s.mini.id]();
 }
 
-test('el tablero, los dados y la suerte están bien montados', () => {
-  assert.equal(MAPA.filter((c) => c === 'ave').length, 2);
-  assert.equal(MAPA[0], 'sol');
+test('el camino, los dados y los memes están bien montados', () => {
+  assert.equal(MAPA.length, 60);
+  assert.equal(MAPA.filter((c) => c === 'tren').length, 2);
+  assert.deepEqual([MAPA[0], MAPA[META]], ['salida', 'meta']);
+  for (let i = 10; i < META; i += 10) assert.equal(MAPA[i], 'puerta');
+  const comunes = ['salida', 'meta', 'puerta', 'uva', 'carbon', 'dado', 'tren', 'meme'];
+  for (const c of MAPA) assert.ok(comunes.includes(c) || Object.hasOwn(PARADAS, c), c);
+  for (const c of Object.keys(PARADAS)) assert.ok(MAPA.includes(c), c);
   assert.ok(FICHAS.length >= 10);
   assert.equal(ESPECIALES.length, 5);
-  assert.ok(SUERTE.every((s) => s.veces > 0));
+  assert.ok(MEMES.every((s) => s.veces > 0 && s.t));
 });
 
-for (const [cuantos, rondas] of [[2, 5], [10, 12]]) {
-  test(`partida entera de ${cuantos} personas y ${rondas} rondas`, (t) => {
+for (const [cuantos, desde] of [[2, 30], [3, 20], [10, 0]]) {
+  test(`partida entera de ${cuantos} personas desde la casilla ${desde}`, (t) => {
     const s = setup(t, cuantos);
     const { gente, ve, tele, hace, marc, pasa, room } = s;
-    marc({ type: 'empezar', rondas });
+    marc({ type: 'empezar', desde });
+    assert.ok(SALIDAS.includes(desde));
+    assert.equal(tele().fase, 'intro');
+    let ultimas = 0;
     const vistos = new Set();
     let vueltas = 0;
     while (tele().fase !== 'fin') {
       assert.ok(++vueltas < 60_000, `atascado en ${tele().fase}`);
       const v = tele();
       if (v.mini) vistos.add(v.mini.id);
+      if (v.ultima && v.fase === 'mini') { ultimas += 1; assert.equal(v.mini.id, 'uvas'); }
+      if (v.turno) {
+        // La ficha acaba donde dice el guion y nunca vuelve antes de la salida.
+        for (const a of [...v.turno.pasos, ...v.turno.avisos]) if (a.a !== undefined) assert.ok(a.a >= desde && a.a <= META);
+        assert.ok(v.turno.avisos.every((a, i, l) => !i || a.t >= l[i - 1].t));
+      }
       for (const x of Object.values(v.j)) {
         assert.ok(x.uvas >= 0 && x.pos >= 0 && x.pos < MAPA.length && x.dados.length <= 3);
       }
-      assert.ok(v.campanas.every((c) => MAPA[c] === 'uva'));
-      assert.equal(new Set(v.campanas).size, v.campanas.length);
       gente.forEach((p, i) => {
         if (v.fase === 'dados' && !ve(p).yo.tirada && i % 3) hace(p, { type: 'tirar', dado: ve(p).yo.dados[0] ?? 'normal', numero: 6 });
         if (v.fase === 'explica') hace(p, { type: 'listo' });
@@ -78,13 +90,15 @@ for (const [cuantos, rondas] of [[2, 5], [10, 12]]) {
       pasa(100);
     }
     const { fin, j } = tele();
+    assert.ok(ultimas > 0);
+    assert.ok(Object.values(j).some((x) => x.pos === META && x.llegada === 1));
     assert.equal(fin.length, cuantos);
     for (let i = 1; i < fin.length; i++) {
       const [a, b] = [j[fin[i - 1].id], j[fin[i].id]];
       assert.ok(a.campanas > b.campanas || (a.campanas === b.campanas && a.uvas >= b.uvas));
     }
     assert.equal(room.players.get(fin[0].id).score, 5);
-    if (cuantos === 10) assert.equal(vistos.size, MINIJUEGOS.size);
+    if (cuantos === 10) assert.ok(vistos.size >= 7);
     marc({ type: 'volver' });
     assert.equal(tele().fase, 'espera');
   });
@@ -124,9 +138,12 @@ test('el petardo no chiva cuándo explota', (t) => {
 
 test('un móvil no puede usar dados que no tiene, tirar dos veces ni mandar en la partida', (t) => {
   const { gente: [a, b], ve, hace, marc, tele } = setup(t, 2);
-  hace(a, { type: 'empezar', rondas: 5 });
+  hace(a, { type: 'empezar', desde: 0 });
   assert.equal(tele().fase, 'espera');
-  marc({ type: 'empezar', rondas: 5 });
+  marc({ type: 'empezar', desde: 7 });
+  assert.equal(tele().fase, 'espera');
+  marc({ type: 'empezar', desde: 0 });
+  marc({ type: 'saltar' });
   const falta = ESPECIALES.find((d) => !ve(a).yo.dados.includes(d));
   for (const dado of [falta, '__proto__', undefined]) hace(a, { type: 'tirar', dado, numero: 6 });
   assert.equal(ve(a).yo.tirada, null);
@@ -141,7 +158,8 @@ test('un móvil no puede usar dados que no tiene, tirar dos veces ni mandar en l
 test('se puede llegar tarde, irse a medias y pausar', (t) => {
   const s = setup(t, 3);
   const { room, gente, marc, tele, pasa } = s;
-  marc({ type: 'empezar', rondas: 5 });
+  marc({ type: 'empezar', desde: 0 });
+  marc({ type: 'saltar' });
   marc({ type: 'pausa', on: true });
   pasa(120_000);
   assert.equal(tele().fase, 'dados');
@@ -160,4 +178,54 @@ test('se puede llegar tarde, irse a medias y pausar', (t) => {
   room.leaveGame(gente[1].id);
   room.leaveGame(gente[2].id);
   assert.equal(tele().fase, 'espera');
+});
+
+test('las paradas que castigan hacen lo que dicen', () => {
+  // Herramientas de mentira que apuntan lo que se les pide.
+  const apunta = (mas = {}) => { const hecho = []; const h = (n, r) => (...a) => { hecho.push([n, ...a]); return typeof r === 'function' ? r(...a) : r; }; return { hecho, uvas: () => mas.uvas ?? 10, dar: h('dar', (n) => Math.max(n, -(mas.uvas ?? 10))), mover: h('mover'), todos: h('todos'), pedir: h('pedir'), girar: h('girar', mas.girar ?? true), volver: h('volver', mas.volver ?? 4), asusta: h('asusta', mas.asusta ?? 3), cambiar: h('cambiar', mas.cambiar === undefined ? 'Noa' : mas.cambiar), campana: h('campana'), dado: h('dado'), robar: h('robar', null), pareja: h('pareja', null) }; };
+  const prueba = (tipo, mas) => { const j = apunta(mas); const texto = PARADAS[tipo](j); assert.ok(texto.length > 10); assert.ok(!/undefined|null|NaN/.test(texto), texto); return j.hecho; };
+  assert.deepEqual(prueba('caganer'), [['dar', -3], ['mover', -1]]);
+  assert.deepEqual(prueba('peatge', { uvas: 9 }), [['dar', -4]]);
+  assert.deepEqual(prueba('peatge', { uvas: 3 }), [['mover', -4]]);
+  assert.deepEqual(prueba('rodalies'), [['mover', -4]]);
+  assert.deepEqual(prueba('error'), [['volver']]);
+  assert.deepEqual(prueba('sardana'), [['girar']]);
+  assert.deepEqual(prueba('correfoc'), [['asusta', 3, 4]]);
+  assert.deepEqual(prueba('nassos'), [['cambiar']]);
+  for (const mas of [{ girar: false }, { volver: 0 }, { asusta: 1 }, { asusta: 2 }, { cambiar: null }, { uvas: 0 }]) for (const tipo of Object.keys(PARADAS)) prueba(tipo, mas);
+  for (const m of MEMES) for (const mas of [{}, { uvas: 0 }, { girar: false, volver: 1, cambiar: null }]) assert.ok(!/undefined|null|NaN/.test(m.hace(apunta(mas))));
+});
+
+test('cuando se mueve más de una persona, el guion lo cuenta y nadie se pierde', (t) => {
+  const vistos = new Set();
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  for (let k = 0; k < 40 && vistos.size < 4; k++) {
+    const room = new Room({ games: new Map([[tablero.id, tablero]]) });
+    const gente = Array.from({ length: 5 }, (_, i) => { const p = room.addGuest(`J${i}`); room.setOnline(p.id, true); room.request(p.id, 'tablero'); room.accept(p.id); return p; });
+    const tele = () => room.viewForHost().tables.tablero;
+    room.hostAction('tablero', { type: 'empezar', desde: 0 });
+    let n = 0; let antes = null;
+    while (tele().fase !== 'fin' && ++n < 4000) {
+      const v = tele();
+      if (v.fase === 'dados') for (const p of gente) room.action(p.id, { type: 'tirar', dado: 'normal' });
+      if (v.fase === 'turno' && v.turno.n !== antes) {
+        antes = v.turno.n;
+        const av = v.turno.avisos.find((a) => a.otros);
+        if (av) {
+          vistos.add(av.titulo ?? av.en);
+          for (const [id, pos] of Object.entries(av.otros)) { assert.ok(id !== v.turno.id && v.j[id]); assert.ok(Number.isInteger(pos) && pos >= 0 && pos < META, `${av.en} ${pos}`); }
+          assert.ok(av.a >= 0 && av.a <= META);
+          // Al cambiar de sitio nadie inventa casillas nuevas.
+          if (['sardana', 'nassos', 'restauracion'].includes(av.en)) {
+            const mio = v.turno.pasos.at(-1).a;
+            const ids = Object.keys(av.otros);
+            assert.deepEqual([av.a, ...ids.map((id) => av.otros[id])].sort(), [mio, ...ids.map((id) => v.j[id].pos)].sort());
+          }
+        }
+      }
+      if (['turno', 'mini'].includes(v.fase)) t.mock.timers.tick(1000); else room.hostAction('tablero', { type: 'saltar' });
+    }
+    room.hostAction('tablero', { type: 'volver' });
+  }
+  assert.ok(vistos.size >= 3, [...vistos].join());
 });

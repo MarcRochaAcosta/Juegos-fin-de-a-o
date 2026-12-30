@@ -2,6 +2,7 @@
 // Si el servidor se cae o se cambia su código, se reinicia solo él: el enlace
 // de los amigos sigue siendo el mismo.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -46,11 +47,24 @@ function scheduleStart(ms) {
 }
 startGame();
 
+// Windows avisa de «cambios» aunque un antivirus o una copia solo haya leído el archivo.
+// Reiniciar cortaría la partida, así que primero se mira si el código es otro de verdad.
+const esCodigo = (f) => !f.startsWith('private') && f.endsWith('.js') && !f.endsWith('.test.js');
+const huella = () => {
+  const suma = createHash('sha1');
+  for (const f of fs.readdirSync(here, { recursive: true }).filter(esCodigo).sort()) suma.update(f).update(fs.readFileSync(path.join(here, f)));
+  return suma.digest('hex');
+};
+let codigo = huella();
 let changeTimer = null;
 fs.watch(here, { recursive: true }, (_, file) => {
-  if (!file || file.startsWith('private') || !file.endsWith('.js') || file.endsWith('.test.js')) return;
+  if (!file || !esCodigo(file)) return;
   clearTimeout(changeTimer);
   changeTimer = setTimeout(() => {
+    let ahora = codigo;
+    try { ahora = huella(); } catch { /* a medio guardar: llegará otro aviso */ }
+    if (ahora === codigo) return;
+    codigo = ahora;
     console.log(`Cambios en ${file}: reinicio el servidor de juegos.`);
     if (game) game.kill();
     else scheduleStart(0);

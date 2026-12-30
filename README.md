@@ -19,7 +19,7 @@ El PC no puede entrar en suspensión mientras jugáis.
 
 ## Los juegos
 
-- **La Ruta de las Uvas** (2 a 10): tablero con dados especiales, campanas y un minijuego para todos al final de cada ronda. Hay 9 minijuegos y partidas de 5, 8 o 12 rondas. Con «Probar minijuegos» se ensayan sueltos.
+- **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos.
 - **Headbanz**: el móvil en la frente y a adivinar qué famoso eres.
 - **Bingo cañí**: sin números, con personajes, palabras y pueblos.
 - **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
@@ -47,8 +47,12 @@ Los puntos, el tiempo entre bolas y la frecuencia de las bolas locas están al p
 
 ### Cambiar La Ruta de las Uvas
 
-- `server/games/tablero-mapa.js`: las casillas y los dados especiales.
-- `server/games/tablero.js`: las rondas, los precios y los premios, al principio.
+- `server/games/tablero-mapa.js`: las casillas en orden, los dados especiales, lo que pasa en cada parada con meme (`PARADAS`) y las cartas de «¿Meme?» (`MEMES`).
+- `server/games/tablero.js`: los precios y los premios, al principio.
+- `docs/games/tablero-datos.js`: los nombres, iconos y colores de zonas y casillas.
+- `docs/games/mapa-decorado.js`: qué hay en cada sitio del mapa. `docs/games/mapa-figuras.js`: cómo es cada muñeco u objeto. `docs/games/mapa-catalunya.js`: lo catalán. `docs/games/mapa-terreno.js`: el camino, la isla, el mar y el cielo.
+- `docs/games/tablero-escenarios.js`: el decorado de cada minijuego.
+- `docs/games/arte/`: texturas, modelos escaneados y cielo, empaquetados para que carguen rápido.
 - `server/games/tablero-minijuegos.js`: las reglas de cada minijuego. Para añadir uno hacen falta también su texto (`docs/games/tablero-datos.js`), su escenario en el PC (`docs/games/tablero-juegos-3d.js`) y su mando en el móvil (`docs/games/tablero-movil.js`).
 
 El máximo de personas por juego es `MAX_IN_GAME`, en `server/room.js`.
@@ -72,3 +76,7 @@ Todo es un plató de Nochevieja: telón, bombillas y papel de imprenta.
 - `docs/telon.js`: el telón. `docs/luces.js`: las bombillas. `docs/fiesta.js`: el confeti. `docs/sonido.js`: todos los sonidos y la voz.
 - `docs/tres.js`: los objetos en 3D, solo en el PC. Los móviles usan fotos de esos mismos objetos, para no gastar batería. Si el PC no puede con el 3D, también usa las fotos.
 - A las 00:00 todas las pantallas felicitan el año a la vez (`docs/countdown.js`).
+
+## Créditos
+
+Las texturas, los modelos escaneados y el cielo son de [Poly Haven](https://polyhaven.com), con licencia [CC0](https://polyhaven.com/license). El resto del mapa y los muñecos están hechos por código.
