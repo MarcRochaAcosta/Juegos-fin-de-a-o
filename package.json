@@ -1,0 +1,19 @@
+{
+  "name": "juegos-fin-de-ano",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Juegos de fin de año para jugar con amigos, sincronizados en tiempo real",
+  "scripts": {
+    "start": "node server/index.js --tunnel",
+    "dev": "node --watch-path=server server/index.js",
+    "admin": "node server/set-admin.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

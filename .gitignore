@@ -1,0 +1,5 @@
+node_modules/
+# Datos privados de este PC: nunca se suben a GitHub
+server/private/
+*.log
+.claude/

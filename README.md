@@ -1,0 +1,34 @@
+# Juegos de Fin de Año
+
+Juegos para jugar con amigos desde el móvil, sincronizados en tiempo real.
+
+- **La web** (`docs/`) se publica en GitHub Pages.
+- **El servidor** (`server/`) corre en el PC de Marc y decide todo: turnos, puntos y quién ha pulsado antes.
+- **Un túnel de Cloudflare** conecta las dos cosas sin tocar el router.
+
+## La noche de la fiesta
+
+1. Abre `JUGAR.bat` y deja la ventana abierta.
+2. Envía a tus amigos el enlace que aparece. Es distinto cada vez que lo abres.
+3. Entra en http://localhost:3000, pestaña **Admin**, y elige un juego.
+
+El PC no puede entrar en suspensión mientras jugáis.
+
+## Preparación (una sola vez)
+
+1. Instala [Node.js](https://nodejs.org) y el túnel: `winget install --id Cloudflare.cloudflared`
+2. En GitHub: **Settings → Pages → Deploy from a branch → `main` / `docs`**.
+3. `npm run admin` crea o cambia el usuario y la contraseña del admin. Se guarda solo un hash en `server/private/`, que nunca se sube a GitHub.
+
+## Desarrollo
+
+- `npm run dev`: servidor local sin túnel; se reinicia al cambiar algo en `server/`.
+- `npm test`: pruebas.
+- Para simular dos jugadores en un mismo navegador, abre `http://localhost:3000` y `http://127.0.0.1:3000`.
+
+### Añadir un juego
+
+1. `server/games/<id>.js`: las reglas. Copia `pulsador.js`.
+   `create({ players, addPoints, update, after })` devuelve `onAction(jugador, accion)` y `view(idJugador)`; lo que devuelve `view` es lo único que ve ese jugador, así que ahí se esconden los secretos.
+2. `docs/games/<id>.js`: la pantalla. `mount(root, { me, send, serverNow })` devuelve `update(estado, jugadores)`.
+3. Añádelo a la lista de `server/games/index.js`.
