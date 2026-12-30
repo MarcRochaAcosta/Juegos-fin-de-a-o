@@ -22,9 +22,14 @@ El PC no puede entrar en suspensión mientras jugáis.
 
 ## Desarrollo
 
-- `npm run dev`: servidor local sin túnel; se reinicia al cambiar algo en `server/`.
+- `npm start` (lo mismo que `JUGAR.bat`): al cambiar algo en `server/` se reinicia solo el servidor de juegos. El túnel sigue abierto y el enlace no cambia.
+- `npm run dev`: igual, pero sin túnel.
 - `npm test`: pruebas.
 - Para simular dos jugadores en un mismo navegador, abre `http://localhost:3000` y `http://127.0.0.1:3000`.
+
+### Cambiar los personajes del Headbanz
+
+Edita `server/games/headbanz-personajes.js`: una línea por personaje, `['Nombre', 'Quién es']`.
 
 ### Añadir un juego
 

@@ -57,7 +57,10 @@ export class Room {
 
   setOnline(id, online) {
     const p = this.players.get(id);
-    if (p) { p.online = online; this.onChange(); }
+    if (!p) return;
+    p.online = online;
+    if (online) this.game?.instance.onJoin?.(id);
+    this.onChange();
   }
 
   remove(id) {

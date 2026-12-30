@@ -94,4 +94,28 @@ label { display: grid; gap: 6px; font-weight: 600; }
 .buzz-button:disabled { background: var(--skin-2); color: var(--muted); opacity: 1; }
 .buzz ol { width: 100%; max-width: 360px; margin: 0; padding-left: 1.4em; }
 
+/* Headbanz: cada carta lleva la cinta del color de su jugador */
+.hb { display: grid; gap: 16px; }
+.hb > div:empty { display: none; }
+.hb > div { display: grid; gap: 12px; }
+.hb-center { text-align: center; }
+.hb-mine {
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 38px 20px 14px; border-radius: 20px; background: linear-gradient(var(--c) 14px, var(--skin) 14px);
+}
+.hb-mine h2 { font-size: 2rem; overflow-wrap: anywhere; }
+.hb-mine strong { color: var(--gold); font-size: 1.2rem; }
+.hb-claim { width: 100%; min-height: 64px; margin-top: 6px; background: var(--grape); color: var(--night); font-size: 1.3rem; font-weight: 800; }
+.hb-who { color: var(--muted); }
+.hb-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.hb-cards li { display: grid; gap: 2px; align-content: start; padding: 20px 16px 14px; border-radius: 14px; background: linear-gradient(var(--c) 8px, var(--skin) 8px); }
+.hb-cards li.done { opacity: 0.55; }
+.hb-cards strong { font-size: 1.35rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.hb-owner { font-weight: 600; }
+.hb-verdict { display: grid; gap: 12px; text-align: center; padding: 20px; border-radius: 20px; background: var(--gold); color: var(--night); }
+.hb-verdict h2 { font-size: 1.9rem; overflow-wrap: anywhere; }
+.hb-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hb-choice button { min-height: 60px; padding: 0 8px; background: var(--night); color: var(--cream); }
+.hb-choice button.primary { background: var(--night); color: var(--grape); }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

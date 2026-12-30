@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createApp } from './app.js';
 import { loadAdmin } from './auth.js';
-import { PAGES_URL, PORT, PRIVATE_DIR } from './config.js';
+import { PORT, PRIVATE_DIR, TUNNEL_FILE } from './config.js';
 import { games } from './games/index.js';
 import { Room } from './room.js';
-import { openTunnel } from './tunnel.js';
 
 const admin = loadAdmin();
 if (!admin) {
@@ -35,31 +34,16 @@ app.server.on('error', (err) => {
   process.exit(1);
 });
 
-let tunnel;
+// El lanzador (start.js) apunta aquí la dirección pública cuando ya funciona.
+const readHost = () => { try { return fs.readFileSync(TUNNEL_FILE, 'utf8').trim() || null; } catch { return null; } };
 app.server.listen(PORT, '127.0.0.1', () => {
-  console.log(`\nServidor en marcha.  En este PC:  http://localhost:${PORT}`);
-  if (!process.argv.includes('--tunnel')) return;
-  console.log('Abriendo el túnel para tus amigos...');
-  tunnel = openTunnel(PORT, {
-    onWaiting(seconds) {
-      if (seconds < 5) console.log('Túnel abierto. Cloudflare está publicando la dirección; a veces tarda varios minutos.\nNo cierres esta ventana: el enlace aparecerá aquí cuando funcione.');
-      else if (seconds % 60 < 11) console.log(`  ...esperando (${Math.round(seconds / 60)} min)`);
-    },
-    onReady(host) {
-      app.setPublicHost(host);
-      console.log(`\n  ENLACE PARA TUS AMIGOS:\n  ${PAGES_URL}?s=${host}\n\n  (Si GitHub Pages fallara, también vale https://${host})\n\nDeja esta ventana abierta mientras juguéis.`);
-    },
-    onMissing: () => console.log('\nFalta cloudflared: de momento solo se puede jugar desde este PC.\nInstálalo con:  winget install --id Cloudflare.cloudflared\n'),
-    onClose(reason) {
-      app.setPublicHost(null);
-      console.log(`\nEl túnel se ha cerrado (${reason}). Cierra esta ventana y vuelve a abrir JUGAR.bat para tener un enlace nuevo.`);
-    },
-  });
+  console.log(`Servidor en marcha.  En este PC:  http://localhost:${PORT}`);
+  app.setPublicHost(readHost());
+  fs.watchFile(TUNNEL_FILE, { interval: 1000 }, () => app.setPublicHost(readHost()));
 });
 
 function stop() {
   save();
-  tunnel?.kill();
   process.exit(0);
 }
 process.on('SIGINT', stop);
