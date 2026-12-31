@@ -272,7 +272,7 @@ function monta(guion, { gente, boton, acaba }) {
   pon(0);
   return () => {
     limpia();
-    sound.banda(false);
+    sound.banda(null);
     removeEventListener('resize', encaja);
     removeEventListener('keydown', teclas);
     document.body.classList.remove('con-video');

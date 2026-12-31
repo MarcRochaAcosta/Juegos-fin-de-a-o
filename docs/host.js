@@ -4,19 +4,21 @@ import { antesala } from './antesala.js';
 import { countdown } from './countdown.js';
 import { ask, dot, h, painter, propImage } from './dom.js';
 import { createShowcase } from './escaparate.js';
+import { gramola } from './gramola.js';
+import { musica } from './musica.js';
 import { retrato } from './retrato.js';
 import { sound } from './sonido.js';
 import { createStage } from './stage.js';
 import { ponVideo } from './video.js';
+
+const AMBIENTE = { headbanz: 'charla', pulsador: 'charla' };
 
 export function createHost(root, { net }) {
   const paint = painter();
   const act = (what, extra = {}) => net.send({ t: 'host', do: what, ...extra });
   const clock = h('p', { class: 'clock' });
   countdown(clock);
-  const mute = h('button', { class: 'quiet', onclick: () => { sound.toggle(); mute.textContent = muteText(); } });
-  const muteText = () => (sound.on ? 'Quitar sonido' : 'Poner sonido');
-  mute.textContent = muteText();
+  musica.enciende();
   const requests = h('section', { class: 'requests ticket-wrap', 'aria-live': 'polite' });
   const grid = h('div', { class: 'game-grid' });
   const games = h('section', { class: 'showcase' }, grid);
@@ -28,7 +30,7 @@ export function createHost(root, { net }) {
     h('header', { class: 'bar' },
       h('strong', {}, 'Juegos de Fin de Año'),
       clock,
-      h('div', { class: 'row' }, mute, h('button', { class: 'quiet', onclick: async () => await ask('¿Cerrar la sesión de admin en esta pantalla?', 'Cerrar sesión') && net.leave() }, 'Cerrar sesión'))),
+      h('div', { class: 'row' }, gramola(), h('button', { class: 'quiet', onclick: async () => await ask('¿Cerrar la sesión de admin en esta pantalla?', 'Cerrar sesión') && net.leave() }, 'Cerrar sesión'))),
     h('div', { class: 'host-main' }, requests, games, table),
     h('aside', { class: 'host-side' }, invite, list));
 
@@ -184,6 +186,8 @@ export function createHost(root, { net }) {
 
     if (openGame && !state.tables[openGame]) openGame = null;
     if (video && video.id !== openGame) cierraVideo();
+    // En la sala, fiesta; en los juegos de hablar, bajita. La Ruta pone la suya según el momento.
+    musica.capa('base', !openGame || state.salas?.[openGame] !== 'juego' ? 'menu' : AMBIENTE[openGame] ?? 'mapa');
     games.hidden = Boolean(openGame);
     table.hidden = !openGame;
     root.classList.toggle('playing', Boolean(openGame));

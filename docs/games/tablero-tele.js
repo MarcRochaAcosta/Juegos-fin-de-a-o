@@ -3,10 +3,13 @@ import { h, painter } from '../dom.js';
 import { bigParty, party } from '../fiesta.js';
 import { bulbs } from '../luces.js';
 import { retrato } from '../retrato.js';
+import { musica } from '../musica.js';
 import { sound } from '../sonido.js';
 import { crearEscena } from './tablero-3d.js';
 import { CASILLAS, DADOS_TXT, JUEGOS_TXT, LOCAS_TXT, PREMIOS_TXT, RULETA, ZONAS, juntar, tragosTxt, uvasTxt } from './tablero-datos.js';
 
+// Los que van a golpe de sonido se juegan sin música; en los que se habla, bajita.
+const MUSICA_MINI = { uvas: 'nada', luces: 'nada', brindis: 'nada', petardo: 'nada', patata: 'nada', votos: 'charla', trola: 'charla' };
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 // La ruleta: ocho porciones con su dibujo; el sector k queda centrado a k × 45°.
 function hazRuleta() {
@@ -154,7 +157,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     if (falta > 0 && n <= 3) {
       if (cuentaAtras !== n) { cuentaAtras = n; sound.count(false); centro.replaceChildren(h('b', { class: 'tb-cuenta letters' }, String(n))); }
     } else if (falta <= 0 && cuentaAtras !== 0) {
-      cuentaAtras = 0; sound.count(true); sound.music(!['uvas', 'luces', 'brindis', 'petardo', 'patata', 'votos', 'trola'].includes(mini.id));
+      cuentaAtras = 0; sound.count(true); sound.music(MUSICA_MINI[mini.id] ?? 'accion', 0.15);
       pinta(centro, ['ya', mini.t0], () => h('b', { class: 'tb-cuenta letters ya' }, '¡Ya!'));
       setTimeout(() => { if (cuentaAtras === 0 && centro.firstChild?.classList.contains('ya')) { pinta(centro, 'nada', () => null); if (vivo && st.fase === 'mini') pintaLetrero(); } }, 800);
     }
@@ -163,7 +166,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     if (mini.id === 'uvas') { const k = juego.golpes.filter((g) => g <= now).length; clave = `u${k}`; if (clave !== sonadas && k) sound.gong(); }
     if (mini.id === 'luces' && juego.luces) { const i = Math.floor((now - juego.desde) / juego.ritmo); clave = `l${juego.desde}${i}`; if (clave !== sonadas && i >= 0 && i < juego.luces.length) sound.note(juego.luces[i]); }
     if (mini.id === 'petardo') { clave = juego.pum ? 'pum' : `t${Math.floor(now / 500)}`; if (clave !== sonadas) { if (juego.pum) sound.boom(); else sound.clack(0.8); } }
-    if (mini.id === 'abuela') { clave = juego.mira; if (clave !== sonadas) { if (clave === 'si') { sound.buzz(); sound.music(false); } if (clave === 'no') sound.music(true); } }
+    if (mini.id === 'abuela') { clave = juego.mira; if (clave !== sonadas) { if (clave === 'si') { sound.buzz(); sound.music('nada', 0.04); } if (clave === 'no') sound.music('accion', 0.04); } }
     if (mini.id === 'brindis') { clave = `b${juego.k}${juego.palabra}`; if (clave !== sonadas && juego.palabra) { if (juego.buena) sound.ding(); else sound.clack(3); } }
     if (mini.id === 'cava') { clave = `c${juego.hechos.length}`; if (clave !== sonadas && juego.hechos.length) sound.pop(); }
     if (mini.id === 'cana') { const l = Object.values(juego.nivel); clave = `a${juego.ronda}${l.length}`; if (clave !== sonadas && l.length) { if (l.at(-1) > 1) sound.lose(); else sound.pop(); } }
@@ -317,7 +320,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     pinta(centro, ['reto', r, votos], () => {
       const paso = `${r.n}${r.estado}`; const nuevo = paso !== retoVisto; retoVisto = paso;
       if (nuevo) {
-        sound.music(r.estado === 'hace');
+        sound.music(r.estado === 'hace' ? 'charla' : null);
         if (r.estado === 'elige') sound.gong();
         if (r.estado === 'bien') { sound.fanfare(); party(0.9); setTimeout(() => flotar(r.id, `+${r.uvas}`, 'bien'), 250); }
         if (r.estado === 'mal' || r.estado === 'pasa') { sound.boo(); setTimeout(() => brinda(r.beben ? [[r.id, r.beben]] : [], r.beben ? [] : [r.id]), 700); }
@@ -411,7 +414,8 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
         const vieja = fase; fase = st.fase;
         root.firstChild.dataset.fase = fase;
         if (fase !== 'turno') { bocadillo = null; aviso.replaceChildren(); }
-        if (fase !== 'mini') { sound.music(false); cuentaAtras = null; }
+        if (fase !== 'mini') { sound.music(null); cuentaAtras = null; }
+        musica.capa('juego', fase === 'fin' || fase === 'premios' ? 'final' : fase === 'espera' ? 'menu' : 'mapa');
         if (fase === 'explica' || fase === 'dados') brinda([]);
         if (fase === 'resultado') { const b = st.resultado.lista.filter((r) => r.tragos).map((r) => [r.id, r.tragos]); if (vieja && b.length) setTimeout(() => sound.glup(), 1500); }
         if (fase === 'mini') { sonadas = ''; pinta(centro, 'cuenta', () => null); }
@@ -429,6 +433,6 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       }
       pintaTabla(); pintaAlto(); pintaCentro(); pintaMando(); pintaVia();
     },
-    unmount() { vivo = false; cancelAnimationFrame(cuadro); clearTimeout(quitaTrago); sound.music(false); escena?.destruir(); },
+    unmount() { vivo = false; cancelAnimationFrame(cuadro); clearTimeout(quitaTrago); sound.music(null); musica.capa('juego', null); escena?.destruir(); },
   };
 }

@@ -4,6 +4,7 @@ import { h } from './dom.js';
 import { bulbs } from './luces.js';
 import { createCurtain } from './telon.js';
 import { createHost } from './host.js';
+import { musica } from './musica.js';
 import { connect, serverUrl } from './net.js';
 import { createPlayer } from './player.js';
 import { aplicaAjustes, aspectoGuardado } from './vestidor.js';
@@ -27,7 +28,7 @@ function selectTab(which) {
 $('tab-guest').onclick = () => selectTab('guest');
 $('tab-admin').onclick = () => selectTab('admin');
 // En el propio PC lo normal es abrir la pantalla principal.
-if (location.hostname === 'localhost') selectTab('admin');
+if (location.hostname === 'localhost') { selectTab('admin'); musica.capa('base', 'menu'); musica.enciende(); }
 
 function showError(text) { $('error').textContent = text ?? ''; $('error').hidden = !text; }
 function showStatus(text) { $('status').textContent = text ?? ''; $('status').hidden = !text; }
@@ -77,6 +78,7 @@ const handlers = {
     $('form-admin').reset();
     showStatus(null);
     // Al reconectar se conserva la pantalla que ya estaba abierta.
+    if (m.role !== 'host') musica.apaga(); // en los móviles no hay música: la pone el PC
     screen ??= m.role === 'host' ? createHost($('room'), { net }) : createPlayer($('room'), { net, me: m.you });
   },
   // El aspecto llega aparte, solo cuando alguien se cambia; aquí se junta con cada persona.

@@ -32,6 +32,7 @@ export function mount(root, { me, send }) {
   let leader = null;
 
   return {
+    unmount() { if (tv) sound.music(null); },
     update(state, players) {
       const who = (id) => players.find((p) => p.id === id);
       const nameOf = (id) => who(id)?.name ?? '';
@@ -48,6 +49,7 @@ export function mount(root, { me, send }) {
       });
       if (tv && first && first.id !== leader) { sound.buzz(); setTimeout(() => sound.firma(rapido?.aspecto?.sonido), 480); }
       leader = first?.id ?? null;
+      if (tv) sound.music(first ? 'nada' : null, first ? 0.05 : 1); // silencio, que alguien va a contestar
       sign?.classList.toggle('hot', Boolean(first));
       button.disabled = !state.open || pressed;
       button.classList.toggle('live', state.open && !pressed);

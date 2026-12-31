@@ -1,14 +1,17 @@
 // Sonido de la pantalla del PC: efectos y la voz que canta las bolas (la del
 // propio navegador). Un solo interruptor para todos los juegos.
+import { contexto } from './audio.js';
+import { musica } from './musica.js';
+
 let on = true;
 try { on = localStorage.getItem('sonido') !== 'no'; } catch { /* sin memoria: encendido */ }
 let audio = null;
+musica.silencio(!on);
 let lastClick = 0;
-let tune = null;
 const speech = window.speechSynthesis;
 
 function tone(freq, start, length, volume, type = 'triangle', to = freq) {
-  audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+  audio ??= contexto();
   if (audio.state === 'suspended') audio.resume().catch(() => {});
   const osc = audio.createOscillator();
   const gain = audio.createGain();
@@ -26,7 +29,7 @@ function tone(freq, start, length, volume, type = 'triangle', to = freq) {
 // Un soplido de ruido filtrado: rascar un disco, aplausos, platillos…
 let blanco = null;
 function ruido(start, length, volume, f0, f1 = f0, q = 1.2) {
-  audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+  audio ??= contexto();
   if (audio.state === 'suspended') audio.resume().catch(() => {});
   if (!blanco) { blanco = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = blanco.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const t = audio.currentTime + start;
@@ -47,7 +50,6 @@ const VOCES = {
   epico: { rate: 0.9, pitch: 0.6 },
 };
 let frase = null; // se guarda para que el navegador no la olvide a medias
-let banda = null;
 // La voz grabada de un vídeo: un audio por juego y la lista de frases, cada una con
 // dónde empieza (x), cuánto dura (d) y en qué segundo cae cada palabra (p).
 let grabada = null;
@@ -69,6 +71,7 @@ export const sound = {
   toggle() {
     on = !on;
     if (!on) { speech?.cancel(); calla(true); }
+    musica.silencio(!on);
     try { localStorage.setItem('sonido', on ? 'si' : 'no'); } catch { /* da igual */ }
     return on;
   },
@@ -96,22 +99,8 @@ export const sound = {
   glup() { if (on) [0, 0.17, 0.34].forEach((t, i) => tone(300 - i * 30, t, 0.13, 0.24, 'sine', 620 - i * 70)); },
   tic() { if (on) tone(1500, 0, 0.03, 0.05, 'square', 700); },
   cae() { if (on) tone(900, 0, 0.8, 0.1, 'sine', 90); },
-  // Musiquilla de los minijuegos: un compás que se repite y va subiendo.
-  music(play) {
-    clearInterval(tune);
-    tune = null;
-    if (!play) return;
-    let n = 0;
-    const bass = [131, 131, 175, 196];
-    const melody = [523, 0, 659, 784, 0, 659, 880, 784, 698, 0, 587, 698, 0, 587, 494, 587];
-    tune = setInterval(() => {
-      if (on && !document.hidden) {
-        if (n % 2 === 0) tone(bass[(n >> 3) % 4] * (n % 4 ? 1.5 : 1), 0, 0.16, 0.05);
-        if (melody[n % 16]) tone(melody[n % 16] * (n % 64 > 31 ? 1.125 : 1), 0, 0.12, 0.026, 'square');
-      }
-      n += 1;
-    }, 145);
-  },
+  // Qué suena en el minijuego: 'accion', 'charla' o 'nada'. Con null sigue la música del mapa.
+  music(que, seg) { musica.capa('mini', que, seg); },
   boo() { if (on) [220, 196, 165].forEach((f, i) => tone(f, i * 0.22, 0.4, 0.13, 'sawtooth')); },
   // El sonido propio de cada persona, el que ha elegido en el vestidor.
   firma(cual) {
@@ -135,15 +124,17 @@ export const sound = {
     line.lang = 'es-ES';
     const voices = speech.getVoices();
     line.voice = voices.find((v) => v.lang === 'es-ES') ?? voices.find((v) => v.lang.startsWith('es')) ?? null;
+    line.onend = line.onerror = () => musica.agacha(false);
+    musica.agacha(true);
     speech.speak(line);
   },
-  hush() { frase = null; speech?.cancel(); calla(); },
+  hush() { musica.agacha(false); frase = null; speech?.cancel(); calla(); },
   // Prepara la voz grabada de un juego. Si no la hay, leerá la del navegador.
   async carga(juego) {
     grabada = null;
     try {
       const [lista, mp3] = await Promise.all(['json', 'mp3'].map((x) => fetch(new URL(`./videos/voz/${juego}.${x}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('sin voz'); return x === 'json' ? r.json() : r.arrayBuffer(); })));
-      audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+      audio ??= contexto();
       if (audio.state === 'suspended') audio.resume().catch(() => {});
       const pista = await audio.decodeAudioData(mp3);
       const salida = audio.createDynamicsCompressor(); // iguala los susurros y los gritos
@@ -163,10 +154,10 @@ export const sound = {
       const gana = audio.createGain(); const t = audio.currentTime + 0.02;
       gana.gain.setValueAtTime(0, t); gana.gain.linearRampToValueAtTime(1, t + 0.012);
       gana.gain.setValueAtTime(1, t + g.d - 0.03); gana.gain.linearRampToValueAtTime(0, t + g.d);
-      src.connect(gana).connect(grabada.salida); src.start(t, g.x, g.d);
+      src.connect(gana).connect(grabada.salida); src.start(t, g.x, g.d); musica.agacha(true);
       const l = locutor = { src, alAcabar };
       l.relojes = g.p.map(([i, s]) => setTimeout(() => alHablar?.(i), s * 1000 + 20));
-      l.relojes.push(setTimeout(() => { if (locutor === l) { locutor = null; alAcabar?.(); } }, g.d * 1000 + 20));
+      l.relojes.push(setTimeout(() => { if (locutor === l) { locutor = null; musica.agacha(false); alAcabar?.(); } }, g.d * 1000 + 20));
       return g.d * 1000;
     }
     const todas = speech?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es')) ?? [];
@@ -179,8 +170,9 @@ export const sound = {
     f.voice = (busca && buenas.find((v) => busca.test(v.name) && v !== buenas[0])) || buenas[0];
     f.lang = f.voice.lang; f.rate = rate; f.pitch = pitch;
     f.onboundary = (e) => { if (frase === f && e.name !== 'sentence') alHablar?.(e.charIndex); };
-    f.onend = () => { if (frase === f) alAcabar?.(); };
-    f.onerror = () => { if (frase === f) alAcabar?.(true); };
+    f.onend = () => { if (frase === f) { musica.agacha(false); alAcabar?.(); } };
+    f.onerror = () => { if (frase === f) { musica.agacha(false); alAcabar?.(true); } };
+    musica.agacha(true);
     speech.speak(f);
     return true;
   },
@@ -193,21 +185,6 @@ export const sound = {
   bien() { if (on) [784, 988, 1319].forEach((f, i) => tone(f, i * 0.07, 0.3, 0.1)); },
   aviso() { if (on) { tone(622, 0, 0.2, 0.12, 'sine'); tone(466, 0.13, 0.42, 0.12, 'sine'); } },
   aplauso() { if (on) for (let i = 0; i < 34; i++) ruido(Math.random() * 1.5, 0.07, 0.12, 900 + Math.random() * 1500, 900, 0.9); },
-  // La musiquilla del vídeo: pizpireta y bajita, para que se oiga la voz.
-  banda(suena) {
-    clearInterval(banda);
-    banda = null;
-    if (!suena) return;
-    let n = 0;
-    const bajo = [196, 0, 294, 0, 196, 0, 294, 247, 220, 0, 330, 0, 147, 0, 220, 185];
-    const canto = [0, 0, 784, 740, 784, 0, 988, 0, 0, 0, 880, 831, 880, 0, 740, 0, 0, 0, 784, 740, 784, 988, 1175, 0, 1109, 0, 880, 0, 740, 0, 587, 0];
-    banda = setInterval(() => {
-      if (on && !document.hidden) {
-        if (bajo[n % 16]) tone(bajo[n % 16], 0, 0.13, 0.05);
-        if (canto[n % 32] && n % 128 > 15) tone(canto[n % 32], 0, 0.09, 0.02, 'square');
-        if (n % 4 === 2) ruido(0, 0.04, 0.03, 7000);
-      }
-      n += 1;
-    }, 150);
-  },
+  // La música del vídeo, bajita para que se oiga la voz. false la calla y null la devuelve al juego.
+  banda(suena) { musica.capa('video', suena ? 'video' : suena === false ? 'nada' : null, suena === false ? 0.15 : 0.6); },
 };

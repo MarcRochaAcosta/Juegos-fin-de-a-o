@@ -36,6 +36,12 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 - **Bingo cañí**: sin números, con memes y famosos.
 - **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
 
+## La música
+
+Suena solo en el PC y cambia con el momento: fiesta en el menú y en el mapa, rápida en los minijuegos y bajita cuando se habla. Arriba se elige el estilo (pop, rap, villancicos o de todo), el volumen y se pasa de canción. El navegador no deja sonar nada hasta el primer clic.
+
+Los villancicos son tradicionales y el resto está compuesto para la fiesta. Las partituras están en `musica/canciones.js`; si cambias una, `node musica/grabar.js` la vuelve a grabar (necesita ffmpeg).
+
 ## Preparación (una sola vez)
 
 1. Instala [Node.js](https://nodejs.org) y el túnel: `winget install --id Cloudflare.cloudflared`

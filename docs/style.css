@@ -514,3 +514,23 @@ input[type='range'] { min-height: 44px; padding: 0; border: 0; accent-color: var
 @media (prefers-reduced-motion: reduce) { .es-tele { animation: none; } }
 .tb-acciones { display: flex; flex-wrap: nowrap; }
 .tb-acciones .quiet { white-space: nowrap; padding-inline: 12px; }
+
+/* La gramola */
+.gramola { display: flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; border-radius: 999px; background: rgb(20 0 5 / 0.35); }
+.gramola .g-tema { display: flex; align-items: center; gap: 9px; padding: 0 6px; color: var(--cream); }
+.g-titulo { max-width: 15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-barras { display: flex; align-items: flex-end; gap: 2px; width: 17px; height: 15px; flex: none; }
+.g-barras b { flex: 1; height: 100%; border-radius: 1px; background: #ffc93a; transform: scaleY(0.2); transform-origin: 50% 100%; }
+.gramola[data-estado=suena] .g-barras b { animation: g-bota 0.62s ease-in-out infinite alternate; }
+.g-barras b:nth-child(2) { animation-duration: 0.43s !important; } .g-barras b:nth-child(3) { animation-duration: 0.74s !important; } .g-barras b:nth-child(4) { animation-duration: 0.51s !important; }
+@keyframes g-bota { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+.gramola:is([data-estado=bloqueada], [data-estado=muda], [data-estado=cedida]) .g-tema { color: #ffc93a; }
+.gramola[data-estado=bloqueada] .g-tema { animation: g-llama 1.1s ease-in-out infinite alternate; }
+@keyframes g-llama { to { opacity: 0.55; } }
+.gramola select { min-height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: rgb(255 240 210 / 0.12); color: var(--cream); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.gramola option { background: #3a0710; color: #fff3da; }
+.gramola input { width: 74px; min-height: 0; padding: 0; accent-color: #ffc93a; cursor: pointer; }
+.host .bar .row { flex-wrap: nowrap; } .host .bar :is(button, strong) { white-space: nowrap; }
+@media (max-width: 1500px) { .g-titulo { max-width: 9.5em; } .gramola input { width: 56px; } .host .bar .row button.quiet { padding: 0 6px; } }
+@media (max-width: 1240px) { .g-titulo { max-width: 6em; } .gramola input { display: none; } }
+@media (prefers-reduced-motion: reduce) { .g-barras b, .gramola .g-tema { animation: none !important; } .gramola[data-estado=suena] .g-barras b { transform: scaleY(0.7); } }
