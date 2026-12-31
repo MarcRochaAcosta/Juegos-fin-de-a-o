@@ -65,8 +65,8 @@ export default {
       const A = e.actor(a, { x: 1330, y: 500, alto: 400, entra: 'der' }).baila('respira');
       const D = e.dedo({ x: 1100, y: 880 });
       return [
-        ['Cinco seguidas |de lado a lado: |¡línea! |Dos puntos.', () => [5, 6, 7, 8, 9].forEach((i, k) => e.luego(k * 130, () => C.sella(i, a))), () => [5, 6, 7, 8, 9].forEach((i) => C.casillas[i].classList.add('linea')), () => { D.mueve({ x: 960, y: 430 }, 350); e.luego(360, () => { D.toca(); pulsa(l, e); A.dice('¡LÍNEA!', 'grita'); }); }, () => e.sound.fanfare(), { pausa: 600 }],
-        ['Y el cartón entero… |¡bingo! |Cinco puntos y derecho a estar insoportable toda la noche.', () => { A.dice(null); [0, 1, 2, 3, 4, 10, 11, 12, 13, 14].forEach((i, k) => e.luego(k * 110, () => C.sella(i, a))); }, () => { D.mueve({ x: 960, y: 535 }, 300); e.luego(310, () => { D.toca(); pulsa(b, e); }); }, () => { e.party(0.8); e.sound.fanfare(); A.cara('chulo'); A.baila('bota'); A.dice('¡BINGO!', 'grita'); C.baila('late'); }, { pausa: 600 }],
+        ['Cinco seguidas |de lado a lado: |¡línea! |Tres puntos.', () => [5, 6, 7, 8, 9].forEach((i, k) => e.luego(k * 130, () => C.sella(i, a))), () => [5, 6, 7, 8, 9].forEach((i) => C.casillas[i].classList.add('linea')), () => { D.mueve({ x: 960, y: 430 }, 350); e.luego(360, () => { D.toca(); pulsa(l, e); A.dice('¡LÍNEA!', 'grita'); }); }, () => e.sound.fanfare(), { pausa: 600 }],
+        ['Y el cartón entero… |¡bingo! |Ocho puntos y derecho a estar insoportable toda la noche.', () => { A.dice(null); [0, 1, 2, 3, 4, 10, 11, 12, 13, 14].forEach((i, k) => e.luego(k * 110, () => C.sella(i, a))); }, () => { D.mueve({ x: 960, y: 535 }, 300); e.luego(310, () => { D.toca(); pulsa(b, e); }); }, () => { e.party(0.8); e.sound.fanfare(); A.cara('chulo'); A.baila('bota'); A.dice('¡BINGO!', 'grita'); C.baila('late'); }, { pausa: 600 }],
       ];
     },
     (e) => {

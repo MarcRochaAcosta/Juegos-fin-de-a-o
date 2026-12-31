@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
-import tablero, { RITMOS, T } from './tablero.js';
+import tablero, { PUNTOS_FINAL, RITMOS, T } from './tablero.js';
 import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, RETOS, RULETA, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
 import { PROBABLES, PROBABLES_DE, TROLAS } from './tablero-preguntas.js';
@@ -126,7 +126,8 @@ for (const [cuantos, desde] of [[2, 50], [3, 20], [10, 0]]) {
       const [a, b] = [j[fin[i - 1].id], j[fin[i].id]];
       assert.ok(a.campanas > b.campanas || (a.campanas === b.campanas && a.uvas >= b.uvas));
     }
-    assert.equal(room.players.get(fin[0].id).score, 5);
+    assert.equal(room.players.get(fin[0].id).score, PUNTOS_FINAL[desde][0]);
+    assert.ok(fin.every((f) => f.puntos >= 1));
     if (cuantos === 10) assert.ok(vistos.size >= 7 && retos > 0, `${vistos.size} minijuegos, ${retos} retos`);
     marc({ type: 'volver' });
     assert.equal(tele().fase, 'espera');
@@ -296,10 +297,10 @@ test('las paradas que castigan hacen lo que dicen', () => {
   assert.deepEqual(prueba('caganer'), [['dar', -3], ['mover', -1]]);
   assert.deepEqual(prueba('peatge', { uvas: 9 }), [['dar', -4]]);
   assert.deepEqual(prueba('peatge', { uvas: 3 }), [['mover', -4]]);
-  assert.deepEqual(prueba('rodalies'), [['mover', -4]]);
+  assert.deepEqual(prueba('rodalies'), [['mover', -4], ['bebe', 1]]);
   assert.deepEqual(prueba('error'), [['volver']]);
   assert.deepEqual(prueba('sardana'), [['girar']]);
-  assert.deepEqual(prueba('correfoc'), [['asusta', 3, 4]]);
+  assert.deepEqual(prueba('correfoc'), [['asusta', 3, 4], ['bebe', 1]]);
   assert.deepEqual(prueba('nassos'), [['cambiar']]);
   assert.deepEqual(prueba('barra'), [['mover', -2], ['bebe', 2]]);
   assert.deepEqual(prueba('grua'), [['mover', -7]]);

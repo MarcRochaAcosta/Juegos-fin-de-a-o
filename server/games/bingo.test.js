@@ -133,7 +133,7 @@ test('una partida entera: línea, bingo, puntos y partida nueva', (t) => {
   act(b, { type: 'claim', kind: 'line' }); // ya está cantada
   act(b, { type: 'claim', kind: 'bingo' });
   act(a, { type: 'claim', kind: 'bingo' });
-  assert.deepEqual([score(a), score(b)], [2, 5]);
+  assert.deepEqual([score(a), score(b)], [3, 8]);
   assert.equal(screen().phase, 'ended');
   const before = view(a).card.key;
   host({ type: 'newGame' });

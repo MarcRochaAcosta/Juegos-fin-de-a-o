@@ -15,7 +15,8 @@ const MAX_DADOS = 3;
 const PREMIOS = [10, 7, 5, 4, 3, 2]; // uvas por puesto en el minijuego; del 6.º en adelante, 2
 const RACHA = 3; // uvas de más por ganar minijuegos seguidos, por cada uno
 const RETO = { uvas: 8, tragos: 2 }; // lo que se gana por hacerlo y lo que se bebe por no hacerlo
-const PUNTOS_FINAL = [5, 3, 2]; // puntos para la clasificación general
+// Puntos para la clasificación general, por puesto: cuanto más larga es la ruta, más da.
+export const PUNTOS_FINAL = { 0: [15, 11, 8, 6, 5, 4, 3, 2], 20: [10, 7, 5, 4, 3, 2], 50: [6, 4, 3, 2] }; // al resto, 1
 // Cuánto se alarga todo lo que hay que leer o entender.
 export const RITMOS = { tranquilo: 1.5, rapido: 1 };
 export const T = { intro: 15_000, dados: 11_000, trasDados: 350, ausente: 2500, momento: 6200, cuenta: 3500, resultado: 7000, premio: 4200, retoElige: 14_000, retoVota: 8000, retoFin: 4200 };
@@ -475,8 +476,8 @@ export default {
       const igual = (a, b) => a.campanas === b.campanas && a.uvas === b.uvas;
       g.fin = orden.map(([id, x]) => {
         const puesto = orden.findIndex(([, y]) => igual(x, y)) + 1;
-        const puntos = PUNTOS_FINAL[puesto - 1] ?? 0;
-        if (puntos) addPoints(id, puntos);
+        const puntos = PUNTOS_FINAL[g.desde][puesto - 1] ?? 1;
+        addPoints(id, puntos);
         return { id, puesto, puntos };
       });
       pasar('fin');

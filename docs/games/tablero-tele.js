@@ -323,7 +323,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       if (st.fase === 'mini' && ['votos', 'trola'].includes(st.mini.id)) return null; // la frase ocupa todo lo de arriba
       if (st.fase === 'mini') return [h('h2', { class: 'letters menor' }, JUEGOS_TXT[st.mini.id].nombre), ['uvas', 'cava', 'abuela', 'topos'].includes(st.mini.id) && h('div', { class: 'tb-linea' }, tiempo(st.hasta - st.mini.t0, false))];
       if (st.fase === 'premios') return h('h2', { class: 'letters' }, 'El recuento final');
-      if (st.fase === 'fin') { const g = st.fin.filter((f) => f.puesto === 1).map((f) => nombre(f.id)); return [h('h2', { class: 'letters' }, `¡${g.length > 1 ? 'Ganan' : 'Gana'} ${juntar(g)}!`), h('p', { class: 'tb-ronda' }, 'El podio suma 5, 3 y 2 puntos en la clasificación')]; }
+      if (st.fase === 'fin') { const g = st.fin.filter((f) => f.puesto === 1).map((f) => nombre(f.id)); return [h('h2', { class: 'letters' }, `¡${g.length > 1 ? 'Ganan' : 'Gana'} ${juntar(g)}!`), h('p', { class: 'tb-ronda' }, 'Todo el mundo suma puntos en la clasificación: cuanto más larga la ruta, más')]; }
       return null;
     }, `${st.fase}${st.ronda}${st.toca ?? ''}${Boolean(st.parado)}`);
     if (!['dados', 'mini', 'reto', 'explica'].includes(st.fase)) barra = null;
@@ -473,14 +473,18 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     // La pausa acaba lo que esté en marcha y se queda ahí hasta que Marc diga.
     const pausa = st.mini?.ensayo ? null : h('button', { class: st.pausa ? 'primary' : 'quiet', onclick: () => send({ type: 'pausa', on: !st.pausa }) }, st.pausa ? 'Seguir' : 'Pausa');
     const ritmo = (n) => h('button', { class: n === st.ritmo ? 'gold' : '', 'aria-pressed': String(n === st.ritmo), onclick: () => send({ type: 'ritmo', ritmo: n }) }, { tranquilo: 'Tranquilo', rapido: 'Rápido' }[n], h('small', {}, { tranquilo: 'con tiempo para todo', rapido: 'para impacientes' }[n]));
-    const MIN = st.ritmo === 'rapido' ? { 50: 22, 20: 38, 0: 55 } : { 50: 30, 20: 50, 0: 75 };
-    pinta(mando, [visto(), fase, st.toca, st.reto?.estado, st.pausa, st.ritmo, gente.length, desde, ensayando, st.mini?.ensayo], () => {
+    // Lo que dura de verdad según cuántos seáis, medido con partidas enteras.
+    const n10 = Math.max(4, gente.length);
+    const dura = (n) => Math.round({ 0: 48 + 4.3 * n10, 20: 42 + 2 * n10, 50: 25 + 0.7 * n10 }[n] * (st.ritmo === 'rapido' ? 0.73 : 1) / 5) * 5;
+    const hora = (d) => d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const minuto = fase === 'espera' && Math.floor(Date.now() / 60_000);
+    pinta(mando, [minuto, visto(), fase, st.toca, st.reto?.estado, st.pausa, st.ritmo, gente.length, desde, ensayando, st.mini?.ensayo], () => {
       mando.className = `tb-mando ${fase}`;
       if (fase === 'espera') {
         const faltan = 2 - gente.length;
         return ensayando ? h('div', { class: 'tb-ensayos' }, h('h3', {}, 'Probar un minijuego'), h('div', { class: 'row' }, st.minijuegos.map((m) => h('button', { disabled: gente.length < m.min, onclick: () => send({ type: 'ensayo', mini: m.id }) }, JUEGOS_TXT[m.id].nombre))),
           h('p', { class: 'muted' }, 'Son de prueba: no dan uvas ni puntos.'), h('button', { class: 'quiet', onclick: () => { ensayando = false; pintaMando(); } }, 'Volver'))
-          : [h('div', { class: 'tb-opciones', role: 'group', 'aria-label': 'Desde dónde se sale' }, st.opciones.map((n) => h('button', { class: n === desde ? 'gold' : '', 'aria-pressed': String(n === desde), onclick: () => { desde = n; pintaMando(); } }, { 0: 'Viaje entero', 20: 'Desde la Festa Major', 50: 'Desde el museo' }[n], h('small', {}, `unos ${MIN[n]} min`)))),
+          : [h('div', { class: 'tb-opciones', role: 'group', 'aria-label': 'Desde dónde se sale' }, st.opciones.map((n) => h('button', { class: n === desde ? 'gold' : '', 'aria-pressed': String(n === desde), onclick: () => { desde = n; pintaMando(); } }, { 0: 'Viaje entero', 20: 'Desde la Festa Major', 50: 'Desde el museo' }[n], h('small', {}, `unos ${dura(n)} min, hasta las ${hora(new Date(Date.now() + dura(n) * 60_000))}`)))),
             h('div', { class: 'tb-opciones ritmo', role: 'group', 'aria-label': 'Ritmo de la partida' }, ritmo('tranquilo'), ritmo('rapido')),
             h('div', { class: 'row' }, h('button', { class: 'primary grande', disabled: faltan > 0, onclick: () => (visto() ? empezar() : estrena(empezar)) }, faltan > 0 ? 'Hacen falta 2 personas' : '¡Empezar!'),
               !visto() && h('button', { class: 'quiet', disabled: faltan > 0, onclick: () => { directo(); empezar(); } }, 'Empezar sin vídeo'),

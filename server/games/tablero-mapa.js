@@ -71,17 +71,17 @@ export const PARADAS = {
   estoncs: (j) => { const n = j.dar(Math.min(10, Math.max(3, j.uvas()))); return `Inviertes en uvas y sube todo. Ganas ${n}.`; },
   gato: (j) => { const n = 1 + Math.floor(Math.random() * 6); j.mover(n); return `El gato empieza a dar vueltas y te lanza ${n} ${n === 1 ? 'casilla' : 'casillas'}.`; },
   error: (j) => { const n = j.volver(); return n ? `Error 404: casilla no encontrada. Te reinicias y vuelves a la última puerta, ${n} casillas atrás.` : 'Error 404: casilla no encontrada. Has apagado y encendido, y ya está.'; },
-  pinguino: (j) => { j.mover(-3); j.dado(); return 'Sigues al pingüino hacia la montaña. Pierdes 3 casillas y encuentras un dado… y a ti.'; },
+  pinguino: (j) => { j.mover(-3); j.dado(); j.bebe(1); return 'Sigues al pingüino hacia la montaña. Pierdes 3 casillas, encuentras un dado… y un trago para entrar en calor.'; },
   mono: (j) => { j.pedir(1); return 'El monito te presta su peluche. Todo el mundo se emociona y te da 1 uva.'; },
-  hielo: (j) => { j.todos(3); return 'Se ha descongelado la diva: ya es Navidad. 3 uvas para todo el mundo.'; },
+  hielo: (j) => { j.todos(3); j.beben(1); return 'Se ha descongelado la diva: ya es Navidad. 3 uvas y un brindis para todo el mundo.'; },
   edu: (j) => { j.dado(); j.dado(); return '¡Feliz Navidad! Edu te manda dados especiales por si no te acuerdas de él.'; },
-  rodalies: (j) => { j.mover(-4); return 'Avería en la catenaria. El tren da media vuelta contigo dentro: 4 casillas atrás.'; },
+  rodalies: (j) => { j.mover(-4); j.bebe(1); return 'Avería en la catenaria. El tren da media vuelta contigo dentro: 4 casillas atrás y un trago, que la espera es larga.'; },
   metro: (j) => { j.mover(2); return 'Pillas el metro justo cuando pita: avanzas 2 casillas.'; },
   nassos: (j) => { const quien = j.cambiar(); return quien ? `L'home dels nassos tiene tantas narices como días le quedan al año. Se lía contando y te cambia por ${quien}.` : 'L\'home dels nassos te mira, cuenta sus narices y se va.'; },
   grossa: (j) => { if (Math.random() < 0.4) { j.campana(); return '¡Ha tocado la Grossa! No es dinero, es mejor: una campana.'; } j.dar(4); return 'No te toca la Grossa, pero sí el reintegro: 4 uvas. «Lo importante es la salud».'; },
-  correfoc: (j) => { const n = j.asusta(3, 4); return n > 1 ? `¡Correfoc! Sales por piernas 3 casillas atrás, y contigo ${n === 2 ? 'la otra persona que tenías' : `las otras ${n - 1} personas que tenías`} cerca.` : '¡Correfoc! Con jersey de lana no se juega: 3 casillas atrás.'; },
+  correfoc: (j) => { const n = j.asusta(3, 4); j.bebe(1); return n > 1 ? `¡Correfoc! Sales por piernas 3 casillas atrás, y contigo ${n === 2 ? 'la otra persona que tenías' : `las otras ${n - 1} personas que tenías`} cerca. Tú, además, un trago.` : '¡Correfoc! Con jersey de lana no se juega: 3 casillas atrás y un trago.'; },
   atragantado: (j) => { j.mover(-3); j.bebe(1); return 'Te atragantas en la tercera uva. 3 casillas atrás y un trago, para que baje.'; },
-  cunado: (j) => { const r = j.robar(5); return r ? `Tu cuñado convence a ${r.quien} de invertir contigo: ganas ${r.n} uvas.` : 'Tu cuñado viene a pedir, pero nadie tiene uvas.'; },
+  cunado: (j) => { const r = j.robar(5); j.bebe(1); return r ? `Tu cuñado convence a ${r.quien} de invertir contigo: ganas ${r.n} uvas. Aguantarlo cuesta un trago.` : 'Tu cuñado viene a pedir, pero nadie tiene uvas. Aguantarlo cuesta un trago.'; },
 };
 
 // Cartas de «¿Meme?»: `veces` es cuántas hay de cada una. `t` es el titular.

@@ -59,7 +59,9 @@ Las de «¿Quién es más probable?» están en `server/games/tablero-preguntas.
 ### Cambiar las bolas del bingo
 
 Edita `server/games/bingo-bolas.js`: una línea por bola, `['emoji', 'Texto', 'Chascarrillo']`. Hay dos listas (personajes y memes), las bolas especiales (`veces`: cuántas hay de cada una) y los retos. El efecto de cada especial está en `EFECTOS`, en `server/games/bingo.js`, y el sonido de cada emoji en `docs/sonido-bolas.js`.
-Los puntos, el tiempo entre bolas y la frecuencia de las bolas especiales están al principio de `server/games/bingo.js`.
+Mientras el servidor está abierto, la pantalla del PC no se apaga (`server/pantalla.js`). El botón «Podio final» de la clasificación cierra la noche (`docs/gala.js`, con los castigos).
+
+Los puntos de La Ruta para la clasificación dependen de lo larga que sea (`PUNTOS_FINAL` en `server/games/tablero.js`). Los del Bingo, el tiempo entre bolas y la frecuencia de las bolas especiales están al principio de `server/games/bingo.js`.
 
 ### Cambiar La Ruta de las Uvas
 

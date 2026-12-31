@@ -578,3 +578,43 @@ input[type='range'] { min-height: 44px; padding: 0; border: 0; accent-color: var
 @media (max-width: 1500px) { .g-titulo { max-width: 9.5em; } .gramola input { width: 56px; } .host .bar .row button.quiet { padding: 0 6px; } }
 @media (max-width: 1240px) { .g-titulo { max-width: 6em; } .gramola input { display: none; } }
 @media (prefers-reduced-motion: reduce) { .g-barras b, .gramola .g-tema { animation: none !important; } .gramola[data-estado=suena] .g-barras b { transform: scaleY(0.7); } }
+
+/* ---------- La tele con mucha gente ---------- */
+.players.muchos li { min-height: 38px; }
+.players.muchos li button.quiet { min-height: 36px; }
+.players.muchos .score { font-size: 1.25rem; } .players.muchos li:first-child.lead .name { font-size: 1.15rem; }
+.players.muchos .dot { font-size: 0.86em; }
+.host .players .name small { display: inline; margin-left: 8px; opacity: 0.8; }
+.host.llena .host-side { gap: 14px; } .host.llena .players { gap: 8px; }
+.host.llena .invite .ticket { padding: 14px 20px 12px; gap: 6px; --cut: calc(100% - 70px); } .host.llena .invite img { width: min(48%, 140px); } .host.llena .invite h2 { font-size: 1.3rem; } .host.llena .invite code { display: none; } .host.llena .invite .cut { padding-top: 10px; }
+.ga-abre { min-height: 40px; padding: 0 14px; font-size: 0.95rem; }
+.bg-show { height: clamp(380px, calc(100dvh - 392px), 980px); }
+.bg-left { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px 14px; }
+.bg-left .quien { min-width: 0; white-space: nowrap; }
+.bg-left .grapes12 { grid-template-columns: repeat(15, 10px); } .bg-left i { width: 10px; height: 10px; }
+.bg-history { max-height: 3.1em; overflow: hidden; }
+@media (max-height: 1000px) and (min-width: 1000px) { .prop { height: clamp(200px, 34vh, 340px); } .game-card h3 { font-size: 2rem; } .game-card button { min-height: 50px; } .game-card { gap: 6px; } }
+
+/* ---------- El podio final ---------- */
+.gala { position: fixed; inset: 0; z-index: 33; overflow: hidden auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; gap: 12px; padding: 26px 32px 22px; text-align: center; background: radial-gradient(circle at 50% 60%, #a3182c, #2a050c 80%); animation: fade 500ms ease; }
+.gala > * { position: relative; }
+.gala > h2 { font-size: clamp(2.6rem, 6vw, 6.5rem); line-height: 1; } .gala.gana > h2 { animation: slam 800ms var(--spring); color: var(--gold); }
+html:has(.gala) { overflow: hidden; }
+.gala > .ga-rayos { position: fixed; inset: -40%; background: repeating-conic-gradient(from 0deg at 50% 58%, rgb(246 196 83 / 0.16) 0 9deg, transparent 9deg 18deg); opacity: 0; transition: opacity 900ms; }
+.gala.gana .ga-rayos { opacity: 1; animation: ga-gira 60s linear infinite; }
+@keyframes ga-gira { to { transform: rotate(360deg); } }
+.ga-podio { display: grid; grid-template-columns: repeat(3, clamp(150px, 17vw, 300px)); gap: 10px; align-items: end; align-self: end; height: clamp(340px, 54vh, 640px); }
+.ga-sitio { display: grid; align-content: end; justify-items: center; visibility: hidden; transform: translateY(60%); opacity: 0; transition: transform 700ms var(--spring), opacity 200ms; }
+.ga-sitio.p2 { grid-column: 1; grid-row: 1; } .ga-sitio.p1 { grid-column: 2; grid-row: 1; } .ga-sitio.p3 { grid-column: 3; grid-row: 1; }
+.ga-sitio.sube { visibility: visible; transform: none; opacity: 1; }
+.ga-quien { display: grid; justify-items: center; gap: 4px; } .ga-quien .retrato { height: clamp(120px, 20vh, 230px); filter: drop-shadow(0 10px 10px rgb(8 0 2 / 0.45)); } .ga-sitio.p1 .retrato { height: clamp(140px, 24vh, 280px); }
+.ga-quien b { font-size: clamp(1.1rem, 1.7vw, 1.9rem); max-width: 100%; }
+.ga-cajon { width: 100%; display: grid; align-content: center; gap: 2px; border-radius: 16px 16px 0 0; color: var(--ink); background: linear-gradient(#e9e4da, #a9a196); }
+.ga-cajon span { font-family: var(--show); line-height: 1.1; font-size: clamp(1.8rem, 3vw, 3.4rem); color: var(--ink); text-shadow: none; } .ga-cajon small { font-weight: 800; font-size: 1.05rem; }
+.p1 .ga-cajon { height: clamp(110px, 21vh, 250px); background: linear-gradient(#ffdf85, #d19a25); } .p2 .ga-cajon { height: clamp(84px, 15vh, 180px); } .p3 .ga-cajon { height: clamp(82px, 11vh, 120px); background: linear-gradient(#e6ac7c, #a5673a); }
+.ga-resto { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 1200px; opacity: 0; transition: opacity 500ms; } .ga-resto.sube { opacity: 1; }
+.ga-resto li { display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 12px; border-radius: 99px; background: rgb(38 4 11 / 0.7); font-weight: 700; } .ga-resto .retrato { width: 30px; height: 30px; } .ga-resto em { font-style: normal; color: var(--gold); }
+.ga-castigo { min-height: 150px; display: grid; justify-items: center; align-content: start; gap: 6px; max-width: 900px; opacity: 0; transform: translateY(20px); transition: opacity 400ms, transform 500ms var(--out); } .ga-castigo.sube { opacity: 1; transform: none; }
+.ga-castigo h3 { font-size: 1.7rem; color: #ff8f6e; } .ga-castigo .grande { font-size: clamp(1.2rem, 1.7vw, 1.8rem); font-weight: 700; text-wrap: balance; }
+.gala .ga-cierra { position: absolute; right: 18px; top: 14px; }
+@media (prefers-reduced-motion: reduce) { .gala.gana .ga-rayos { animation: none; } }

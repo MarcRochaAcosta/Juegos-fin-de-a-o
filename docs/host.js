@@ -4,6 +4,7 @@ import { antesala } from './antesala.js';
 import { countdown } from './countdown.js';
 import { ask, dot, h, painter, propImage } from './dom.js';
 import { createShowcase } from './escaparate.js';
+import { abreGala } from './gala.js';
 import { gramola } from './gramola.js';
 import { musica } from './musica.js';
 import { retrato } from './retrato.js';
@@ -34,6 +35,16 @@ export function createHost(root, { net }) {
       h('div', { class: 'row' }, gramola(), h('button', { class: 'quiet', onclick: async () => await ask('¿Cerrar la sesión de admin en esta pantalla?', 'Cerrar sesión') && net.leave() }, 'Cerrar sesión'))),
     h('div', { class: 'host-main' }, requests, games, table),
     h('aside', { class: 'host-side' }, invite, list));
+
+  // La pantalla del PC no se apaga aunque nadie toque el ratón en un buen rato.
+  let despierta = null;
+  async function desvela() {
+    if (document.hidden || (despierta && !despierta.released)) return;
+    try { despierta = await navigator.wakeLock?.request('screen'); } catch { /* con poca batería no se puede: da igual */ }
+  }
+  document.addEventListener('visibilitychange', desvela);
+  setInterval(desvela, 30_000);
+  desvela();
 
   const tableBar = h('div', { class: 'table-bar' });
   const slot = h('div');
@@ -144,7 +155,7 @@ export function createHost(root, { net }) {
     if (!sorted.length) return [h('h2', {}, 'Clasificación'), h('p', { class: 'muted' }, 'Aquí irán apareciendo tus amigos cuando abran el enlace.')];
     return [
       h('div', { class: 'row between' }, h('h2', {}, 'Clasificación'),
-        h('button', { class: 'quiet', onclick: async () => await ask('¿Poner todos los puntos a cero?', 'A cero') && act('resetScores') }, 'Poner a cero')),
+        h('button', { class: 'gold ga-abre', disabled: sorted[0].score <= 0 || sorted.length < 2, onclick: () => abreGala(last.players) }, 'Podio final')),
       h('ol', {}, sorted.map((p, i) => h('li', { 'data-k': p.id, class: `${p.online ? '' : 'off'} ${i === 0 && p.score > 0 ? 'lead' : ''}` },
         dot(p),
         h('span', { class: 'name' }, p.name, !p.online && h('small', {}, 'Fuera')),
@@ -152,6 +163,8 @@ export function createHost(root, { net }) {
         h('span', { class: scores.has(p.id) && p.score > scores.get(p.id) ? 'score digits up' : 'score digits' }, String(p.score)),
         h('button', { class: 'quiet', 'aria-label': `Dar un punto a ${p.name}`, onclick: () => act('points', { id: p.id, points: 1 }) }, '+'),
         h('button', { class: 'quiet', 'aria-label': `Sacar a ${p.name}`, onclick: async () => await ask(`¿Sacar a ${p.name} de la sala? Perderá sus puntos.`, 'Sacar') && act('kick', { id: p.id }) }, '✕')))),
+      h('div', { class: 'row' },
+        h('button', { class: 'quiet', onclick: async () => await ask('¿Poner todos los puntos a cero?', 'A cero') && act('resetScores') }, 'Poner a cero')),
     ];
   }
 
@@ -213,6 +226,8 @@ export function createHost(root, { net }) {
       paint(grid, [state.games, state.players.map((p) => [p.name, p.aspecto, p.online, p.gameId])], () => buildGames(state), 'juegos');
       openShowcase();
     }
+    list.classList.toggle('muchos', state.players.length > 6);
+    root.classList.toggle('llena', state.players.length > 6);
     paint(list, state.players.map(({ id, name, aspecto, score, online }) => [id, name, aspecto, score, online]), () => buildList(state), 'lista');
     scores = new Map(state.players.map((p) => [p.id, p.score]));
     if (conocidos) for (const p of state.players) if (!conocidos.has(p.id)) cola.push(p);

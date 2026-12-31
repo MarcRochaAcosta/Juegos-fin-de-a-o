@@ -5,6 +5,7 @@ import { loadAdmin } from './auth.js';
 import { createFotos } from './fotos.js';
 import { PORT, PRIVATE_DIR, TUNNEL_FILE } from './config.js';
 import { games } from './games/index.js';
+import { pantallaEncendida } from './pantalla.js';
 import { Room } from './room.js';
 
 const admin = loadAdmin();
@@ -48,6 +49,7 @@ app.server.on('error', (err) => {
 const readHost = () => { try { return fs.readFileSync(TUNNEL_FILE, 'utf8').trim() || null; } catch { return null; } };
 app.server.listen(PORT, '127.0.0.1', () => {
   console.log(`Servidor en marcha.  En este PC:  http://localhost:${PORT}`);
+  pantallaEncendida();
   app.setPublicHost(readHost());
   fs.watchFile(TUNNEL_FILE, { interval: 1000 }, () => app.setPublicHost(readHost()));
 });
