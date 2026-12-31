@@ -51,7 +51,7 @@ export default [
   ['Willyrex', 'Youtuber de videojuegos, amigo de Vegetta'],
   ['Ruth Empoderada', 'Tiktoker de Cáceres, empoderada'],
   ['La Maeb', 'Tiktoker de Almería'],
-  ['Anna Córcoles', 'A esta la conocéis vosotros mejor que yo'],
+  ['Anna Córcoles', 'Friki otaku que se ducha (creemos)'],
 
   // Historia, arte y ciencia
   ['Cleopatra', 'Reina de Egipto'],

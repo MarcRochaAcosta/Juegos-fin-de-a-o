@@ -42,7 +42,7 @@ export const personajes = [
   ['🎮', 'Willyrex', 'Dale a like si te falta esta casilla.'],
   ['💪', 'Ruth Empoderada', 'Se sintió empoderada y sacó la canción.'],
   ['🤳', 'La Maeb', 'Está en directo ahora mismo. Saludad.'],
-  ['✨', 'Anna Córcoles', 'Aplauso para Anna. Si está aquí, que salude.'],
+  ['🍥', 'Anna Córcoles', 'Friki otaku que se ducha (creemos).'],
   ['🐺', 'Shakira', 'Las bolas ya no lloran, las bolas facturan.'],
   ['⌚', 'Gerard Piqué', 'Cambió un Ferrari por un Twingo. Y tan contento.'],
   ['💃', 'Rosalía', 'Tra, tra. Y otra bola.'],
