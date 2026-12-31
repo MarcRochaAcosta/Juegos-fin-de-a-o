@@ -3,7 +3,9 @@ import { bolas, especiales, retos } from './bingo-bolas.js';
 
 export const CELLS = 15; // apaisado: 3 filas de 5
 const COLUMNS = 5; // lo que hay que llenar para cantar línea
-export const POOL = bolas.length; // van todas al bombo, y se saca hasta que alguien cante bingo
+// Cuanta más gente, más bolas normales en el bombo. Se saca hasta que alguien cante bingo.
+export const POR_PERSONA = 25;
+export const cuantas = (gente) => Math.min(bolas.length, POR_PERSONA * Math.max(2, gente));
 export const SPIN_MS = 3000;
 const PAUSE = { ball: 8000, crazy: 13000, line: 10000 }; // en automático
 const FALSE_BLOCK_MS = 6000;
@@ -24,7 +26,7 @@ export function shuffle(list) {
 export default {
   id: 'bingo',
   name: 'Bingo cañí',
-  description: 'Sin números: 250 bolas de memes y famosos, y especiales con mala leche.',
+  description: 'Sin números: bolas de memes y famosos, y especiales con mala leche.',
 
   create({ players, addPoints, after }) {
     let g;
@@ -38,18 +40,33 @@ export default {
 
     const nameOf = (id) => players().find((p) => p.id === id)?.name ?? 'Alguien';
     // Reparte las bolas que menos cartones tienen, para que se parezcan lo menos posible:
-    // con todas las bolas en juego, ni diez personas comparten casilla al repartir.
+    // ni diez personas comparten casilla al repartir.
     function deal(id) {
       const otros = [...cards].filter(([x]) => x !== id).map(([, c]) => c.cells);
       const cells = [];
       const comunes = otros.map(() => 0); // cuántas lleva ya en común con cada cartón
       const peso = (b) => otros.reduce((n, c, i) => (c.includes(b) ? n + 100 + comunes[i] : n), 0);
-      for (const bolsa = shuffle(bolas); cells.length < CELLS;) {
+      for (const bolsa = shuffle(g.juego); cells.length < CELLS;) {
         const b = bolsa.reduce((x, y) => (peso(y) < peso(x) ? y : x));
         bolsa.splice(bolsa.indexOf(b), 1); cells.push(b);
         otros.forEach((c, i) => { if (c.includes(b)) comunes[i] += 1; });
       }
       cards.set(id, { key: ++serial, cells: shuffle(cells), marks: new Set(), wrong: null, blockedUntil: 0, comodin: 0, helado: false });
+    }
+    // Deja en el bombo las bolas que tocan para `gente` personas. Si alguien llega a media
+    // partida se añaden las suyas; si alguien se va, solo se quitan antes de empezar.
+    function llena(gente) {
+      const faltan = cuantas(gente) - g.juego.length;
+      if (faltan > 0) {
+        const nuevas = shuffle(bolas.filter((b) => !g.juego.includes(b))).slice(0, faltan);
+        g.juego.push(...nuevas);
+        g.bag = shuffle([...g.bag, ...nuevas]);
+      } else if (faltan < 0 && g.phase === 'waiting') {
+        const enCarton = new Set([...cards.values()].flatMap((c) => c.cells));
+        const sobran = new Set(shuffle(g.juego.filter((b) => !enCarton.has(b))).slice(0, -faltan));
+        g.juego = g.juego.filter((b) => !sobran.has(b));
+        g.bag = shuffle(g.juego);
+      }
     }
     const announce = (kind, extra) => { g.news = { n: ++serial, kind, ...extra }; };
 
@@ -57,8 +74,9 @@ export default {
       clearTimeout(nextTimer);
       clearTimeout(spinTimer);
       auto = false;
-      g = { phase: 'waiting', bag: shuffle(bolas), drawn: [], spinning: false, news: null, line: null, bingo: null, calm: 0 };
+      g = { phase: 'waiting', juego: [], bag: [], drawn: [], spinning: false, news: null, line: null, bingo: null, calm: 0 };
       cards.clear();
+      llena(players().length);
       for (const p of players()) deal(p.id);
     }
     reset();
@@ -202,8 +220,8 @@ export default {
     }
 
     return {
-      onJoin(id) { if (!cards.has(id)) deal(id); },
-      onLeave(id) { cards.delete(id); },
+      onJoin(id) { if (!cards.has(id)) { llena(cards.size + 1); deal(id); } },
+      onLeave(id) { cards.delete(id); llena(cards.size); },
       onEnd() { clearTimeout(nextTimer); clearTimeout(spinTimer); },
 
       onAction(who, action) {

@@ -88,7 +88,7 @@ function mountScreen(root, { send }) {
     text.classList.toggle('crazy', !state.spinning && shown?.kind === 'crazy');
     text.dataset.tono = (!state.spinning && shown?.tono) || '';
     if (state.spinning) return h('p', { class: 'bg-suspense' }, pick(SUSPENSE, state.drawn.length));
-    if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, 'Cartón en horizontal: cinco seguidas hacen línea. Quien no quiera el suyo puede cambiarlo antes de la primera bola. Y cuando toque beber vale todo: cava, mosto o agua del grifo.')];
+    if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, `${state.left} bolas para los que sois. Cinco seguidas en horizontal hacen línea. ¿No te gusta tu cartón? Cámbialo ahora.`)];
     return [shown.tono && h('p', { class: 'bg-tono' }, { mal: 'Bola de fastidiar', bien: 'Bola de la suerte', fiesta: 'Bola de fiesta' }[shown.tono]), h('h2', { class: 'letters' }, shown.text), shown.joke && h('p', {}, shown.joke)];
   }
 
@@ -125,7 +125,7 @@ function mountScreen(root, { send }) {
       if (canta && fresh && !note.bad) setTimeout(() => sound.firma(canta.aspecto?.sonido), 900);
       return bulbs(h('div', { class: note.bad ? 'bg-banner sign bad' : 'bg-banner sign' }, r, h('div', {}, h('h2', { class: 'letters' }, note.title), h('p', {}, note.text), !note.bad && canta?.aspecto?.grito && h('p', { class: 'grito' }, canta.aspecto.grito))));
     });
-    paint(text, [state.spinning, state.spinning ? state.drawn.length : shown?.n ?? shown?.text ?? null], () => buildText(state));
+    paint(text, [state.phase === 'waiting' && state.left, state.spinning, state.spinning ? state.drawn.length : shown?.n ?? shown?.text ?? null], () => buildText(state));
     paint(controls, [state.phase, state.spinning, state.left > 0, state.auto], () => buildControls(state), 'mandos');
 
     const close = players.map((p) => ({ id: p.id, name: p.name, color: p.color, aspecto: p.aspecto, left: state.missing[p.id] })).filter((p) => p.left !== undefined).sort((a, b) => a.left - b.left);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
-import bingo, { CELLS, HIELO_MS, POOL, SPIN_MS } from './bingo.js';
+import bingo, { CELLS, HIELO_MS, SPIN_MS, cuantas } from './bingo.js';
 import { bolas, especiales, retos } from './bingo-bolas.js';
 
 function setup(t, ...names) {
@@ -27,7 +27,7 @@ function setup(t, ...names) {
 test('las bolas no se repiten y caben en la casilla', () => {
   assert.equal(new Set(bolas.map((b) => b.text.toLowerCase())).size, bolas.length);
   for (const b of bolas) assert.ok(b.emoji && b.joke && b.text.length <= 25, b.text);
-  assert.ok(bolas.length >= 230); assert.equal(POOL, bolas.length, 'van todas al bombo');
+  assert.equal(cuantas(10), bolas.length, 'con diez van todas al bombo');
 });
 
 test('cada bola tiene su efecto, y cada especial también', async () => {
@@ -121,8 +121,8 @@ test('no se puede marcar lo que no ha salido, y cantar en falso no puntúa', (t)
 test('una partida entera: línea, bingo, puntos y partida nueva', (t) => {
   const { guests: [a, b], view, act, host, draw, markAll, score, screen } = setup(t, 'Ana', 'Bea');
   for (let i = 0; i < 900 && screen().left; i++) draw(); // incluye bolas especiales
-  assert.equal(screen().drawn.length, POOL);
-  assert.equal(new Set(screen().drawn.map((d) => d.text)).size, POOL);
+  assert.equal(screen().drawn.length, cuantas(2));
+  assert.equal(new Set(screen().drawn.map((d) => d.text)).size, cuantas(2));
   assert.ok(screen().missing[a.id] > 0, 'la pantalla no chiva lo que no han marcado');
   t.mock.timers.tick(HIELO_MS);
   markAll(a);
@@ -138,7 +138,7 @@ test('una partida entera: línea, bingo, puntos y partida nueva', (t) => {
   const before = view(a).card.key;
   host({ type: 'newGame' });
   assert.equal(screen().phase, 'waiting');
-  assert.equal(screen().left, POOL, 'el bombo vuelve a estar lleno');
+  assert.equal(screen().left, cuantas(2), 'el bombo vuelve a estar lleno');
   assert.equal(screen().drawn.length, 0);
   assert.notEqual(view(a).card.key, before);
   assert.equal(view(a).card.marks.length, 0);
@@ -195,4 +195,27 @@ test('nadie se queda congelado para siempre, aunque haya un cambiazo por medio',
     for (const p of guests) view(p).card.cells.forEach((x, q) => { if (view(p).card.marks.length < 6 && screen().drawn.some((d) => d.text === x.text)) act(p, { type: 'mark', cell: q }); });
     if (k % 12 === 0) { t.mock.timers.tick(HIELO_MS); hielo = false; assert.ok(guests.every((p) => !view(p).card.helado)); }
   }
+});
+
+test('el bombo lleva bolas según cuánta gente juega', (t) => {
+  for (const [n, son] of [[1, 50], [2, 50], [4, 100], [7, 175], [10, 250]]) {
+    const { screen } = setup(t, ...Array.from({ length: n }, (_, i) => `J${i}`));
+    assert.equal(screen().left, son, `${n} personas`);
+    t.mock.timers.reset();
+  }
+  const { room, guests, view, screen, draw, host } = setup(t, 'Ana', 'Bea', 'Pol');
+  const entra = (n) => { const p = room.addGuest(n); room.setOnline(p.id, true); room.request(p.id, 'bingo'); room.accept(p.id); return p; };
+  room.remove(guests[2].id);
+  assert.equal(screen().left, 50, 'si alguien se va antes de empezar, sobran las suyas');
+  draw();
+  const nil = entra('Nil');
+  assert.equal(screen().left + screen().drawn.length, 75, 'quien llega tarde trae las suyas');
+  room.remove(guests[1].id); entra('Mar');
+  assert.equal(screen().left + screen().drawn.length, 75, 'entrar y salir no infla el bombo');
+  for (let i = 0; i < 900 && screen().left; i++) draw();
+  const salidas = new Set(screen().drawn.map((b) => b.text));
+  assert.equal(salidas.size, 75);
+  for (const p of [guests[0], nil]) assert.ok(view(p).card.cells.every((c) => salidas.has(c.text)), 'todo cartón se puede acabar');
+  host({ type: 'newGame' });
+  assert.equal(screen().left, 75);
 });
