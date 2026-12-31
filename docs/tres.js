@@ -288,17 +288,6 @@ function headband(T) {
   return g;
 }
 
-export function buzzer(T, { down = false, off = false } = {}) {
-  const g = new T.Group();
-  const add = (geo, mat, y) => { const m = new T.Mesh(geo, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-  add(new T.CylinderGeometry(1.16, 1.3, 0.42, 72), lacquer(T, '#1d1013', 0.25), 0.21);
-  const lip = add(new T.TorusGeometry(1.06, 0.1, 20, 90), metal(T, GOLD, 0.16), 0.43); lip.rotation.x = Math.PI / 2;
-  const dome = new T.Mesh(new T.SphereGeometry(1, 72, 40, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshPhysicalMaterial({
-    color: off ? '#3d0d13' : '#c00012', emissive: off ? '#000000' : down ? '#ff1a08' : '#8a0008', emissiveIntensity: down ? 0.6 : 0.12, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04 }));
-  dome.scale.y = 0.66; dome.position.y = down ? 0.2 : 0.42; dome.castShadow = true; g.add(dome);
-  return g;
-}
-
 function star(T) {
   const s = new T.Shape();
   for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.45 : 1; const a = (i * Math.PI) / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
@@ -321,7 +310,6 @@ export function prop(T, id) {
     return g;
   }
   if (id === 'headbanz') { const g = headband(T); g.userData.sway = 0.55; return g; }
-  if (id === 'pulsador') return buzzer(T);
   if (id === 'tablero') return muestraTablero(T);
   return star(T);
 }

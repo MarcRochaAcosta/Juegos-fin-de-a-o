@@ -12,7 +12,7 @@ import { sound } from './sonido.js';
 import { createStage } from './stage.js';
 import { ponVideo } from './video.js';
 
-const AMBIENTE = { headbanz: 'charla', pulsador: 'charla' };
+const AMBIENTE = { headbanz: 'charla' };
 
 export function createHost(root, { net }) {
   const paint = painter();

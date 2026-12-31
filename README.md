@@ -34,7 +34,6 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 - **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas se tira y se avanza de uno en uno (de quien menos uvas tiene a quien más) y hay un minijuego para todos al final de cada ronda, que se abre desde el PC con «¡Minijuego!» cuando estéis todos. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos. El ritmo es «Tranquilo» (con tiempo para leerlo todo) o «Rápido», y con «Pausa» se acaba el turno en marcha y se espera.
 - **Headbanz**: el móvil en la frente y a adivinar qué famoso eres.
 - **Bingo cañí**: sin números, con 250 bolas de memes y famosos (van todas al bombo hasta que alguien canta bingo) y 15 bolas especiales, de fastidiar, de ayudar y de fiesta. No habla nadie: cada bola suena a lo que es.
-- **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
 
 ## Preparación (una sola vez)
 
@@ -77,7 +76,7 @@ El máximo de personas por juego es `MAX_IN_GAME`, en `server/room.js`.
 
 ### Añadir un juego
 
-1. `server/games/<id>.js`: las reglas. Copia `pulsador.js`.
+1. `server/games/<id>.js`: las reglas. Copia `headbanz.js`.
    `create({ players, addPoints, update, after })` devuelve:
    - `onAction(quien, accion)`: `quien.isAdmin` es true si viene de la pantalla principal (entonces `quien.id` es `null`).
    - `view(id)`: lo que ve ese jugador. `view(null)` es la pantalla principal, que ve todo el mundo: **no pongas secretos ahí**.

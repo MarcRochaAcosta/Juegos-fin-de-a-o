@@ -8,8 +8,25 @@ import { WebSocket } from 'ws';
 import { EMOJIS, OPCIONES } from '../docs/aspecto.js';
 import { createApp } from './app.js';
 import { createFotos } from './fotos.js';
-import { games } from './games/index.js';
+import { games as deVerdad } from './games/index.js';
 import { Room } from './room.js';
+
+// Un juego mínimo, solo para estas pruebas: gana quien pulsa antes.
+const timbre = {
+  id: 'timbre', name: 'Timbre', description: '',
+  create({ addPoints }) {
+    let open = false; const presses = [];
+    return {
+      onAction(quien, { type }) {
+        if (type === 'press' && quien.id && open) presses.push({ id: quien.id });
+        if (quien.isAdmin && type === 'open') open = true;
+        if (quien.isAdmin && type === 'correct') addPoints(presses[0].id, 1);
+      },
+      view: () => ({ open, presses }),
+    };
+  },
+};
+const games = new Map([...deVerdad, [timbre.id, timbre]]);
 
 let app, room, port;
 const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'fotos-'));
@@ -73,27 +90,27 @@ test('nombres: vacío y repetido', async () => {
 test('pedir permiso, aceptar y jugar en partidas distintas a la vez', async () => {
   const [a, b, c, host] = [await guest('Ana'), await guest('Bea'), await guest('Caro'), await boss()];
   assert.equal(host.me.role, 'host');
-  a.send({ t: 'request', game: 'pulsador' });
-  b.send({ t: 'request', game: 'pulsador' });
+  a.send({ t: 'request', game: 'timbre' });
+  b.send({ t: 'request', game: 'timbre' });
   c.send({ t: 'request', game: 'headbanz' });
   await host.until((m) => m.players?.filter((p) => p.request).length === 3);
   assert.equal(room.tables.size, 0, 'nadie entra sin permiso');
 
   host.send({ t: 'host', do: 'acceptAll' });
-  await a.until((m) => m.game?.id === 'pulsador');
+  await a.until((m) => m.game?.id === 'timbre');
   await c.until((m) => m.game?.id === 'headbanz');
 
-  host.send({ t: 'host', do: 'action', game: 'pulsador', action: { type: 'open' } });
+  host.send({ t: 'host', do: 'action', game: 'timbre', action: { type: 'open' } });
   await b.until((m) => m.game?.state.open);
   b.send({ t: 'action', action: { type: 'press' } });
   await a.until((m) => m.game?.state.presses?.length === 1);
   a.send({ t: 'action', action: { type: 'press' } });
   const s = await b.until((m) => m.game?.state.presses?.length === 2);
   assert.deepEqual(s.game.state.presses.map((p) => p.id), [b.me.you, a.me.you]);
-  host.send({ t: 'host', do: 'action', game: 'pulsador', action: { type: 'correct' } });
+  host.send({ t: 'host', do: 'action', game: 'timbre', action: { type: 'correct' } });
   await a.until((m) => m.players?.find((p) => p.name === 'Bea')?.score === 1);
 
-  host.send({ t: 'host', do: 'end', game: 'pulsador' });
+  host.send({ t: 'host', do: 'end', game: 'timbre' });
   await a.next((m) => m.t === 'state' && m.game === null);
   assert.equal(room.players.get(c.me.you).gameId, 'headbanz', 'la otra partida sigue');
 });
@@ -109,7 +126,7 @@ test('rechazar avisa al jugador y no le deja entrar', async () => {
 
 test('un invitado no puede aceptarse, puntuarse ni jugar sin permiso', async () => {
   const c = await guest('Curioso');
-  c.send({ t: 'request', game: 'pulsador' });
+  c.send({ t: 'request', game: 'timbre' });
   c.send({ t: 'host', do: 'acceptAll' });
   c.send({ t: 'host', do: 'points', id: c.me.you, points: 99 });
   c.send({ t: 'action', action: { type: 'press' } });
