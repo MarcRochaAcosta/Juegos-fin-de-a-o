@@ -553,10 +553,11 @@ const votos = {
     let abierto = false;
     let voto = new Map();
     let gana = null;
+    let cuenta = null; // id -> votos que se ha llevado, de más a menos
     const suma = new Map(ids.map((id) => [id, null]));
     const bebe = new Map();
     function empezar() {
-      ronda += 1; voto = new Map(); gana = null; abierto = true;
+      ronda += 1; voto = new Map(); gana = null; cuenta = null; abierto = true;
       const esta = ronda;
       luego(16_000, () => { if (ronda === esta && abierto) cerrar(); });
     }
@@ -564,10 +565,11 @@ const votos = {
       abierto = false;
       const n = new Map(); for (const a of voto.values()) n.set(a, (n.get(a) ?? 0) + 1);
       const max = Math.max(0, ...n.values());
+      cuenta = new Map([...n].sort((a, b) => b[1] - a[1] || ids.indexOf(a[0]) - ids.indexOf(b[0])));
       gana = max ? [...n].filter(([, x]) => x === max).map(([id]) => id) : [];
       for (const [id, a] of voto) suma.set(id, (suma.get(id) ?? 0) + (gana.includes(a) ? 1 : 0));
       for (const id of gana) bebe.set(id, (bebe.get(id) ?? 0) + 1);
-      // Tiempo para ver quién ha votado a quién y para que la persona señalada se defienda.
+      // Tiempo para ver el recuento y para que la persona señalada se defienda.
       if (ronda >= frases.length) return acabar(10_000);
       luego(10_000, empezar);
     }
@@ -578,9 +580,10 @@ const votos = {
         voto.set(id, a.a);
         if (dentro().every((x) => voto.has(x))) cerrar();
       },
-      // Los votos no se enseñan hasta que están todos.
-      tele: () => ({ ronda, rondas: frases.length, frase: una()?.texto ?? null, abierto, han: [...voto.keys()], votos: abierto ? null : objeto(voto), gana, suma: objeto(suma) }),
-      movil: (id) => ({ ronda, rondas: frases.length, frase: una()?.texto ?? null, abierto, ids: una()?.ids ?? ids, voto: voto.get(id) ?? null, gana, suma: suma.get(id) ?? 0 }),
+      // El voto es secreto: a la tele solo va cuántos se lleva cada persona. Los puntos de cada
+      // uno tampoco, porque dirían quién ha votado a la persona más votada; salen al final.
+      tele: () => ({ ronda, rondas: frases.length, frase: una()?.texto ?? null, abierto, han: ids.filter((id) => voto.has(id)), cuenta: cuenta && objeto(cuenta), gana }),
+      movil: (id) => ({ ronda, rondas: frases.length, frase: una()?.texto ?? null, abierto, ids: una()?.ids ?? ids, voto: voto.get(id) ?? null, gana, votos: cuenta ? cuenta.get(id) ?? 0 : null, suma: suma.get(id) ?? 0 }),
       puntos: () => suma,
       tragos: () => bebe,
     };

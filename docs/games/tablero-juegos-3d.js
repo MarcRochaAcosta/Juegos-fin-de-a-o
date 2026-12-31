@@ -537,14 +537,14 @@ export const ARENAS = {
       esc, vista: { mira: [0, 2.1, 0], dir: [0, 0.16, 1], w: w + 0.2, t: 6.3 },
       pinta({ st, juego, t, dt }) {
         chase(t, juego?.gana ? 9 : 3);
-        const cuantos = {}; for (const a of Object.values(juego?.votos ?? {})) cuantos[a] = (cuantos[a] ?? 0) + 1;
+        const cuantos = juego?.cuenta ?? {};
         const max = Math.max(1, ...Object.values(cuantos)); let luz = 0;
         ids.forEach((id, i) => {
           const f = gente.get(id); const [x] = sitios[i]; const n = cuantos[id] ?? 0; const gana = juego?.gana?.includes(id) && st.fase !== 'resultado';
           sube[i] += ((juego?.gana && st.fase !== 'resultado' ? (n / max) * 1.35 : 0) - sube[i]) * (1 - Math.exp(-dt * 4)); const h = Math.max(0.02, sube[i]); pies[i].scale.y = h; pies[i].position.y = h / 2 - 0.01;
           f.g.position.set(x, h, 0.75); f.g.scale.setScalar(1.05); f.g.rotation.set(0, 0, gana ? Math.sin(t * 18) * 0.1 : 0); if (gana) { foco.position.set(x, h + 2.6, 2.2); luz = 3; }
           const ha = juego?.abierto && juego.han.includes(id);
-          etiqueta(id, `${f.nombre}${ha ? ' ✓' : juego && juego.suma[id] !== null && st.fase !== 'resultado' ? ` ${juego.suma[id]}` : ''}`, donde.set(x, h + 1.5, 0.75), { color: f.color, clase: gana ? 'mal' : ha ? 'gana' : '' });
+          etiqueta(id, `${f.nombre}${ha ? ' ✓' : ''}`, donde.set(x, h + 1.5, 0.75), { color: f.color, clase: gana ? 'mal' : ha ? 'gana' : '' });
           if (n && st.fase !== 'resultado') etiqueta(`n${id}`, String(n), donde.set(x, h + 1.95, 0.75), { clase: gana ? 'numero mal' : 'numero' });
           if (st.resultado?.lista.find((r) => r.id === id)?.puesto === 1) celebra(f.g, t, i);
         });

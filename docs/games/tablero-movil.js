@@ -88,7 +88,7 @@ const MANDOS = {
       if (mio) vibra([200, 80, 200]);
       caja.replaceChildren(h('p', { class: 'muted' }, `Pregunta ${j.ronda} de ${j.rondas}`), h('p', { class: 'tm-frase' }, j.frase),
         j.gana ? h('h2', { class: 'letters' }, mio ? '¡Te ha tocado! Bebe' : j.gana.length ? `Bebe ${juntar(j.gana.map(nombre))}` : 'No ha votado nadie') : personas(gente(), j.ids, (a) => { if (!j.voto) { vibra(18); manda({ k: j.ronda, a }); } }, (id) => (j.voto === id ? 'gold' : j.voto ? 'apagado' : '')),
-        h('p', { class: 'tm-orden' }, j.gana ? (j.voto && j.gana.includes(j.voto) ? '+1: piensas como la mayoría' : '') : j.voto ? 'Votado. Esperando a los demás…' : ''));
+        h('p', { class: 'tm-orden' }, j.gana ? [j.votos > 0 ? `Te ${j.votos === 1 ? 'ha votado 1 persona' : `han votado ${j.votos} personas`}. ` : 'No te ha votado nadie. ', j.voto && j.gana.includes(j.voto) ? '+1\u00a0punto por votar como la mayoría.' : ''].join('') : j.voto ? 'Votado. Esperando a los demás…' : ''));
     } };
   },
   trola({ manda }) {

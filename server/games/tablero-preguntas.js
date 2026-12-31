@@ -58,7 +58,7 @@ export const PROBABLES_DE = [
   '¿A quién se llevaría {A} de viaje sin avisar al resto?',
   '¿Quién presume de conocer a {A} y no tiene ni idea?',
   '¿Quién se ha reído más de las fotos de {A}?',
-  '¿Quién le gusta más a la familia de {A} que {A}?',
+  '¿A quién quiere más la familia de {A} que a {A}?',
   '¿Quién sería la peor pareja posible para {A}?',
   '¿A quién le echaría {A} la culpa si esta noche sale algo mal?',
   '¿Quién vendería antes a {A} para salvarse?',

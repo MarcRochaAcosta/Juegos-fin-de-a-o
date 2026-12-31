@@ -266,7 +266,7 @@ html:has(.tm-grande) { overscroll-behavior: none; }
 .tb-quien { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
 .tb-quien li { padding: 3px 13px 4px; border-radius: 99px; background: rgb(122 16 34 / 0.09); font-weight: 700; font-size: clamp(0.95rem, 1.15vw, 1.35rem); animation: slam 380ms var(--spring) backwards; }
 .tb-quien li:nth-child(3n) { animation-delay: 700ms; } .tb-quien li:nth-child(3n + 1) { animation-delay: 850ms; } .tb-quien li:nth-child(3n + 2) { animation-delay: 1000ms; }
-.tb-quien li.si { background: #7a1022; color: #fff3dc; } .tb-quien i { font-style: normal; opacity: 0.6; }
+.tb-quien li.si { background: #7a1022; color: #fff3dc; }
 .tb-frase h3 { font-size: clamp(1.7rem, 2.4vw, 2.9rem); line-height: 1.15; text-wrap: balance; }
 .tb-reto .tb-antetitulo { display: inline-flex; align-items: center; gap: 10px; font-size: 1.25rem; }
 .tb-reto .tb-tiempo > b { color: #b3122a; }
