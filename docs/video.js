@@ -38,7 +38,8 @@ export async function ponVideo(juego, { gente, boton = '¡A jugar!', alAcabar })
   const control = { cierra() { if (vivo) { vivo = false; puesto?.(); } } };
   const acaba = () => { if (!vivo) return; control.cierra(); alAcabar?.(); };
   // Si algo falla, se juega sin vídeo: nunca puede dejar la partida colgada.
-  Promise.all([import(`./videos/${juego}.js`), estilos()]).then(([m]) => {
+  const voz = Promise.race([sound.carga(juego), new Promise((r) => setTimeout(r, 3000))]);
+  Promise.all([import(`./videos/${juego}.js`), estilos(), voz]).then(([m]) => {
     if (!vivo) return;
     guion = m.default;
     puesto = monta(guion, { gente, boton, acaba });
@@ -217,9 +218,9 @@ function monta(guion, { gente, boton, acaba }) {
           if (n > va) llega(n);
         },
         // Si la voz se corta nada más empezar, se deja tiempo para leer.
-        alAcabar: (mal) => { const va2 = performance.now() - desde; if (mal || va2 < largo * 0.35) luego(largo - va2, acabar); else acabar(); },
+        alAcabar: (mal) => { const va2 = performance.now() - desde; if (mal || (habla === true && va2 < largo * 0.35)) luego(largo - va2, acabar); else acabar(); },
       });
-      luego(habla ? largo * 1.9 + 3000 : largo, acabar);
+      luego(habla === true ? largo * 1.9 + 3000 : habla ? habla + 1500 : largo, acabar);
     });
   }
 

@@ -6,7 +6,7 @@ const PARADAS = [[150, 500], [430, 300], [700, 470], [950, 240], [1210, 430], [1
 const deCasilla = (k) => { const c = CASILLAS[k]; return ficha(c.icono, c.nombre, c.color, { mala: c.mala, t: c.claro ? '#26060c' : '#fff' }); };
 
 export default {
-  cierre: (a) => `${a.n}, ¿qué hay que juntar? Campanas. Muy bien.`,
+  cierre: (a) => `A ver, ¿qué hay que juntar? Campanas. Muy bien. (${a.n})`,
   escenas: [
     (e) => {
       const f = e.fondo('rayos'); f.style.cssText = '--r1:#2f7fe0;--r2:#1f4fb0';
@@ -18,8 +18,8 @@ export default {
       let i = 0; const r = () => { elige(i++); if (i < 26) e.luego(260, r); }; r();
       const peor = e.p[1];
       return [
-        [g.length > 1 ? `Esta noche, ${g.length} valientes de reflejos dudosos salen de viaje.` : 'Esta noche, una persona muy valiente sale de viaje.'],
-        [`${peor.n}: puntualidad, dos. Orientación, |cuatrocientos cuatro.`, () => { const t = e.texto(`${peor.n} · Puntualidad 2 · Orientación 404`, 'lema', { y: g.length > 4 ? 692 : 640, entra: 'pop', donde: e.encima }); t.fuera.style.zIndex = 5; e.subsEn(''); }, () => e.sound.aviso(), { pausa: 600 }],
+        ['Esta noche, gente muy valiente y de reflejos dudosos sale de viaje.'],
+        [`Puntualidad, dos. Orientación, |cuatrocientos cuatro. (${peor.n})`, () => { const t = e.texto(`${peor.n} · Puntualidad 2 · Orientación 404`, 'lema', { y: g.length > 4 ? 692 : 640, entra: 'pop', donde: e.encima }); t.fuera.style.zIndex = 5; e.subsEn(''); }, () => e.sound.aviso(), { pausa: 600 }],
       ];
     },
     (e) => {
@@ -41,7 +41,7 @@ export default {
       return [
         ['Gana quien acabe con más campanas.', () => e.sound.gong()],
         ['No quien llegue antes. Más campanas.', () => { C.mueve({ x: 480 }, 600); e.actor(a, { x: 1120, y: 500, alto: 430, cara: 'mareo', entra: 'der' }).baila('respira').dice('Entonces, ¿gana quien llega antes?'); }, { min: 2400 }],
-        [`No, ${a.n}. |Campanas.`, null, () => { e.sound.gong(); C.mueve({ s: 1.35 }, 400); e.camara({ x: 480, y: 330, s: 1.4 }, 500); e.texto('CAMPANAS', 'meme', { x: 480, y: 545, entra: 'golpe' }); }, { pausa: 900 }],
+        [`No. |Campanas. (${a.n})`, null, () => { e.sound.gong(); C.mueve({ s: 1.35 }, 400); e.camara({ x: 480, y: 330, s: 1.4 }, 500); e.texto('CAMPANAS', 'meme', { x: 480, y: 545, entra: 'golpe' }); }, { pausa: 900 }],
       ];
     },
     (e) => {

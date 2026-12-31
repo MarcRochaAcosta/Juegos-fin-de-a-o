@@ -2,7 +2,7 @@
 import { creditos, h, titulo } from './piezas.js';
 
 export default {
-  cierre: (a) => `${a.n}, suelta ya el móvil, que aún no hemos empezado.`,
+  cierre: (a) => `Suelta ya el móvil, que aún no hemos empezado. (${a.n})`,
   escenas: [
     (e) => {
       titulo(e, 'pulsador', 'Pulsador', 'Reflejos de gato, cultura de TikTok', { r1: '#e4182f', r2: '#b3122a' });
@@ -28,8 +28,8 @@ export default {
       const golpes = (n, cada) => { for (let i = 0; i < n; i++) e.luego(i * cada, () => { D.toca(); B.bote(); e.sound.mal(); }); };
       return [
         ['El botón empieza apagado. Pulsar ahora no sirve de nada.', () => e.luego(700, () => golpes(2, 600))],
-        [`${a.n}.`, () => { golpes(4, 260); }, { pausa: 500 }],
-        [`${a.n}. Que está apagado.`, () => { golpes(7, 170); A.cara('mareo'); A.baila('tiembla'); }, { pausa: 600 }],
+        [`Oye. (${a.n})`, () => { golpes(4, 260); }, { pausa: 500 }],
+        [`Oye. Que está apagado. (${a.n})`, () => { golpes(7, 170); A.cara('mareo'); A.baila('tiembla'); }, { pausa: 600 }],
         ['Ahora |sí.', () => { D.mueve({ y: 760 }, 300); A.baila('respira'); A.cara('susto'); e.sound.banda(false); }, () => { boton.src = 'img/boton-arriba.webp'; B.baila('late'); e.destello(); e.sound.gong(); e.camara({ x: 980, y: 520, s: 1.35 }, 700); }, { pausa: 900 }],
       ];
     },

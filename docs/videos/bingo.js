@@ -11,7 +11,7 @@ function carton(opciones, e) {
 }
 
 export default {
-  cierre: (a) => `${a.n}, repite conmigo: el móvil no avisa.`,
+  cierre: (a) => `Repite conmigo: el móvil no avisa. (${a.n})`,
   escenas: [
     (e) => {
       e.fondo('negro'); e.sound.banda(false);
@@ -53,7 +53,7 @@ export default {
         ['En el móvil tenéis un cartón de doce casillas. Doce, como las uvas.', () => { B.baila(); C.baila('late'); }],
         ['Sale una |bola. ¿La tienes? |La tocas.', () => C.baila(), saca('🗿', '#1f9d6b'), () => { D.mueve({ x: 1290, y: 445 }, 480); e.luego(520, () => { D.toca(); C.sella(5, a); }); }, { pausa: 700 }],
         ['Y la tocas tú, que el móvil no avisa. Ya somos mayores.', null, { pausa: 200 }],
-        [`¿Y si tocas una que no ha salido? |No, ${b.n}. No ha salido. No insistas.`, () => { D.mueve({ x: 985, y: 345 }, 700); }, () => { const c = C.casillas[3]; for (const t of [0, 750, 1500]) e.luego(t, () => { D.toca(); c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); e.sound.mal(); }); }, { min: 2600 }],
+        [`¿Y si tocas una que no ha salido? |No. No ha salido. No insistas. (${b.n})`, () => { D.mueve({ x: 985, y: 345 }, 700); }, () => { const c = C.casillas[3]; for (const t of [0, 750, 1500]) e.luego(t, () => { D.toca(); c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); e.sound.mal(); }); }, { min: 2600 }],
       ];
     },
     (e) => {

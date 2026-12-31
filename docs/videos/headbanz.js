@@ -4,7 +4,7 @@ import { btn, comparacion, creditos, h, pulsa, titulo } from './piezas.js';
 const CEREBRO = [['«¿Soy una persona?»', 'Nivel: principiante'], ['«¿Salgo por la tele?»', 'Nivel: cuñado en Nochebuena'], ['«¿Me he peleado en Twitter?»', 'Nivel: detective'], ['«¿Le debo dinero a Hacienda?»', 'Nivel: mente galaxia']];
 
 export default {
-  cierre: (a) => `${a.n}, asiente si me oyes.`,
+  cierre: (a) => `Tú. Sí, tú. Asiente si me oyes. (${a.n})`,
   escenas: [
     (e) => {
       const [a, b, c] = e.p;
@@ -15,7 +15,7 @@ export default {
       A.frente('SHREK');
       return [
         [null, () => { A.dice('¿¡QUIÉN SOY!?', 'grita'); e.sound.firma('gallo'); }, { min: 2300 }],
-        [`Sí. Eso de ahí es ${a.n}.`, () => { e.sound.banda(false); e.sound.disco(); e.congela(); B.dice(null); e.camara({ x: 800, y: 470, s: 1.32 }, 500); }],
+        [`Sí. Eso de ahí es uno de vosotros. (${a.n})`, () => { e.sound.banda(false); e.sound.disco(); e.congela(); B.dice(null); e.camara({ x: 800, y: 470, s: 1.32 }, 500); }],
         ['Os preguntaréis cómo ha acabado con un móvil en la frente y gritando.', () => e.camara({ x: 800, y: 430, s: 1.55 }, 6000)],
       ];
     },
@@ -68,10 +68,10 @@ export default {
       return [
         ['¿Soy guapo?', () => A.dice('¿Soy guapo?'), { voz: 'persona', pausa: 100 }],
         ['Hombre… en según qué pantano…', () => { nada(); B.dice('Hombre…'); B.cara('pillo'); }, { voz: 'cunado' }],
-        [`Sí o no, ${b.n}. Sí o no.`, () => { B.dice('Vale, vale.'); B.cara('susto'); }],
+        [`Sí o no. ¡Sí o no! (${b.n})`, () => { B.dice('Vale, vale.'); B.cara('susto'); }],
         ['¿Soy verde?', () => { nada(); A.dice('¿Soy verde?'); B.cara(); }, { voz: 'persona', pausa: 100 }],
         ['¡SÍ!', () => { nada(); B.dice('¡SÍ!', 'grita'); C.dice('¡SÍ!', 'grita'); e.sound.bien(); }, { voz: 'abuela', min: 1000 }],
-        [`¿Soy… ${c.n}?`, () => { nada(); A.dice(`¿Soy… ${c.n}?`); C.cara('mareo'); }, { voz: 'persona', pausa: 0 }],
+        [`¿Soy… ese? (${c.n})`, () => { nada(); A.dice(`¿Soy… ${c.n}?`); C.cara('mareo'); }, { voz: 'persona', pausa: 0 }],
         [null, () => { e.sound.grillos(); e.camara({ x: 1310, y: 480, s: 1.7 }, 1500); C.dice('…'); }, { min: 2300 }],
       ];
     },
@@ -101,7 +101,7 @@ export default {
       const A = e.actor(d, { x: 700, y: 545, alto: 430, cara: 'pillo' }).baila('respira'); A.frente('¿?');
       const espejo = e.emoji('🪞', 260, { x: 1130, y: 420, entra: 'der' });
       return [
-        [`¿Y si alguien mira de reojo en el espejo, eh, ${d.n}?`, () => { A.mueve({ x: 800, r: 13 }, 1600); espejo.baila('late'); }],
+        [`¿Y si alguien mira de reojo en el espejo, eh? (${d.n})`, () => { A.mueve({ x: 800, r: 13 }, 1600); espejo.baila('late'); }],
         ['Friega los platos hasta Reyes.', () => e.pillado(), { voz: 'epico', pausa: 1000 }],
       ];
     },

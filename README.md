@@ -82,10 +82,12 @@ El máximo de personas por juego es `MAX_IN_GAME`, en `server/room.js`.
 
 ### Cambiar los vídeos
 
-No son archivos de vídeo: el PC los representa en directo con la voz del navegador, así que salen los nombres y las fichas de quienes juegan.
+No son archivos de vídeo: el PC los representa en directo, así que salen los nombres y las fichas de quienes juegan.
 
 - `docs/videos/<id>.js`: el guion de cada juego. Una lista de escenas; cada una devuelve sus frases, y cada `|` de una frase dispara la animación siguiente.
 - `docs/videos/fondos.js` y `docs/videos/piezas.js`: decorados y objetos. `docs/video.js` es el reproductor y `docs/video.css` su estilo.
+- `docs/videos/voz/<id>.mp3` y `<id>.json`: la voz grabada (Jaime, hecha con [ElevenLabs](https://elevenlabs.io)) y en qué segundo está cada frase. Si cambias una frase del guion, o un juego no tiene grabación, esa frase la lee la voz del navegador.
+- Lo que va entre paréntesis al final de una frase, como `(${a.n})`, se ve en el subtítulo pero la voz grabada no lo dice.
 - `docs/antesala.js`: la espera de antes de jugar, en el PC y en el móvil.
 - Un juego nuevo sin guion empieza directamente, sin vídeo.
 

@@ -48,13 +48,27 @@ const VOCES = {
 };
 let frase = null; // se guarda para que el navegador no la olvide a medias
 let banda = null;
+// La voz grabada de un vídeo: un audio por juego y la lista de frases, cada una con
+// dónde empieza (x), cuánto dura (d) y en qué segundo cae cada palabra (p).
+let grabada = null;
+let locutor = null; // la frase grabada que está sonando
+// El nombre del final, entre paréntesis, solo va en el subtítulo.
+const sinNombre = (texto) => texto.split(' (')[0];
+function calla(aMedias) {
+  const l = locutor;
+  locutor = null;
+  if (!l) return;
+  l.relojes.forEach(clearTimeout);
+  try { l.src.stop(); } catch { /* ya había acabado */ }
+  if (aMedias) l.alAcabar?.(true);
+}
 speech?.getVoices(); // la primera vez la lista tarda en llegar
 
 export const sound = {
   get on() { return on; },
   toggle() {
     on = !on;
-    if (!on) speech?.cancel();
+    if (!on) { speech?.cancel(); calla(true); }
     try { localStorage.setItem('sonido', on ? 'si' : 'no'); } catch { /* da igual */ }
     return on;
   },
@@ -119,10 +133,38 @@ export const sound = {
     line.voice = voices.find((v) => v.lang === 'es-ES') ?? voices.find((v) => v.lang.startsWith('es')) ?? null;
     speech.speak(line);
   },
-  hush() { frase = null; speech?.cancel(); },
-  // Lee una frase del vídeo. Devuelve false si no puede hablar (sin sonido o sin voz
+  hush() { frase = null; speech?.cancel(); calla(); },
+  // Prepara la voz grabada de un juego. Si no la hay, leerá la del navegador.
+  async carga(juego) {
+    grabada = null;
+    try {
+      const [lista, mp3] = await Promise.all(['json', 'mp3'].map((x) => fetch(new URL(`./videos/voz/${juego}.${x}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('sin voz'); return x === 'json' ? r.json() : r.arrayBuffer(); })));
+      audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
+      const pista = await audio.decodeAudioData(mp3);
+      const salida = audio.createDynamicsCompressor(); // iguala los susurros y los gritos
+      salida.threshold.value = -26; salida.ratio.value = 4; salida.attack.value = 0.004; salida.release.value = 0.18;
+      const sube = audio.createGain(); sube.gain.value = 1.1; salida.connect(sube).connect(audio.destination);
+      grabada = { pista, salida, frases: new Map(lista.map((f) => [f.t, f])) };
+    } catch { /* juego sin voz grabada */ }
+  },
+  // Lee una frase del vídeo: con la voz grabada si la hay (y devuelve lo que dura) o
+  // con la del navegador. Devuelve false si no puede hablar (sin sonido o sin voz
   // en español) y entonces el vídeo va al ritmo de los subtítulos.
   cuenta(texto, { voz = 'narrador', alHablar, alAcabar } = {}) {
+    const g = on && audio?.state === 'running' && grabada?.frases.get(sinNombre(texto));
+    if (g) {
+      speech?.cancel(); calla();
+      const src = audio.createBufferSource(); src.buffer = grabada.pista;
+      const gana = audio.createGain(); const t = audio.currentTime + 0.02;
+      gana.gain.setValueAtTime(0, t); gana.gain.linearRampToValueAtTime(1, t + 0.012);
+      gana.gain.setValueAtTime(1, t + g.d - 0.03); gana.gain.linearRampToValueAtTime(0, t + g.d);
+      src.connect(gana).connect(grabada.salida); src.start(t, g.x, g.d);
+      const l = locutor = { src, alAcabar };
+      l.relojes = g.p.map(([i, s]) => setTimeout(() => alHablar?.(i), s * 1000 + 20));
+      l.relojes.push(setTimeout(() => { if (locutor === l) { locutor = null; alAcabar?.(); } }, g.d * 1000 + 20));
+      return g.d * 1000;
+    }
     const todas = speech?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es')) ?? [];
     if (!on || !todas.length) return false;
     const { rate, pitch, busca } = VOCES[voz] ?? VOCES.narrador;
