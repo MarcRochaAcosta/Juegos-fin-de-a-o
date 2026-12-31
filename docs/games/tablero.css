@@ -36,6 +36,7 @@
 .tb-alto h2 { font-size: clamp(1.9rem, 2.6vw, 3.5rem); }
 .tb-alto h2.letters { padding: 0 20px 6px 16px; border-radius: 22px; background: rgb(38 4 11 / 0.8); }
 .tb-alto h2 { animation: slam 520ms var(--spring); }
+.tb-alto .tb-toca { display: flex; align-items: center; gap: 12px; }
 .tb-alto h2.menor { font-size: clamp(1.7rem, 2.5vw, 3rem); }
 .tb-ronda { padding: 3px 14px 4px; border-radius: 99px; font-weight: 700; font-size: 1.15rem; color: var(--gold); background: rgb(38 4 11 / 0.8); }
 .tb-linea { padding: 2px 16px 2px 14px; border-radius: 99px; background: rgb(38 4 11 / 0.8); }
@@ -49,6 +50,7 @@
 
 .tb-tabla { position: absolute; right: 0; top: 0; width: clamp(270px, 23vw, 460px); }
 .tb-tabla ol, .tb-resultado ol, .tb-final { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.tb-tabla ol { grid-template-columns: minmax(0, 1fr); }
 .tb-tabla li { display: flex; align-items: center; gap: 10px; min-height: clamp(44px, 5.6vh, 66px); padding: 4px 14px 4px 7px; border-radius: 99px; font-weight: 700; background: rgb(38 4 11 / 0.88); transition: background-color 250ms ease, transform 350ms var(--out); }
 .tb-tabla li.mueve { background: var(--cream); color: var(--ink); transform: translateX(-16px); }
 .tb-tabla li.off { opacity: 0.5; }

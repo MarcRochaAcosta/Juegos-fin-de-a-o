@@ -104,8 +104,8 @@
 .vd-ficha b { font-size: 27px; line-height: 1.05; font-weight: 800; }
 .vd-ficha.mala { box-shadow: 0 0 0 12px transparent, 0 12px 20px rgb(10 0 3 / 0.4); outline: 13px solid transparent; background: linear-gradient(var(--q), var(--q)) padding-box, repeating-linear-gradient(45deg, #ffd23f 0 18px, #26060c 18px 36px) border-box; border: 13px solid transparent; }
 .vd-bola { width: 168px; height: 168px; display: grid; place-items: center; border-radius: 50%; font-size: 88px; line-height: 1; background: radial-gradient(circle at 34% 28%, #fff, #fff3dc 42%, #d8b98a); box-shadow: inset 0 0 0 7px var(--q, #b3122a), 0 14px 18px rgb(10 0 3 / 0.4); font-family: 'Segoe UI Emoji', sans-serif; }
-.vd-carton { width: 470px; padding: 18px; border-radius: 22px; background: var(--paper); color: var(--ink); display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; box-shadow: 0 20px 36px rgb(10 0 3 / 0.5); }
-.vd-casilla { position: relative; aspect-ratio: 1.12; display: grid; place-items: center; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 3px rgb(107 58 54 / 0.35); font-size: 58px; line-height: 1; transition: background-color 200ms ease; }
+.vd-carton { width: 640px; padding: 18px; border-radius: 22px; background: var(--paper); color: var(--ink); display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; box-shadow: 0 20px 36px rgb(10 0 3 / 0.5); }
+.vd-casilla { position: relative; aspect-ratio: 1.12; display: grid; place-items: center; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 3px rgb(107 58 54 / 0.35); font-size: 50px; line-height: 1; transition: background-color 200ms ease; }
 .vd-casilla .retrato { position: absolute; inset: 6%; width: 88%; height: 88%; margin: auto; }
 .vd-casilla .retrato { animation: vd-sello 340ms var(--out) both; }
 .vd-casilla.linea { background: var(--grape); }

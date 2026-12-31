@@ -235,6 +235,7 @@ export function montar(root, { me, send, serverNow, vestidor }) {
   let numero = null;
   let mando = null; // { t0, ...controles }
   let fase = null;
+  let tocaba = null; // el último turno de dado que se ha visto
   let reloj = null;
 
   function quitaMando() { mando?.fuera?.(); mando = null; clearInterval(reloj); }
@@ -251,7 +252,7 @@ export function montar(root, { me, send, serverNow, vestidor }) {
     const libre = st.caras[elegido].elegir;
     const otra = () => pintaZona(st);
     const loca = LOCAS_TXT[st.loca];
-    return h('div', { class: 'tm-pila' },
+    return h('div', { class: 'tm-pila' }, h('h2', { class: 'letters' }, '¡Te toca!'),
       loca && h('p', { class: 'tm-loca' }, h('b', {}, `${loca.icono} ${loca.nombre}`), loca.que),
       yo.media && h('p', { class: 'tm-loca resaca' }, h('b', {}, '😵 Resaca'), 'Este dado te vale la mitad.'),
       h('div', { class: 'tm-elige' }, lista.map((d) => h('button', { class: d === elegido ? 'tm-dado si' : 'tm-dado', 'aria-pressed': String(d === elegido), onclick: () => { elegido = d; otra(); } }, cubo(d, d === 'todo' ? [10, 1, 10, 1, 10, 1] : d === 'carta' ? ['?'] : [5, 2, 6, 1, 3, 4]), h('span', {}, DADOS_TXT[d].nombre)))),
@@ -259,6 +260,8 @@ export function montar(root, { me, send, serverNow, vestidor }) {
       libre && h('div', { class: 'tm-numeros', style: '--n:3' }, st.caras[elegido].caras.map((n) => h('button', { class: n === numero ? 'gold' : '', onclick: () => { numero = n; otra(); } }, String(n)))),
       h('button', { class: 'primary alto', disabled: Boolean(libre && !numero), onclick: () => { vibra(30); send({ type: 'tirar', dado: elegido, numero }); } }, libre ? (numero ? `Avanzar ${numero}` : 'Elige un número') : '¡Lanzar!'));
   }
+
+  const cuando = (faltan) => (faltan === 1 ? 'Después vas tú. Ve calentando la muñeca.' : faltan > 1 ? `Te faltan ${faltan} turnos` : 'Tú ya has movido. Después, recuento y minijuego.');
 
   // Te toca beber: ocupa la pantalla entera para que no haya excusa.
   const bebida = (n, porque) => h('div', { class: 'tm-pila centro tm-bebe' }, h('span', { class: 'tm-ojos' }, '🍷'), h('h2', { class: 'letters enorme' }, '¡A beber!'), h('p', { class: 'tm-gana' }, tragosTxt(n)), h('p', { class: 'tm-orden' }, porque ?? 'Vale todo: cava, mosto o agua del grifo.'));
@@ -300,7 +303,7 @@ export function montar(root, { me, send, serverNow, vestidor }) {
     const toca = b && espera <= 0 ? b.n : 0;
     if (toca && bebido !== st.turno.n) { bebido = st.turno.n; vibra([220, 90, 220, 90, 320]); }
     const yo = st.yo && [st.yo.tirada, st.yo.dados, st.yo.media, st.loca];
-    pinta(zona, [toca, st.reto, st.voto, st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.recuento, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
+    pinta(zona, [toca, st.toca, st.faltan, st.reto, st.voto, st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.recuento, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
       switch (st.fase) {
         case 'espera': {
           const yo = jugadores.find((p) => p.id === me.id);
@@ -309,12 +312,15 @@ export function montar(root, { me, send, serverNow, vestidor }) {
             h('p', { class: 'tm-orden' }, jugadores.length < 2 ? 'Falta alguien más para empezar.' : `Ya sois ${jugadores.length}. Marc empieza cuando quiera.`));
         }
         case 'intro': return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, '¡Empieza el viaje!'), h('p', { class: 'tm-orden' }, 'Hay que llegar a las campanadas de Barcelona. Gana quien junte más campanas, y en cada puerta te venden una por 10 uvas.'));
-        case 'dados': return st.yo ? dados(st) : h('p', { class: 'tm-orden' }, 'Entras en un momento…');
+        case 'dados':
+          if (!st.yo) return h('p', { class: 'tm-orden' }, 'Entras en un momento…');
+          if (st.toca === me.id) return dados(st);
+          return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, `Tira ${nombre(st.toca)}`), h('p', { class: 'tm-orden' }, cuando(st.faltan)));
         case 'turno': {
           const { id, faltan } = st.turno;
           if (toca) return bebida(toca);
           return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, id === me.id ? '¡Te mueves tú!' : `Mueve ${nombre(id)}`),
-            h('p', { class: 'tm-orden' }, id === me.id ? 'Mira la tele' : faltan === 1 ? 'Después vas tú' : faltan > 1 ? `Te faltan ${faltan} turnos` : 'Tú ya has movido. Después, recuento y minijuego.'));
+            h('p', { class: 'tm-orden' }, id === me.id ? 'Mira la tele' : cuando(faltan)));
         }
         case 'recuento': {
           const r = st.recuento.find((x) => x.id === me.id); const n = st.recuento.indexOf(r) + 1;
@@ -352,15 +358,16 @@ export function montar(root, { me, send, serverNow, vestidor }) {
         h('span', { class: 'tm-donde' }, h('b', {}, `${ZONAS[Math.floor(st.yo.pos / 10)].icono} ${st.yo.pos === st.meta ? 'Las campanadas' : ZONAS[Math.floor(st.yo.pos / 10)].nombre}`), h('small', {}, st.ultima ? '¡Última ronda!' : st.yo.pos === st.meta ? '¡Has llegado!' : st.meta - st.yo.pos === 1 ? 'Te falta 1 casilla' : `Te faltan ${st.meta - st.yo.pos} casillas`, st.yo.tragos > 0 && ` · 🍷 ${st.yo.tragos}`, st.yo.agua > 0 && ` · 💧 ${st.yo.agua}`)),
         h('span', { class: 'v' }, '🔔 ', String(st.yo.campanas)), h('span', { class: 'v' }, uva(), String(st.yo.uvas))]);
       if (fase !== st.fase) {
-        if (fase && st.fase === 'dados') vibra([40, 60, 40]);
         if (fase && st.fase === 'momento') vibra([80, 60, 80, 60, 260]);
         if (fase && st.fase === 'reto' && st.reto.id === me.id) vibra([60, 40, 60, 40, 200]);
         if (fase && st.fase === 'resultado' && st.resultado.lista.find((r) => r.id === me.id)?.tragos) vibra([220, 90, 220]);
         if (fase && st.fase === 'resultado' && st.resultado.lista.find((r) => r.id === me.id)?.puesto === 1) party(0.6);
         if (fase && st.fase === 'fin' && st.fin.find((r) => r.id === me.id)?.puesto === 1) party(1.2);
-        if (st.fase === 'dados') { numero = null; elegido = 'normal'; }
         fase = st.fase;
       }
+      // Solo se avisa a quien le toca.
+      const clave = st.fase === 'dados' ? `${st.ronda}${st.toca}` : null;
+      if (clave && clave !== tocaba) { numero = null; elegido = 'normal'; if (st.toca === me.id) vibra([60, 60, 60, 60, 180]); tocaba = clave; }
       pintaZona(st, jugadores);
     },
     unmount() { clearTimeout(aviso); quitaMando(); },

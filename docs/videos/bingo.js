@@ -1,7 +1,7 @@
 // Vídeo del Bingo cañí.
 import { bola, btn, creditos, h, pulsa, retrato, titulo } from './piezas.js';
 
-const DIBUJOS = ['🧱', '🦙', '🍍', '🧅', '💀', '🗿', '🐐', '🎲', '🐧', '🌹', '📈', '🚽'];
+const DIBUJOS = ['🧱', '🦙', '🍍', '🧅', '💀', '🗿', '🐐', '🎲', '🐧', '🌹', '📈', '🚽', '🥚', '🦖', '🤡'];
 function carton(opciones, e) {
   const casillas = DIBUJOS.map((d) => h('div', { class: 'vd-casilla' }, d));
   const c = e.cosa(h('div', { class: 'vd-carton' }, casillas), opciones);
@@ -50,23 +50,23 @@ export default {
       const saca = (d, q) => () => { salida?.quita(); e.sound.ding(); salida = e.cosa(bola(d, q), { x: 420, y: 330, s: 0.5 }); salida.mueve({ x: 740, y: 300, s: 1.25 }, 600); };
       return [
         ['El bombo gira aquí, en la tele.', () => { B.baila('tiembla'); e.sound.firma('tambor'); }],
-        ['En el móvil tenéis un cartón de doce casillas. Doce, como las uvas.', () => { B.baila(); C.baila('late'); }],
-        ['Sale una |bola. ¿La tienes? |La tocas.', () => C.baila(), saca('🗿', '#1f9d6b'), () => { D.mueve({ x: 1290, y: 445 }, 480); e.luego(520, () => { D.toca(); C.sella(5, a); }); }, { pausa: 700 }],
+        ['En el móvil tenéis un cartón de quince casillas. En horizontal: girad el móvil.', () => { B.baila(); C.baila('late'); }],
+        ['Sale una |bola. ¿La tienes? |La tocas.', () => C.baila(), saca('🗿', '#1f9d6b'), () => { D.mueve({ x: 911, y: 509 }, 480); e.luego(520, () => { D.toca(); C.sella(5, a); }); }, { pausa: 700 }],
         ['Y la tocas tú, que el móvil no avisa. Ya somos mayores.', null, { pausa: 200 }],
-        [`¿Y si tocas una que no ha salido? |No. No ha salido. No insistas. (${b.n})`, () => { D.mueve({ x: 985, y: 345 }, 700); }, () => { const c = C.casillas[3]; for (const t of [0, 750, 1500]) e.luego(t, () => { D.toca(); c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); e.sound.mal(); }); }, { min: 2600 }],
+        [`¿Y si tocas una que no ha salido? |No. No ha salido. No insistas. (${b.n})`, () => { D.mueve({ x: 1265, y: 402 }, 700); }, () => { const c = C.casillas[3]; for (const t of [0, 750, 1500]) e.luego(t, () => { D.toca(); c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); e.sound.mal(); }); }, { min: 2600 }],
       ];
     },
     (e) => {
       const [a] = e.p;
       const f = e.fondo('rayos'); f.style.cssText = '--r1:#1f9a55;--r2:#187a43';
-      const C = carton({ x: 480, y: 400, s: 1.02, entra: 'izq' }, e);
+      const C = carton({ x: 440, y: 400, s: 1.02, entra: 'izq' }, e);
       const l = btn('¡Línea!', 'oro'); const b = btn('¡Bingo!');
       e.movil({ ancho: 290, x: 960, y: 400, entra: 'abajo' }, l, b);
       const A = e.actor(a, { x: 1330, y: 500, alto: 400, entra: 'der' }).baila('respira');
       const D = e.dedo({ x: 1100, y: 880 });
       return [
-        ['Tres seguidas |de lado a lado: |¡línea! |Dos puntos.', () => [3, 4, 5].forEach((i, k) => e.luego(k * 200, () => C.sella(i, a))), () => [3, 4, 5].forEach((i) => C.casillas[i].classList.add('linea')), () => { D.mueve({ x: 960, y: 430 }, 350); e.luego(360, () => { D.toca(); pulsa(l, e); A.dice('¡LÍNEA!', 'grita'); }); }, () => e.sound.fanfare(), { pausa: 600 }],
-        ['Y el cartón entero… |¡bingo! |Cinco puntos y derecho a estar insoportable toda la noche.', () => { A.dice(null); [0, 1, 2, 6, 7, 8, 9, 10, 11].forEach((i, k) => e.luego(k * 110, () => C.sella(i, a))); }, () => { D.mueve({ x: 960, y: 535 }, 300); e.luego(310, () => { D.toca(); pulsa(b, e); }); }, () => { e.party(0.8); e.sound.fanfare(); A.cara('chulo'); A.baila('bota'); A.dice('¡BINGO!', 'grita'); C.baila('late'); }, { pausa: 600 }],
+        ['Cinco seguidas |de lado a lado: |¡línea! |Dos puntos.', () => [5, 6, 7, 8, 9].forEach((i, k) => e.luego(k * 130, () => C.sella(i, a))), () => [5, 6, 7, 8, 9].forEach((i) => C.casillas[i].classList.add('linea')), () => { D.mueve({ x: 960, y: 430 }, 350); e.luego(360, () => { D.toca(); pulsa(l, e); A.dice('¡LÍNEA!', 'grita'); }); }, () => e.sound.fanfare(), { pausa: 600 }],
+        ['Y el cartón entero… |¡bingo! |Cinco puntos y derecho a estar insoportable toda la noche.', () => { A.dice(null); [0, 1, 2, 3, 4, 10, 11, 12, 13, 14].forEach((i, k) => e.luego(k * 110, () => C.sella(i, a))); }, () => { D.mueve({ x: 960, y: 535 }, 300); e.luego(310, () => { D.toca(); pulsa(b, e); }); }, () => { e.party(0.8); e.sound.fanfare(); A.cara('chulo'); A.baila('bota'); A.dice('¡BINGO!', 'grita'); C.baila('late'); }, { pausa: 600 }],
       ];
     },
     (e) => {
@@ -76,7 +76,7 @@ export default {
       const G = pub.map((p, i) => e.actor(p, { x: [230, 480, 1330][i], y: 585, alto: 320 }).baila('respira'));
       return [
         ['¡BINGO!', () => { A.dice('¡¡BINGO!!', 'grita'); e.sound.firma('bocina'); A.cara('risa'); }, { voz: 'persona', min: 1100 }],
-        [null, () => { e.sound.banda(false); e.sound.disco(); e.congela(); e.camara({ x: 800, y: 470, s: 1.3 }, 400); e.texto('Tenía 3 de 12', 'meme', { y: 640, entra: 'golpe', tarda: 350, donde: e.encima }); e.sound.grillos(); }, { min: 2300 }],
+        [null, () => { e.sound.banda(false); e.sound.disco(); e.congela(); e.camara({ x: 800, y: 470, s: 1.3 }, 400); e.texto('Tenía 3 de 15', 'meme', { y: 640, entra: 'golpe', tarda: 350, donde: e.encima }); e.sound.grillos(); }, { min: 2300 }],
         ['Si cantas en falso: abucheo general, y seis segundos castigado sin cantar.', () => { e.congela(false); e.camara({}, 400); e.encima.replaceChildren(); e.sound.boo(); e.texto('CASTIGO: ¡A BEBER!', 'meme', { x: 800, y: 130, entra: 'golpe', tarda: 1500, donde: e.encima }); A.dice(null); A.cara('susto'); A.baila('tiembla'); G.forEach((g, i) => { g.dice(['¡BUUU!', '¡FUERA!', '¡TONGO!'][i]); g.baila('menea'); }); e.emoji('🍅', 110, { x: 230, y: 420 }).mueve({ x: 790, y: 470, r: 500 }, 620); e.emoji('🩴', 110, { x: 1330, y: 420 }).mueve({ x: 830, y: 520, r: -600 }, 720, { tarda: 500 }); }, { min: 2600 }],
       ];
     },

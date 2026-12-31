@@ -1,8 +1,8 @@
 // Bingo sin números: el bombo gira en el PC y cada móvil tiene su cartón.
 import { bolas, especiales, retos } from './bingo-bolas.js';
 
-export const CELLS = 12; // 4 filas de 3
-const COLUMNS = 3;
+export const CELLS = 15; // apaisado: 3 filas de 5
+const COLUMNS = 5; // lo que hay que llenar para cantar línea
 export const POOL = bolas.length; // van todas al bombo, y se saca hasta que alguien cante bingo
 export const SPIN_MS = 3000;
 const PAUSE = { ball: 8000, crazy: 13000, line: 10000 }; // en automático

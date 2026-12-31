@@ -357,6 +357,13 @@ export async function crearEscena(lienzo, capa) {
         if (['hace', 'bien'].includes(st.reto.estado)) { baila(f.g, t); estela.suelta(f.estela, f.g.position, dt, 0.09); }
         etiqueta('turno', f.nombre, v.copy(f.g.position).setY(y + 0.92 + f.g.userData.alto * TALLA), { color: f.color, clase: 'turno' });
         mira.set(x, y + 1.75, z - 0.35); enfoca(mira, [Math.sin(t * 0.3) * 0.12, 0.3, 1], 7.6, 4.9, dt, panel, 3);
+      } else if (st.fase === 'dados' && gente.get(st.toca) && st.j[st.toca] && now - st.inicio > 2200) {
+        // Va a tirar: la cámara se le acerca y se ve lo que tiene por delante.
+        const f = gente.get(st.toca); const { x, y, z } = f.g.position;
+        if (st.j[st.toca].tirada) baila(f.g, t);
+        etiqueta('turno', f.nombre, v.copy(f.g.position).setY(y + 0.92 + f.g.userData.alto * TALLA), { color: f.color, clase: 'turno' });
+        const [ax, , az] = mundo.camino.punto(Math.min(FIN, st.j[st.toca].pos + 3));
+        mira.set(x + (ax - x) * 0.6, y + 0.75, z + (az - z) * 0.6 - 0.35); enfoca(mira, [Math.sin(t * 0.3) * 0.06, 0.54, 1], 10.5, 6.2, dt, panel, 3);
       } else {
         grupo(st, t, dt, panel, op, ids.map((id) => st.j[id]?.pos).filter((p) => p !== undefined));
       }

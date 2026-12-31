@@ -167,8 +167,12 @@ test('un jugador no puede sacar bolas ni empezar otra partida', (t) => {
 
 test('cantar línea con el bombo girando lo para, y la bola no sale', (t) => {
   const { guests: [a], view, act, host, draw, markAll } = setup(t, 'Ana');
-  const row = () => [0, 1, 2, 3].some((r) => [0, 1, 2].every((k) => view(a).card.marks.includes(r * 3 + k)));
-  while (!row()) { draw(); markAll(a); }
+  const row = () => [0, 1, 2].some((r) => [0, 1, 2, 3, 4].every((k) => view(a).card.marks.includes(r * 5 + k)));
+  while (!row()) {
+    draw(); markAll(a);
+    // Con menos de cinco seguidas no hay línea: se canta en falso.
+    if (!row() && view(a).card.marks.length > 6) { act(a, { type: 'claim', kind: 'line' }); assert.equal(view(a).line, null); t.mock.timers.tick(6000); }
+  }
   const before = view(a).drawn.length;
   host({ type: 'draw' });
   act(a, { type: 'claim', kind: 'line' });

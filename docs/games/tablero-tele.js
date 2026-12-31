@@ -237,10 +237,11 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
   function pintaVia() {
     via.hidden = !['dados', 'turno'].includes(st.fase);
     if (via.hidden) return;
-    pinta(via, [st.turno?.id, Object.entries(st.j).map(([id, x]) => [id, x.pos]), gente.map((p) => p.aspecto)], () => {
+    const va = st.turno?.id ?? st.toca;
+    pinta(via, [va, Object.entries(st.j).map(([id, x]) => [id, x.pos]), gente.map((p) => p.aspecto)], () => {
       const juntos = {};
       return [h('div', { class: 'raya' }, ZONAS.map((z, i) => h('span', { style: `--c:${z.c1}` }, h('i', {}, z.icono), i === ZONAS.length - 1 ? h('i', { class: 'meta' }, '🔔') : null))),
-        ...Object.entries(st.j).sort((a, b) => (a[0] === st.turno?.id) - (b[0] === st.turno?.id)).map(([id, x]) => { const n = (juntos[x.pos] = (juntos[x.pos] ?? -1) + 1); const c = cara(id); c.dataset.de = c.dataset.k = id; c.style.left = pisa(x.pos); c.style.setProperty('--x', `${(n % 5) * 9}px`); c.style.setProperty('--y', `${Math.floor(n / 5) * -13}px`); if (id === st.turno?.id) c.classList.add('va'); return c; })];
+        ...Object.entries(st.j).sort((a, b) => (a[0] === va) - (b[0] === va)).map(([id, x]) => { const n = (juntos[x.pos] = (juntos[x.pos] ?? -1) + 1); const c = cara(id); c.dataset.de = c.dataset.k = id; c.style.left = pisa(x.pos); c.style.setProperty('--x', `${(n % 5) * 9}px`); c.style.setProperty('--y', `${Math.floor(n / 5) * -13}px`); if (id === va) c.classList.add('va'); return c; })];
     }, 'via');
   }
   // La cabecita avanza a la vez que la ficha.
@@ -271,17 +272,16 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     const hay = !['intro', 'explica', 'mini', 'resultado'].includes(st.fase);
     tabla.hidden = !hay;
     const suma = (id) => (st.turno ? sumas[id] ?? 0 : 0);
-    const filas = Object.entries(st.j).map(([id, x]) => ({ id, uvas: x.uvas + suma(id), campanas: x.campanas + (st.turno?.id === id ? campanasYa : 0), dados: x.dados, tirada: x.tirada, tragos: x.tragos + (st.turno ? bebidos[id] ?? 0 : 0), agua: x.agua, racha: x.racha }))
+    const filas = Object.entries(st.j).map(([id, x]) => ({ id, uvas: x.uvas + suma(id), campanas: x.campanas + (st.turno?.id === id ? campanasYa : 0), dados: x.dados, tragos: x.tragos + (st.turno ? bebidos[id] ?? 0 : 0), agua: x.agua, racha: x.racha }))
       .sort((a, b) => b.campanas - a.campanas || b.uvas - a.uvas);
-    const dados = st.fase === 'dados';
+    const va = st.turno?.id ?? st.toca;
     // Al cambiar de puesto, cada fila se desliza hasta su sitio nuevo.
     const orden = filas.map((f) => f.id).join(); const baila = orden !== puestos && !tabla.hidden; puestos = orden;
     const estaban = baila ? new Map([...tabla.querySelectorAll('li')].map((l) => [l.dataset.k, l.offsetTop])) : null;
-    pinta(tabla, [filas, notas, gente.map((p) => [p.name, p.aspecto, p.online]), st.turno?.id, dados], () => [h('ol', {}, filas.map((f) =>
-      h('li', { 'data-k': f.id, class: `${st.turno?.id === f.id ? 'mueve' : ''} ${quien(f.id)?.online ? '' : 'off'}` },
+    pinta(tabla, [filas, notas, gente.map((p) => [p.name, p.aspecto, p.online]), va], () => [h('ol', {}, filas.map((f) =>
+      h('li', { 'data-k': f.id, class: `${va === f.id ? 'mueve' : ''} ${quien(f.id)?.online ? '' : 'off'}` },
         cara(f.id),
         h('span', { class: 'n' }, nombre(f.id), h('small', {}, f.dados.map(dadito), f.tragos > 0 && h('em', { title: 'Tragos' }, `🍷${f.tragos}`), f.agua > 0 && h('em', { title: 'Vaso de agua: libra de un trago' }, '💧'), f.racha > 1 && h('em', { title: 'Minijuegos ganados seguidos' }, `🔥${f.racha}`), notas[f.id] && h('em', { class: 'nota' }, notas[f.id]))),
-        dados && f.tirada ? h('b', { class: `tb-num ${f.tirada.dado}` }, String(f.tirada.total)) : null,
         h('span', { class: 'v campanas' }, h('em', {}, '🔔'), String(f.campanas)),
         h('span', { class: 'v' }, uva(), String(f.uvas))))), h('p', { class: 'tb-regla' }, h('b', {}, 'Gana quien tenga más 🔔'), 'En cada puerta, 10 uvas = 1 🔔')], 'tabla');
     if (baila) for (const l of tabla.querySelectorAll('li')) { const d = (estaban.get(l.dataset.k) ?? l.offsetTop) - l.offsetTop; if (d) l.animate([{ translate: `0 ${d}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' }); }
@@ -298,23 +298,26 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
   }
 
   function pintaAlto() {
-    const datos = [st.fase, st.ronda, st.loca, st.pausa, st.parado, st.turno?.id, st.mini?.id, st.mini?.t0, st.hasta === null, st.fase === 'dados' && Object.values(st.j).filter((x) => !x.tirada).length];
+    const datos = [st.fase, st.ronda, st.loca, st.pausa, st.parado, st.turno?.id, st.mini?.id, st.mini?.t0, st.hasta === null, st.fase === 'dados' && [st.toca, st.cola, Boolean(st.j[st.toca]?.tirada)]];
     pinta(alto, datos, () => {
       if (!['explica', 'reto'].includes(st.fase)) barra = null;
       // En qué punto de la ronda estamos.
-      const fases = ['dados', 'turno', 'recuento'].includes(st.fase) && h('ol', { class: 'tb-fases' }, ['Lanzáis', 'Avanzan', 'Recuento', 'Minijuego'].map((x, i) => h('li', { class: i === ['dados', 'turno', 'recuento'].indexOf(st.fase) ? 'ahora' : '' }, h('b', {}, String(i + 1)), x)));
+      const fases = ['dados', 'turno', 'recuento'].includes(st.fase) && h('ol', { class: 'tb-fases' }, ['De uno en uno', 'Recuento', 'Minijuego'].map((x, i) => h('li', { class: i === (st.fase === 'recuento' ? 1 : 0) ? 'ahora' : '' }, h('b', {}, String(i + 1)), x)));
       if (st.parado) return [h('h2', { class: 'letters' }, 'En pausa'), h('p', { class: 'tb-ronda' }, 'Marc le da a «Seguir» cuando queráis')];
+      const cola = (l) => h('p', { class: 'tb-cola' }, l.length ? ['Después ', l.slice(0, 4).map((id) => h('span', { 'data-k': id }, cara(id), nombre(id))), l.length > 4 && `y ${l.length - 4} más`] : 'Es el último turno. Después, recuento y minijuego.');
       if (st.fase === 'dados') {
-        const sin = Object.entries(st.j).filter(([, x]) => !x.tirada).map(([id]) => nombre(id)); const faltan = sin.length;
-        return [fases, h('p', { class: 'tb-ronda' }, st.ultima ? '¡Última ronda! Todo vale el doble' : `Ronda ${st.ronda}`),
-          h('h2', { class: 'letters' }, st.pausa ? 'En pausa' : faltan ? '¡A lanzar el dado!' : '¡Allá vamos!'),
-          !st.pausa && faltan > 0 && h('div', { class: 'tb-linea' }, h('span', {}, faltan > 3 ? `Faltan ${faltan} personas` : `${faltan === 1 ? 'Falta' : 'Faltan'} ${juntar(sin)}`), tiempo(st.dura, true)),
-          st.loca && h('p', { class: 'tb-loca' }, h('b', {}, `${LOCAS_TXT[st.loca].icono} ${LOCAS_TXT[st.loca].nombre}`), h('span', {}, LOCAS_TXT[st.loca].que)),
-          st.empuje.length > 0 && h('p', { class: 'tb-empuje' }, `Dado extra para quien va por detrás: ${juntar(st.empuje.map(nombre))}`)];
+        const ya = st.j[st.toca]?.tirada;
+        return [fases, h('p', { class: 'tb-ronda' }, st.ultima ? '¡Última ronda! Todo vale el doble' : `Ronda ${st.ronda}${st.loca && !st.primero ? ` · ${LOCAS_TXT[st.loca].icono} ${LOCAS_TXT[st.loca].nombre}` : ''}`),
+          h('h2', { class: 'letters tb-toca' }, !st.pausa && cara(st.toca), st.pausa ? 'En pausa' : ya ? '¡Allá va!' : `¡Tira ${nombre(st.toca)}!`),
+          !st.pausa && !ya && h('div', { class: 'tb-linea' }, h('span', {}, 'Dado en el móvil'), tiempo(st.dura, true)),
+          cola(st.cola),
+          st.primero && h('p', { class: 'tb-empuje' }, 'El orden: de quien menos uvas tiene a quien más'),
+          st.primero && st.loca && h('p', { class: 'tb-loca' }, h('b', {}, `${LOCAS_TXT[st.loca].icono} ${LOCAS_TXT[st.loca].nombre}`), h('span', {}, LOCAS_TXT[st.loca].que)),
+          st.primero && st.empuje.length > 0 && h('p', { class: 'tb-empuje' }, `Dado extra para quien va por detrás: ${juntar(st.empuje.map(nombre))}`)];
       }
       if (st.fase === 'reto') return null; // el reto ya ocupa la pantalla
       if (st.fase === 'turno') return [fases, h('p', { class: 'tb-ronda' }, st.ultima ? '¡Última ronda! Todo vale el doble' : `Ronda ${st.ronda}${st.loca ? ` · ${LOCAS_TXT[st.loca].icono} ${LOCAS_TXT[st.loca].nombre}` : ''}`),
-        st.turno && h('p', { class: 'tb-cola' }, st.turno.cola.length ? ['Después ', st.turno.cola.slice(0, 4).map((id) => h('span', { 'data-k': id }, cara(id), nombre(id))), st.turno.cola.length > 4 && `y ${st.turno.cola.length - 4} más`] : 'Es el último turno. Después, recuento y minijuego.')];
+        st.turno && cola(st.turno.cola)];
       if (st.fase === 'recuento') return [fases, h('p', { class: 'tb-ronda' }, st.ultima ? 'Última ronda' : `Ronda ${st.ronda}`)];
       if (st.fase === 'momento') return null;
       if (st.fase === 'mini' && ['votos', 'trola'].includes(st.mini.id)) return null; // la frase ocupa todo lo de arriba
@@ -322,7 +325,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       if (st.fase === 'premios') return h('h2', { class: 'letters' }, 'El recuento final');
       if (st.fase === 'fin') { const g = st.fin.filter((f) => f.puesto === 1).map((f) => nombre(f.id)); return [h('h2', { class: 'letters' }, `¡${g.length > 1 ? 'Ganan' : 'Gana'} ${juntar(g)}!`), h('p', { class: 'tb-ronda' }, 'El podio suma 5, 3 y 2 puntos en la clasificación')]; }
       return null;
-    }, `${st.fase}${st.ronda}${Boolean(st.parado)}`);
+    }, `${st.fase}${st.ronda}${st.toca ?? ''}${Boolean(st.parado)}`);
     if (!['dados', 'mini', 'reto', 'explica'].includes(st.fase)) barra = null;
   }
 
@@ -470,8 +473,8 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     // La pausa acaba lo que esté en marcha y se queda ahí hasta que Marc diga.
     const pausa = st.mini?.ensayo ? null : h('button', { class: st.pausa ? 'primary' : 'quiet', onclick: () => send({ type: 'pausa', on: !st.pausa }) }, st.pausa ? 'Seguir' : 'Pausa');
     const ritmo = (n) => h('button', { class: n === st.ritmo ? 'gold' : '', 'aria-pressed': String(n === st.ritmo), onclick: () => send({ type: 'ritmo', ritmo: n }) }, { tranquilo: 'Tranquilo', rapido: 'Rápido' }[n], h('small', {}, { tranquilo: 'con tiempo para todo', rapido: 'para impacientes' }[n]));
-    const MIN = st.ritmo === 'rapido' ? { 50: 15, 20: 28, 0: 45 } : { 50: 20, 20: 35, 0: 60 };
-    pinta(mando, [visto(), fase, st.reto?.estado, st.pausa, st.ritmo, gente.length, desde, ensayando, st.mini?.ensayo], () => {
+    const MIN = st.ritmo === 'rapido' ? { 50: 22, 20: 38, 0: 55 } : { 50: 30, 20: 50, 0: 75 };
+    pinta(mando, [visto(), fase, st.toca, st.reto?.estado, st.pausa, st.ritmo, gente.length, desde, ensayando, st.mini?.ensayo], () => {
       mando.className = `tb-mando ${fase}`;
       if (fase === 'espera') {
         const faltan = 2 - gente.length;
@@ -484,7 +487,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
               h('button', { disabled: gente.length < 1, onclick: () => { ensayando = true; pintaMando(); } }, 'Probar minijuegos'))];
       }
       if (fase === 'intro') return h('button', { class: 'quiet', onclick: () => send({ type: 'saltar' }) }, 'Saltar el paseo');
-      if (fase === 'dados') return [saltar('Lanzar por los que faltan'), pausa];
+      if (fase === 'dados') return [saltar(`Tirar por ${nombre(st.toca)}`), pausa];
       if (fase === 'turno') return [pausa, h('button', { class: 'quiet', onclick: () => send({ type: 'saltar' }) }, 'Saltar turno')];
       if (fase === 'reto') return [pausa, ['elige', 'hace'].includes(st.reto.estado) && h('button', { class: 'quiet', onclick: () => send({ type: 'saltar' }) }, st.reto.estado === 'elige' ? 'Pasa del reto: que beba' : 'Cerrar la votación')];
       if (fase === 'recuento') return [h('button', { class: 'primary grande', onclick: () => send({ type: 'saltar' }) }, '¡Minijuego!'), h('span', { class: 'tb-pista' }, 'Cuando estéis todos')];
@@ -497,6 +500,8 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
   }
 
   let fase = null;
+  let rondaVista = null; // la última ronda que se ha anunciado
+  let tocaba = null;
   return {
     update(estado, jugadores) {
       st = estado; gente = jugadores;
@@ -508,9 +513,10 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
         if (!['mini', 'momento'].includes(fase)) sound.music(null);
         if (fase !== 'mini') cuentaAtras = null;
         musica.capa('juego', fase === 'fin' || fase === 'premios' ? 'final' : fase === 'espera' ? 'menu' : 'mapa');
-        if (['momento', 'explica', 'dados'].includes(fase)) brinda([]);
+        if (['momento', 'explica'].includes(fase)) brinda([]);
         if (fase === 'resultado') { const b = st.resultado.lista.filter((r) => r.tragos).map((r) => [r.id, r.tragos]); if (vieja && b.length) setTimeout(() => sound.glup(), 1500); }
         if (fase === 'mini') { sonadas = ''; pinta(centro, 'cuenta', () => null); }
+        if (['intro', 'espera'].includes(fase)) { rondaVista = null; tocaba = null; }
         if (fase === 'intro') { notas = {}; sound.olvida(); }
         if (vieja) {
           if (fase === 'resultado') { sound.fanfare(); party(0.6); setTimeout(() => di('masUvas'), 1300); }
@@ -520,14 +526,20 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
           if (fase === 'explica') setTimeout(() => { if (!di('minijuego')) di('seExplica'); }, 900);
           if (fase === 'fin') { sound.fanfare(); bigParty(); const gana = quien(st.fin[0]?.id)?.aspecto; if (gana) { setTimeout(() => sound.firma(gana.sonido), 1100); } setTimeout(() => canta('ganador'), 300); setTimeout(() => di('suerte'), 2800); }
           if (fase === 'explica') sound.ding();
-          if (fase === 'dados') {
-            sound.gong(); const abre = st.ultima ? 'ultimaRonda' : st.loca ? { lluvia: 'lluvia', turbo: 'turbo', barra: 'barraLibre', ladrones: 'carteristas' }[st.loca] : st.ronda === 1 ? 'lanzad' : 'lanza';
+          if (fase === 'dados' && rondaVista !== st.ronda) {
+            brinda([]); sound.gong(); const abre = st.ultima ? 'ultimaRonda' : st.loca ? { lluvia: 'lluvia', turbo: 'turbo', barra: 'barraLibre', ladrones: 'carteristas' }[st.loca] : st.ronda === 1 ? 'lanzad' : 'lanza';
             setTimeout(() => canta(abre), 900);
             const l = LOCAS_TXT[st.loca];
             if (l) { setTimeout(() => { sound.fanfare(); party(0.5); }, 350); anuncia(`${l.icono} ${l.nombre}`, l.que, 4200, 'zona loca'); if (st.loca === 'lluvia') setTimeout(() => { sound.coin(); for (const id of Object.keys(st.j ?? {})) flotar(id, '+5', 'bien'); }, 900); }
           }
           ensayando = ensayando && fase !== 'dados';
         }
+      }
+      // Le toca tirar a otra persona.
+      if (fase === 'dados') {
+        const clave = `${st.ronda}${st.toca}`;
+        if (clave !== tocaba && rondaVista === st.ronda) { sound.ding(); canta('lanza', 45_000); }
+        tocaba = clave; rondaVista = st.ronda;
       }
       pintaTabla(); pintaAlto(); pintaCentro(); pintaMando(); pintaVia();
     },

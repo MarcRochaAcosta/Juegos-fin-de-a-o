@@ -1,5 +1,5 @@
 // Bingo cañí. En el PC: bombo en 3D, bola en grande y control de la partida.
-// En el móvil: el cartón para marcar y cantar. Doce casillas, como las uvas.
+// En el móvil: el cartón para marcar y cantar, apaisado: tres franjas de cinco casillas.
 import { ask, dot, h, painter } from '../dom.js';
 import { bigParty, party } from '../fiesta.js';
 import { bulbs } from '../luces.js';
@@ -10,7 +10,8 @@ import { sound } from '../sonido.js';
 import { createDrumStage } from './bingo-3d.js';
 import { createDrum } from './bingo-bombo.js';
 
-const CELLS = 12;
+const CELLS = 15;
+const FILA = 5;
 
 const CLAIMS = { line: 'línea', bingo: 'bingo' };
 const SUSPENSE = ['Redoble…', 'Silencio en la sala…', 'Que nadie respire…', 'Huele a croqueta…', 'Venga, venga, venga…', 'Aún no la mires…'];
@@ -87,7 +88,7 @@ function mountScreen(root, { send }) {
     text.classList.toggle('crazy', !state.spinning && shown?.kind === 'crazy');
     text.dataset.tono = (!state.spinning && shown?.tono) || '';
     if (state.spinning) return h('p', { class: 'bg-suspense' }, pick(SUSPENSE, state.drawn.length));
-    if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, 'Doce casillas, doce uvas. Quien no quiera su cartón puede cambiarlo antes de la primera bola. Y cuando toque beber vale todo: cava, mosto o agua del grifo.')];
+    if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, 'Cartón en horizontal: cinco seguidas hacen línea. Quien no quiera el suyo puede cambiarlo antes de la primera bola. Y cuando toque beber vale todo: cava, mosto o agua del grifo.')];
     return [shown.tono && h('p', { class: 'bg-tono' }, { mal: 'Bola de fastidiar', bien: 'Bola de la suerte', fiesta: 'Bola de fiesta' }[shown.tono]), h('h2', { class: 'letters' }, shown.text), shown.joke && h('p', {}, shown.joke)];
   }
 
@@ -142,12 +143,23 @@ function mountCard(root, { me, send }) {
   const top = h('div', { class: 'bg-strip', 'aria-live': 'polite' });
   const grid = h('div', { class: 'bg-grid' });
   const count = h('p');
+  const cuenta = h('p', { class: 'bg-cuenta' });
   const actions = h('div', { class: 'bg-actions' });
   const list = h('ul', { class: 'bg-history' });
   const summary = h('summary');
-  root.append(h('div', { class: 'bg' }, top,
+  // Apaisado aunque el móvil tenga el giro bloqueado; quien lo prefiera de pie, tiene el botón.
+  let tumbado = true;
+  try { tumbado = localStorage.getItem('bingo-de-pie') !== 'si'; } catch { /* sin memoria: apaisado */ }
+  const gira = h('button', { class: 'quiet bg-gira', onclick: () => {
+    tumbado = !tumbado;
+    try { localStorage.setItem('bingo-de-pie', tumbado ? 'no' : 'si'); } catch { /* da igual */ }
+    caja.classList.toggle('tumbado', tumbado);
+    if (last) update(last);
+  } });
+  const caja = h('div', { class: `bg bg-movil${tumbado ? ' tumbado' : ''}` }, top,
     h('div', { class: 'ticket-wrap' }, h('div', { class: 'ticket bg-card' }, h('header', {}, h('h3', {}, 'Bingo cañí'), count), grid)),
-    actions, h('details', { class: 'bg-details' }, summary, list)));
+    actions, h('div', { class: 'bg-pie' }, cuenta, h('details', { class: 'bg-details' }, summary, list), gira));
+  root.append(caja);
   let cells = [];
   let wrongSeen = null;
   let newsSeen = null;
@@ -160,7 +172,7 @@ function mountCard(root, { me, send }) {
     if (state.card.helado) return [h('strong', {}, '🥶 ¡Congelado!'), h('p', {}, 'Un ratito sin marcar ni cantar. Por ir ganando.')];
     if (hint) return h('p', { class: 'error' }, hint);
     if (state.card.comodin && !state.spinning) return [h('strong', { class: 'gold' }, state.card.comodin > 1 ? '🃏 Tienes dos comodines' : '🃏 Tienes un comodín'), h('p', {}, 'Toca la casilla que quieras, aunque no haya salido.')];
-    if (state.phase === 'waiting') return h('p', {}, 'Marca tú lo que vaya saliendo. Línea es una fila de lado a lado; bingo, el cartón entero.');
+    if (state.phase === 'waiting') return h('p', {}, 'Marca tú lo que vaya saliendo. ' + `Línea son cinco seguidas de ${tumbado ? 'lado a lado' : 'arriba abajo'}; bingo, el cartón entero.`);
     if (state.spinning && !state.news?.during) return h('p', { class: 'muted' }, 'El bombo está girando…');
     const d = state.news && describe(state.news);
     if (d) return [h('strong', { class: d.bad ? '' : 'gold' }, d.title), h('p', {}, d.text)];
@@ -184,7 +196,7 @@ function mountCard(root, { me, send }) {
     const { card, news } = state;
     if (!card) return;
     paint(grid, card.key, () => {
-      cells = card.cells.map((c, i) => h('button', { class: 'bg-cell', style: `--n:${i}`, onclick: () => { navigator.vibrate?.(12); send({ type: 'mark', cell: i }); } },
+      cells = card.cells.map((c, i) => h('button', { class: Math.floor(i / FILA) % 2 ? 'bg-cell par' : 'bg-cell', style: `--n:${i}`, onclick: () => { navigator.vibrate?.(12); send({ type: 'mark', cell: i }); } },
         h('span', { 'aria-hidden': 'true' }, c.emoji), h('b', { style: `--w:${Math.max(...c.text.split(' ').map((w) => w.length))}` }, c.text)));
       return cells;
     });
@@ -197,7 +209,8 @@ function mountCard(root, { me, send }) {
       el.setAttribute('aria-pressed', String(on));
     });
     grid.classList.toggle('helado', card.helado); grid.classList.toggle('comodin', card.comodin > 0 && !card.helado);
-    count.textContent = `${card.marks.length} de ${CELLS} uvas`;
+    count.textContent = cuenta.textContent = `${card.marks.length} de ${CELLS} uvas`;
+    gira.textContent = tumbado ? '⟲ De pie' : '⟲ En horizontal';
     if (card.wrong && card.wrong.n !== wrongSeen) {
       wrongSeen = card.wrong.n;
       const el = cells[card.wrong.cell];
@@ -215,7 +228,7 @@ function mountCard(root, { me, send }) {
       if (newsSeen !== null && news.kind === 'crazy') navigator.vibrate?.([60, 50, 60, 50, 160]);
     }
     newsSeen = news?.n ?? 0;
-    paint(top, [hint, card.helado, card.comodin, state.phase, state.spinning, news?.n, state.drawn.length], () => buildTop(state));
+    paint(top, [tumbado, hint, card.helado, card.comodin, state.phase, state.spinning, news?.n, state.drawn.length], () => buildTop(state));
     paint(actions, [state.phase, state.line, state.bingo, card.helado], () => buildActions(state));
     summary.textContent = `Ya han salido (${state.drawn.length})`;
     summary.parentElement.hidden = !state.drawn.length;

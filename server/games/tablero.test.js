@@ -220,13 +220,18 @@ test('el petardo no chiva cuándo explota', (t) => {
 });
 
 test('un móvil no puede usar dados que no tiene, tirar dos veces ni mandar en la partida', (t) => {
-  const { gente: [a, b], ve, hace, marc, tele } = setup(t, 2);
+  const { gente, ve, hace, marc, tele } = setup(t, 2);
+  let [a, b] = gente;
   hace(a, { type: 'empezar', desde: 0 });
   assert.equal(tele().fase, 'espera');
   marc({ type: 'empezar', desde: 7 });
   assert.equal(tele().fase, 'espera');
   marc({ type: 'empezar', desde: 0 });
   marc({ type: 'saltar' });
+  // Con las mismas uvas el orden es al azar: `a` es a quien le toca.
+  if (tele().toca !== a.id) [a, b] = [b, a];
+  hace(b, { type: 'tirar', dado: 'normal' });
+  assert.equal(ve(b).yo.tirada, null, 'nadie tira fuera de su turno');
   const falta = ESPECIALES.find((d) => !ve(a).yo.dados.includes(d));
   for (const dado of [falta, '__proto__', undefined]) hace(a, { type: 'tirar', dado, numero: 6 });
   assert.equal(ve(a).yo.tirada, null);
@@ -252,7 +257,7 @@ test('se puede llegar tarde, irse a medias y pausar', (t) => {
   room.accept(tarde.id);
   assert.equal(Object.keys(tele().j).length, 4);
   marc({ type: 'pausa', on: false });
-  pasa(38_000);
+  pasa(18_500);
   assert.equal(tele().fase, 'turno');
   room.leaveGame(gente[0].id);
   room.setOnline(gente[1].id, false);
@@ -269,7 +274,8 @@ test('la pausa deja acabar el turno y espera; el ritmo rápido acorta', (t) => {
   marc({ type: 'ritmo', ritmo: '__proto__' });
   assert.equal(tele().ritmo, 'tranquilo');
   marc({ type: 'empezar', desde: 0 }); marc({ type: 'saltar' });
-  assert.equal(tele().dura, 37_500);
+  assert.equal(tele().dura, 18_000);
+  assert.equal(tele().cola.length, 2);
   lanzan(); pasa(3000);
   const { n } = tele().turno;
   assert.equal(tele().turno.cola.length, 2);
@@ -277,7 +283,7 @@ test('la pausa deja acabar el turno y espera; el ritmo rápido acorta', (t) => {
   pasa(200_000);
   assert.deepEqual([tele().fase, tele().turno.n, tele().parado], ['turno', n, true]);
   marc({ type: 'pausa', on: false });
-  assert.ok(tele().fase === 'reto' || tele().turno.n > n);
+  assert.ok(['reto', 'dados'].includes(tele().fase)); // sigue con el reto o le toca a otra persona
   assert.equal(tele().parado, false);
   marc({ type: 'ritmo', ritmo: 'rapido' });
   assert.equal(tele().ritmo, 'rapido');
@@ -359,4 +365,47 @@ test('las preguntas de salseo llevan nombres de la sala, y a esa persona no se l
     }
     assert.ok(fin); assert.equal(conNombre, 3);
   }
+});
+
+test('se va de uno en uno: tira y se mueve quien menos uvas tiene, y luego el siguiente', (t) => {
+  const s = setup(t, 5); const { gente, marc, tele, ve, hace, pasa } = s;
+  marc({ type: 'empezar', desde: 0 }); marc({ type: 'saltar' });
+  let rondas = 0; let n = 0;
+  while (rondas < 4 && tele().fase !== 'fin') {
+    assert.ok(++n < 20_000);
+    const v = tele();
+    if (v.fase === 'dados' && v.primero && !v.j[v.toca].tirada) {
+      rondas += 1;
+      const orden = [v.toca, ...v.cola]; const uvas = orden.map((id) => v.j[id].uvas);
+      assert.equal(new Set(orden).size, 5);
+      assert.deepEqual(uvas, [...uvas].sort((a, b) => a - b), 'de menos a más uvas');
+      for (const [i, id] of orden.entries()) {
+        while (tele().fase !== 'dados') pasa(200);
+        assert.equal(tele().toca, id);
+        assert.equal(tele().cola.length, 4 - i);
+        for (const p of gente) { const e = ve(p); assert.equal(e.toca, id); assert.equal(e.faltan, Math.max(0, orden.indexOf(p.id) - i)); }
+        // Los demás pueden aporrear el botón: solo cuenta quien tiene el turno.
+        for (const p of gente) if (p.id !== id) hace(p, { type: 'tirar', dado: 'normal' });
+        assert.equal(tele().j[id].tirada, null);
+        hace(gente.find((p) => p.id === id), { type: 'tirar', dado: 'normal' });
+        while (tele().fase === 'dados' && tele().toca === id) pasa(100);
+        assert.deepEqual([tele().fase, tele().turno.id], ['turno', id]);
+      }
+    }
+    if (['recuento', 'explica', 'resultado'].includes(v.fase)) marc({ type: 'saltar' });
+    pasa(200);
+  }
+  assert.ok(rondas >= 3);
+});
+
+test('si a quien le toca se va o está sin conexión, la partida no se queda parada', (t) => {
+  const s = setup(t, 4); const { room, gente, marc, tele, pasa } = s;
+  marc({ type: 'empezar', desde: 0 }); marc({ type: 'saltar' });
+  const [uno, dos] = [tele().toca, tele().cola[0]];
+  room.setOnline(dos, false);
+  room.leaveGame(uno);
+  assert.deepEqual([tele().fase, tele().toca], ['dados', dos]);
+  assert.ok(gente.some((p) => p.id === dos));
+  pasa(3000);
+  assert.deepEqual([tele().fase, tele().turno.id], ['turno', dos], 'a quien no está se le tira enseguida');
 });
