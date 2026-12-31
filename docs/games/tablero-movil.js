@@ -1,6 +1,7 @@
-// El mando: elegir ficha, lanzar el dado y jugar a los minijuegos desde el móvil.
-import { h, painter } from '../dom.js';
+// El mando: vestir la ficha, lanzar el dado y jugar a los minijuegos desde el móvil.
+import { dot, h, painter } from '../dom.js';
 import { party } from '../fiesta.js';
+import { retrato } from '../retrato.js';
 import { DADOS_TXT, JUEGOS_TXT, ZONAS, juntar, uvasTxt } from './tablero-datos.js';
 
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
@@ -147,7 +148,7 @@ const MANDOS = {
   },
 };
 
-export function montar(root, { me, send, serverNow }) {
+export function montar(root, { me, send, serverNow, vestidor }) {
   const pinta = painter();
   const cabecera = h('div', { class: 'tm-cab' });
   const zona = h('div', { class: 'tm-zona', 'aria-live': 'polite' });
@@ -197,12 +198,12 @@ export function montar(root, { me, send, serverNow }) {
     }
     quitaMando();
     const yo = st.yo && [st.yo.tirada, st.yo.dados];
-    pinta(zona, [st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.fase === 'espera' && st.ficha, jugadores.length], () => {
+    pinta(zona, [st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
       switch (st.fase) {
         case 'espera': {
-          const otras = Object.entries(st.ficha).filter(([id]) => id !== me.id).map(([, f]) => f);
-          return h('div', { class: 'tm-pila' }, h('h2', { class: 'letters' }, 'Elige tu ficha'),
-            h('div', { class: 'tm-fichas' }, st.fichas.map((f) => h('button', { class: st.ficha[me.id] === f ? 'si' : '', disabled: otras.includes(f), 'aria-pressed': String(st.ficha[me.id] === f), onclick: () => { vibra(15); send({ type: 'ficha', ficha: f }); } }, f))),
+          const yo = jugadores.find((p) => p.id === me.id);
+          return h('div', { class: 'tm-pila' }, h('h2', { class: 'letters' }, 'Ponte guapo'), yo && retrato(yo, { entero: true }),
+            h('button', { class: 'gold alto', onclick: vestidor }, 'Vestir tu ficha'),
             h('p', { class: 'tm-orden' }, jugadores.length < 2 ? 'Falta alguien más para empezar.' : `Ya sois ${jugadores.length}. Marc empieza cuando quiera.`));
         }
         case 'intro': return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, '¡Empieza el viaje!'), h('p', { class: 'tm-orden' }, 'Hay que llegar a las campanadas de Barcelona. Gana quien junte más campanas, y en cada puerta te venden una por 10 uvas.'));
@@ -236,8 +237,8 @@ export function montar(root, { me, send, serverNow }) {
       const yo = jugadores.find((p) => p.id === me.id);
       caja.style.setProperty('--c', yo?.color ?? '#c6e85a');
       cabecera.hidden = !st.yo;
-      if (st.yo) pinta(cabecera, [st.yo.uvas, st.yo.campanas, st.ficha[me.id], st.yo.pos, st.ultima], () => [
-        h('span', { class: 'tb-cara', style: `--c:${yo?.color}` }, st.ficha[me.id]),
+      if (st.yo) pinta(cabecera, [st.yo.uvas, st.yo.campanas, yo?.aspecto, st.yo.pos, st.ultima], () => [
+        yo && dot(yo),
         h('span', { class: 'tm-donde' }, h('b', {}, `${ZONAS[Math.min(5, Math.floor(st.yo.pos / 10))].icono} ${st.yo.pos === st.meta ? 'Las campanadas' : ZONAS[Math.floor(st.yo.pos / 10)].nombre}`), h('small', {}, st.ultima ? '¡Última ronda!' : st.yo.pos === st.meta ? '¡Has llegado!' : st.meta - st.yo.pos === 1 ? 'Te falta 1 casilla' : `Te faltan ${st.meta - st.yo.pos} casillas`)),
         h('span', { class: 'v' }, '🔔 ', String(st.yo.campanas)), h('span', { class: 'v' }, uva(), String(st.yo.uvas))]);
       if (fase !== st.fase) {

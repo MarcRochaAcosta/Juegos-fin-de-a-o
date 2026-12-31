@@ -15,7 +15,6 @@ const MAX_DADOS = 3;
 const PREMIOS = [10, 7, 5, 4, 3, 2]; // uvas por puesto en el minijuego; del 6.º en adelante, 2
 const PUNTOS_FINAL = [5, 3, 2]; // puntos para la clasificación general
 export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200 };
-export const FICHAS = ['💃', '🐂', '🍾', '🎸', '🥘', '🦐', '🐓', '👵', '🧀', '🌶️', '🥖', '🦔'];
 
 const elige = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const barajar = (lista) => {
@@ -30,7 +29,6 @@ export default {
   description: 'Un viaje lleno de memes del pueblo a las campanadas de Barcelona, con minijuegos para todos.',
 
   create({ players, addPoints, after }) {
-    const fichas = new Map(); // id -> emoji
     let g = null; // partida en marcha; null mientras se espera
     let fase = 'espera'; // espera | intro | dados | turno | explica | mini | resultado | premios | fin
     let hasta = null; // cuándo se pasa solo a lo siguiente
@@ -53,12 +51,6 @@ export default {
       siguiente = fn ?? null;
       hasta = ms && fn ? Date.now() + ms : null;
       if (hasta) reloj = after(ms, fn);
-    }
-
-    function ponFicha(id) {
-      if (fichas.has(id)) return;
-      const usadas = new Set(fichas.values());
-      fichas.set(id, elige(FICHAS.filter((f) => !usadas.has(f))) ?? FICHAS[0]);
     }
 
     /* ---------- Partida ---------- */
@@ -375,7 +367,6 @@ export default {
 
     return {
       onJoin(id) {
-        ponFicha(id);
         if (!g || g.j.has(id) || g.fin) return;
         // Quien llega tarde empieza con las uvas medias de los demás.
         const media = [...g.j.values()].reduce((s, x) => s + x.uvas, 0) / (g.j.size || 1);
@@ -386,7 +377,6 @@ export default {
         publicar();
       },
       onLeave(id) {
-        fichas.delete(id);
         if (!g) return;
         g.j.delete(id);
         g.visto.delete(id);
@@ -406,7 +396,6 @@ export default {
           if (a.type === 'volver' && (fase === 'fin' || mini?.ensayo)) volver();
           return;
         }
-        if (a.type === 'ficha' && fase === 'espera' && FICHAS.includes(a.ficha) && ![...fichas.values()].includes(a.ficha)) fichas.set(who.id, a.ficha);
         if (a.type === 'tirar') tirar(who.id, a.dado, a.numero);
         if (a.type === 'listo' && fase === 'explica' && !mini.listos.has(who.id)) {
           mini.listos.add(who.id);
@@ -416,9 +405,8 @@ export default {
       },
 
       view(viewer) {
-        for (const p of gente()) ponFicha(p.id);
         const base = {
-          fase, hasta, ficha: Object.fromEntries(fichas),
+          fase, hasta,
           ...(g && { ronda: g.ronda, ultima: ultima(), precio: PRECIO, meta: META }),
           ...(mini && { mini: miniBase() }),
           ...(resultado && fase === 'resultado' && { resultado }),
@@ -434,7 +422,7 @@ export default {
           };
         }
         return {
-          ...base, fichas: FICHAS,
+          ...base,
           ...(g && { yo: datos(viewer) ?? null, caras: DADOS, turno: fase === 'turno' ? { n: g.turno.n, id: g.turno.id, faltan: g.cola.indexOf(viewer) + 1 } : null }),
           ...(mini && { listo: mini.listos.has(viewer), juego: fase === 'mini' && mini.ids.includes(viewer) ? mini.juego.movil(viewer) : null }),
           ...(g?.premios && fase === 'premios' && { premios: g.premios.slice(0, g.visibles) }),

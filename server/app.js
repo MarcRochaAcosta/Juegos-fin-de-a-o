@@ -12,8 +12,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const MAX_MSG_PER_SECOND = 40;
 const MIN_GAP_MS = 40; // como mucho, 25 envíos por segundo
 
-export function createApp({ room, admin }) {
-  const server = http.createServer(serveStatic);
+export function createApp({ room, admin, fotos }) {
+  const server = http.createServer((req, res) => (req.url.startsWith('/foto/') ? serveFoto(fotos, req, res) : serveStatic(req, res)));
   const wss = new WebSocketServer({
     server, path: '/ws', maxPayload: 16 * 1024,
     verifyClient: ({ origin }) => originAllowed(origin),
@@ -35,16 +35,25 @@ export function createApp({ room, admin }) {
     ws.lastState = text;
     ws.send(text);
   }
+  // El aspecto de cada uno va aparte y solo cuando alguien se cambia: en los
+  // minijuegos se mandan muchos estados por segundo y no hace falta repetirlo.
+  let trajes = '';
+  function sendAspectos(ws) {
+    if (ws.lastAspectos === trajes || ws.readyState !== ws.OPEN) return;
+    ws.lastAspectos = trajes;
+    ws.send(trajes);
+  }
   function broadcast() {
     if (queued) return;
     queued = true;
     setTimeout(() => {
       queued = false;
       lastSent = Date.now();
-      for (const [id, ws] of sockets) sendState(ws, room.viewForPlayer(id));
+      trajes = JSON.stringify({ t: 'aspectos', de: room.aspectos() });
+      for (const [id, ws] of sockets) { sendAspectos(ws); sendState(ws, room.viewForPlayer(id)); }
       if (hosts.size) {
         const view = room.viewForHost();
-        for (const ws of hosts) sendState(ws, view);
+        for (const ws of hosts) { sendAspectos(ws); sendState(ws, view); }
       }
     }, Math.max(0, lastSent + MIN_GAP_MS - Date.now()));
   }
@@ -90,21 +99,32 @@ export function createApp({ room, admin }) {
     action: (m) => room.hostAction(m.game, m.action),
     points: (m) => room.addPoints(m.id, m.points),
     resetScores: () => room.resetScores(),
-    kick: (m) => { room.remove(m.id); drop(m.id, 'Marc te ha sacado de la sala.'); },
+    kick: (m) => { room.remove(m.id); sobran(); drop(m.id, 'Marc te ha sacado de la sala.'); },
   };
+  const sobran = () => fotos.conserva(room.fotosEnUso());
   const playerActions = {
+    vestir: (id, m) => room.vestir(id, m.aspecto),
+    renombrar: (id, m) => room.renombrar(id, m.name),
+    foto: (id, m, ws) => {
+      if (Date.now() - (ws.ultimaFoto ?? 0) < 800) return;
+      ws.ultimaFoto = Date.now();
+      const foto = fotos.guarda(m.datos);
+      if (!foto) throw new RoomError('No he podido leer esa imagen. Prueba con otra.');
+      room.ponFoto(id, foto);
+      sobran();
+    },
     request: (id, m) => room.request(id, m.game),
     cancel: (id) => room.cancelRequest(id),
     leaveGame: (id) => room.leaveGame(id),
     action: (id, m) => room.action(id, m.action),
-    leave: (id) => { drop(id, null); room.remove(id); },
+    leave: (id) => { drop(id, null); room.remove(id); sobran(); },
   };
 
   function handle(ws, m) {
     if (m.t === 'ping') return send(ws, { t: 'pong', sent: m.sent, now: Date.now() });
 
     if (ws.playerId) {
-      if (Object.hasOwn(playerActions, m.t)) playerActions[m.t](ws.playerId, m);
+      if (Object.hasOwn(playerActions, m.t)) playerActions[m.t](ws.playerId, m, ws);
       return;
     }
     if (ws.hostToken) {
@@ -122,7 +142,7 @@ export function createApp({ room, admin }) {
       const player = room.byToken(m.token);
       return player ? joinPlayer(ws, player) : send(ws, { t: 'expired' });
     }
-    if (m.t === 'guest') return joinPlayer(ws, room.addGuest(m.name));
+    if (m.t === 'guest') return joinPlayer(ws, room.addGuest(m.name, m.aspecto));
     if (m.t === 'login') {
       if (limiter.blocked(ws.ip)) throw new RoomError('Demasiados intentos. Espera un minuto.');
       if (!checkAdmin(admin, m.user, m.password)) {
@@ -193,6 +213,12 @@ function qrSvg(text) {
   qr.addData(text);
   qr.make();
   return qr.createSvgTag({ cellSize: 8, margin: 16, scalable: true });
+}
+
+function serveFoto(fotos, req, res) {
+  const foto = fotos.lee(req.url.slice(6).replace(/\.jpg$/, ''));
+  if (!foto) { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400, immutable', 'Access-Control-Allow-Origin': '*' }).end(foto);
 }
 
 function serveStatic(req, res) {

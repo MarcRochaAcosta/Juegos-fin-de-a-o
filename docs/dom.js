@@ -1,3 +1,5 @@
+import { retrato } from './retrato.js';
+
 // h('button', { class: 'primary', onclick: fn }, 'Texto') crea un elemento.
 // El texto siempre se inserta como texto, nunca como HTML.
 export function h(tag, props = {}, ...children) {
@@ -13,7 +15,8 @@ export function h(tag, props = {}, ...children) {
 }
 const clean = (children) => children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false);
 
-export const dot = (player) => h('span', { class: 'dot', style: `--c:${player.color}` });
+// La cara de cada persona, tal como se la ha puesto en el vestidor.
+export const dot = (player) => { const r = retrato(player); r.classList.add('dot'); return r; };
 
 // Imagen del objeto de un juego (hecha con el taller 3D).
 export const propImage = (id) => h('img', { src: `img/${id}.webp`, alt: '', onerror: (e) => { e.currentTarget.src = 'img/otro.webp'; } });

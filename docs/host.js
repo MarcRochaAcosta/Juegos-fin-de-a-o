@@ -3,6 +3,7 @@
 import { countdown } from './countdown.js';
 import { ask, dot, h, painter, propImage } from './dom.js';
 import { createShowcase } from './escaparate.js';
+import { retrato } from './retrato.js';
 import { sound } from './sonido.js';
 import { createStage } from './stage.js';
 
@@ -57,6 +58,25 @@ export function createHost(root, { net }) {
     me: { id: null, isAdmin: true }, serverNow: net.serverNow, send: (action) => act('action', { game: id, action }),
   }));
   const open = (id) => { openGame = id; update(last); };
+
+  // La entrada de cada persona: sale su ficha bailando y dice lo suyo.
+  let conocidos = null;
+  const cola = [];
+  let entrando = false;
+  function recibe() {
+    const p = cola.shift();
+    if (!p || openGame) { cola.length = 0; entrando = false; return; }
+    entrando = true;
+    const r = retrato(p, { entero: true });
+    r.classList.add(`baila-${p.aspecto?.baile}`);
+    const cartel = h('div', { class: 'llegada', role: 'status' }, r, h('div', {}, h('p', {}, '¡Ha llegado!'), h('h2', { class: 'letters' }, p.name), p.aspecto?.grito && h('p', { class: 'grito' }, p.aspecto.grito)));
+    document.body.append(cartel);
+    sound.firma(p.aspecto?.sonido);
+    if (p.aspecto?.grito) setTimeout(() => sound.say(p.aspecto.grito), 900);
+    const dura = cola.length > 2 ? 2000 : 3300; // si llegan muchos de golpe, más deprisa
+    setTimeout(() => cartel.classList.add('fuera'), dura);
+    setTimeout(() => { cartel.remove(); recibe(); }, dura + 400);
+  }
 
   function buildRequests(asking, state) {
     if (!asking.length) return null;
@@ -152,11 +172,14 @@ export function createHost(root, { net }) {
       stage.show(openGame, state.tables[openGame], state.players.filter((p) => p.gameId === openGame));
     } else {
       stage.clear();
-      paint(grid, [state.games, state.players.map((p) => [p.name, p.color, p.online, p.gameId])], () => buildGames(state));
+      paint(grid, [state.games, state.players.map((p) => [p.name, p.aspecto, p.online, p.gameId])], () => buildGames(state));
       openShowcase();
     }
-    paint(list, state.players.map(({ id, name, color, score, online }) => [id, name, color, score, online]), () => buildList(state));
+    paint(list, state.players.map(({ id, name, aspecto, score, online }) => [id, name, aspecto, score, online]), () => buildList(state));
     scores = new Map(state.players.map((p) => [p.id, p.score]));
+    if (conocidos) for (const p of state.players) if (!conocidos.has(p.id)) cola.push(p);
+    conocidos = new Set(state.players.map((p) => p.id));
+    if (cola.length && !entrando) recibe();
   }
 
   return { update, setInvite };

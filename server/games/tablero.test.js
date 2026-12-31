@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
-import tablero, { FICHAS } from './tablero.js';
+import tablero from './tablero.js';
 import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
 
@@ -54,7 +54,6 @@ test('el camino, los dados y los memes están bien montados', () => {
   const comunes = ['salida', 'meta', 'puerta', 'uva', 'carbon', 'dado', 'tren', 'meme'];
   for (const c of MAPA) assert.ok(comunes.includes(c) || Object.hasOwn(PARADAS, c), c);
   for (const c of Object.keys(PARADAS)) assert.ok(MAPA.includes(c), c);
-  assert.ok(FICHAS.length >= 10);
   assert.equal(ESPECIALES.length, 5);
   assert.ok(MEMES.every((s) => s.veces > 0 && s.t));
 });

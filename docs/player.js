@@ -1,23 +1,27 @@
 // Pantalla del móvil: elegir juego, pedir permiso y jugar.
 import { ask, dot, h, painter, propImage } from './dom.js';
 import { bulbs } from './luces.js';
+import { retrato } from './retrato.js';
 import { createStage } from './stage.js';
+import { createVestidor } from './vestidor.js';
 
 export function createPlayer(root, { net, me }) {
   const paint = painter();
-  const name = h('span', { class: 'me' });
+  const vestidor = createVestidor({ net, me });
+  const name = h('button', { class: 'me', 'title': 'Abrir el vestidor', onclick: () => vestidor.abre() });
+  const mia = h('section', { class: 'mi-ficha' });
   const lobby = h('section', { class: 'stage' });
   const game = h('section', { class: 'stage' });
   const list = h('section', { class: 'players' });
   root.className = 'room';
   root.replaceChildren(
     h('header', { class: 'bar' }, name, h('button', { class: 'quiet', onclick: leave }, 'Salir')),
-    lobby, game, list);
+    mia, lobby, game, list);
   const slot = h('div');
   game.append(slot, h('button', { class: 'quiet', onclick: leaveGame }, 'Cambiar de juego'));
 
   const stage = createStage(slot, () => ({
-    me: { id: me, isAdmin: false }, serverNow: net.serverNow, send: (action) => net.send({ t: 'action', action }),
+    me: { id: me, isAdmin: false }, serverNow: net.serverNow, send: (action) => net.send({ t: 'action', action }), vestidor: () => vestidor.abre(),
   }));
 
   // Mientras se juega, la pantalla del móvil no se apaga sola.
@@ -31,6 +35,7 @@ export function createPlayer(root, { net, me }) {
   let rejected = null; // último juego al que no le han dejado entrar
   let last = null;
   let myScore = null;
+  let antes = null; // fase de la partida en la última pintada
 
   async function leave() {
     if (await ask('Si sales, pierdes tus puntos.', 'Salir', 'Me quedo')) net.leave();
@@ -74,7 +79,16 @@ export function createPlayer(root, { net, me }) {
     update(state) {
       last = state;
       const mine = state.players.find((p) => p.id === me);
-      if (mine) paint(name, [mine.name, mine.color], () => [dot(mine), mine.name]);
+      if (mine) {
+        paint(name, [mine.name, mine.color, mine.aspecto], () => [dot(mine), h('span', {}, mine.name), h('i', { 'aria-hidden': 'true' }, '✎')]);
+        paint(mia, [mine.name, mine.aspecto], () => [retrato(mine, { entero: true }), h('div', {}, h('h2', {}, 'Tu ficha'), h('p', { class: 'muted' }, 'Así te verán en la tele, en todos los juegos.'), h('button', { class: 'gold', onclick: () => vestidor.abre() }, 'Personalizar'))]);
+        vestidor.update(mine, state.players.filter((p) => p.id !== me));
+      }
+      mia.hidden = Boolean(state.game);
+      // Si empieza algo que jugar, el vestidor se quita de en medio.
+      const fase = state.game?.state.fase ?? null;
+      if (fase !== antes && ['explica', 'mini', 'dados'].includes(fase)) vestidor.cierra();
+      antes = fase;
       lobby.hidden = Boolean(state.game);
       game.hidden = !state.game;
       if (state.game) {
@@ -90,6 +104,7 @@ export function createPlayer(root, { net, me }) {
       paint(list, state.players, () => buildList(state));
       myScore = mine?.score ?? null;
     },
+    onError: (texto) => vestidor.avisa(texto),
     onRejected(gameId) { rejected = gameId; if (last) this.update(last); },
   };
 }

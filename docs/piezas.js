@@ -1,4 +1,6 @@
 // Piezas de La Ruta de las Uvas: dados, fichas, campana, botellas, copas y el reloj.
+import { deEstreno } from './aspecto.js';
+import { ficha, olvidarFichas } from './ficha-3d.js';
 import { GOLD, glowTexture, lacquer, metal } from './tres.js';
 
 export const letra = (T, w, t, pinta) => {
@@ -53,32 +55,7 @@ export function dado(T, tipo, numeros) {
   return m;
 }
 
-/* ---------- Ficha: peón lacado con cabeza de bola ---------- */
-const cabezas = new Map();
-function pielCabeza(T, emoji, color) {
-  const key = emoji + color;
-  if (cabezas.has(key)) return cabezas.get(key);
-  const map = letra(T, 1024, 512, (x) => {
-    x.fillStyle = color; x.fillRect(0, 0, 1024, 512);
-    x.fillStyle = '#fffaf0'; x.beginPath(); x.arc(256, 256, 158, 0, 7); x.fill();
-    x.font = `212px ${EMOJI}`; x.fillStyle = '#22040b'; x.fillText(emoji, 256, 272);
-  });
-  const m = new T.MeshPhysicalMaterial({ map, color: '#d6d0ca', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.1, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 });
-  cabezas.set(key, m);
-  return m;
-}
 const torno = (T, puntos, n = 40) => new T.LatheGeometry(puntos.map(([x, y]) => new T.Vector2(x, y)), n);
-export function ficha(T, emoji, color) {
-  const g = new T.Group();
-  const cuerpo = new T.Mesh(torno(T, [[0, 0], [0.33, 0], [0.36, 0.05], [0.33, 0.12], [0.22, 0.24], [0.15, 0.42], [0.14, 0.52], [0.19, 0.57], [0, 0.6]]), lacquer(T, color, 0.3));
-  const aro = new T.Mesh(new T.TorusGeometry(0.345, 0.03, 10, 48), metal(T, GOLD)); aro.rotation.x = Math.PI / 2; aro.position.y = 0.06;
-  const cuello = new T.Mesh(new T.TorusGeometry(0.155, 0.032, 10, 36), metal(T, GOLD)); cuello.rotation.x = Math.PI / 2; cuello.position.y = 0.55;
-  const cabeza = new T.Mesh(new T.SphereGeometry(0.4, 44, 30), pielCabeza(T, emoji, color)); cabeza.position.y = 0.92; cabeza.rotation.x = -0.14;
-  for (const m of [cuerpo, aro, cabeza]) m.castShadow = true;
-  g.add(cuerpo, aro, cuello, cabeza);
-  Object.assign(g.userData, { cabeza, cuerpo });
-  return g;
-}
 
 /* ---------- Campana ---------- */
 export function campana(T) {
@@ -193,16 +170,18 @@ export function reloj(T, cartel) {
 }
 
 /* ---------- Muestra para la sala: dado, fichas y campana ---------- */
+// Una ficha de ejemplo, sin dueño.
+export const muestra = (color, simbolo, mas = {}) => ({ aspecto: { ...deEstreno(color, []), gorro: 'nada', simbolo, ...mas } });
 export function muestraTablero(T) {
   const g = new T.Group();
   const d = dado(T, 'oro', [4, 6, 2, 5, 3, 1]); d.scale.setScalar(1.15); d.position.set(-0.52, 0.6, 0.28); d.rotation.set(0.12, 0.42, -0.06); g.add(d);
   const otro = dado(T, 'normal', [2, 5, 6, 1, 4, 3]); otro.scale.setScalar(0.62); otro.position.set(0.2, 0.33, 0.98); otro.rotation.y = -0.5; g.add(otro);
-  const uno = ficha(T, '💃', '#ff7d9c'); uno.scale.setScalar(1.25); uno.position.set(0.68, 0, 0.2); g.add(uno);
-  const dos = ficha(T, '🐂', '#4fd0e6'); dos.scale.setScalar(1.05); dos.position.set(0.16, 0, -0.72); g.add(dos);
+  const uno = ficha(T, muestra('#ff7d9c', '💃', { gorro: 'fiesta' })); uno.scale.setScalar(1.25); uno.position.set(0.68, 0, 0.2); g.add(uno);
+  const dos = ficha(T, muestra('#4fd0e6', 'chulo', { gorro: 'corona' })); dos.scale.setScalar(1.05); dos.position.set(0.16, 0, -0.72); g.add(dos);
   const c = campana(T); c.position.set(-0.35, 1.85, -0.35); c.scale.setScalar(0.95); g.add(c);
   let t = 0;
   g.userData.tick = (dt) => { t += dt; c.rotation.z = Math.sin(t * 3) * 0.24; };
   g.userData.sway = 0.45;
   return g;
 }
-export function olvidarPiezas() { for (const m of caras.values()) { m.map.dispose(); m.dispose(); } caras.clear(); for (const m of cabezas.values()) { m.map.dispose(); m.dispose(); } cabezas.clear(); cubo?.dispose(); cubo = null; }
+export function olvidarPiezas() { for (const m of caras.values()) { m.map.dispose(); m.dispose(); } caras.clear(); cubo?.dispose(); cubo = null; olvidarFichas(); }

@@ -2,11 +2,11 @@
 import { h, painter } from '../dom.js';
 import { bigParty, party } from '../fiesta.js';
 import { bulbs } from '../luces.js';
+import { retrato } from '../retrato.js';
 import { sound } from '../sonido.js';
 import { crearEscena } from './tablero-3d.js';
 import { CASILLAS, DADOS_TXT, JUEGOS_TXT, PREMIOS_TXT, ZONAS, juntar, uvasTxt } from './tablero-datos.js';
 
-const cabeza = (emoji, color) => h('span', { class: 'tb-cara', style: `--c:${color}` }, emoji);
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 const dadito = (tipo) => h('i', { class: `tb-dadito ${tipo}`, title: DADOS_TXT[tipo].nombre });
 
@@ -33,12 +33,12 @@ export function montar(root, { send, serverNow }) {
   let antes = 0;
   let cuadro = 0;
   let panel = 0;
-  crearEscena(lienzo, capa).then((e) => { if (!vivo) return e.destruir(); escena = e; if (st) escena.ponGente(gente, st.ficha); })
+  crearEscena(lienzo, capa).then((e) => { if (!vivo) return e.destruir(); escena = e; if (st) escena.ponGente(gente); })
     .catch((err) => { console.warn(err); carga.remove(); lienzo.replaceWith(h('p', { class: 'tb-sin3d' }, 'Este navegador no puede pintar el tablero en 3D. Prueba con Chrome y con la aceleración por hardware activada.')); });
 
   const quien = (id) => gente.find((p) => p.id === id);
   const nombre = (id) => quien(id)?.name ?? '';
-  const cara = (id) => cabeza(st.ficha[id] ?? '🍇', quien(id)?.color ?? '#fff3dc');
+  const cara = (id) => { const r = retrato(quien(id) ?? { color: '#fff3dc' }); r.classList.add('tb-cara'); return r; };
 
   /* ---------- Lo que pasa en cada instante ---------- */
   let turnoN = null; // turno que se está contando
@@ -132,7 +132,7 @@ export function montar(root, { send, serverNow }) {
     if (turno) {
       const ms = now - turno.t0;
       if (turnoN !== turno.n) { turnoN = turno.n; hechos = 0; pasos = 0; giro = false; sumas = {}; campanasYa = 0; pintaTabla(); }
-      if (!giro && ms < 700) { giro = true; sound.clack(3); setTimeout(() => sound.ding(), 560); }
+      if (!giro && ms < 700) { giro = true; sound.clack(3); const de = quien(turno.id)?.aspecto; setTimeout(() => (de ? sound.firma(de.sonido) : sound.ding()), 560); }
       while (pasos < turno.pasos.length && turno.pasos[pasos].t <= ms) { if (ms - turno.pasos[pasos].t < 600) sound.step(pasos); pasos += 1; }
       while (hechos < turno.avisos.length && turno.avisos[hechos].t <= ms) { const av = turno.avisos[hechos++]; if (ms - av.t < 1500) cuenta(av, turno); }
     }
@@ -155,7 +155,7 @@ export function montar(root, { send, serverNow }) {
   function pintaVia() {
     via.hidden = !['dados', 'turno'].includes(st.fase);
     if (via.hidden) return;
-    pinta(via, [st.ficha, st.turno?.id, Object.entries(st.j).map(([id, x]) => [id, x.pos]), gente.map((p) => p.color)], () => {
+    pinta(via, [st.turno?.id, Object.entries(st.j).map(([id, x]) => [id, x.pos]), gente.map((p) => p.aspecto)], () => {
       const juntos = {};
       return [h('div', { class: 'raya' }, ZONAS.map((z, i) => h('span', { style: `--c:${z.c1}` }, h('i', {}, z.icono), i === 5 ? h('i', { class: 'meta' }, '🔔') : null))),
         ...Object.entries(st.j).sort((a, b) => (a[0] === st.turno?.id) - (b[0] === st.turno?.id)).map(([id, x]) => { const n = (juntos[x.pos] = (juntos[x.pos] ?? -1) + 1); const c = cara(id); c.dataset.de = id; c.style.left = pisa(x.pos); c.style.setProperty('--x', `${(n % 5) * 9}px`); c.style.setProperty('--y', `${Math.floor(n / 5) * -13}px`); if (id === st.turno?.id) c.classList.add('va'); return c; })];
@@ -190,7 +190,7 @@ export function montar(root, { send, serverNow }) {
     const filas = Object.entries(st.j).map(([id, x]) => ({ id, uvas: x.uvas + suma(id), campanas: x.campanas + (st.turno?.id === id ? campanasYa : 0), dados: x.dados, tirada: x.tirada }))
       .sort((a, b) => b.campanas - a.campanas || b.uvas - a.uvas);
     const dados = st.fase === 'dados';
-    pinta(tabla, [filas, st.ficha, gente.map((p) => [p.name, p.color, p.online]), st.turno?.id, dados], () => h('ol', {}, filas.map((f) =>
+    pinta(tabla, [filas, gente.map((p) => [p.name, p.aspecto, p.online]), st.turno?.id, dados], () => h('ol', {}, filas.map((f) =>
       h('li', { class: `${st.turno?.id === f.id ? 'mueve' : ''} ${quien(f.id)?.online ? '' : 'off'}` },
         cara(f.id),
         h('span', { class: 'n' }, nombre(f.id), h('small', {}, f.dados.map(dadito))),
@@ -253,7 +253,7 @@ export function montar(root, { send, serverNow }) {
     const { fase, mini } = st;
     if (fase === 'mini') return pintaLetrero();
     if (fase === 'intro') return;
-    pinta(centro, [fase, mini?.id, st.listos, st.resultado, st.premios, st.fin, gente.map((p) => [p.name, p.color, p.online]), fase === 'espera' && gente.length], () => {
+    pinta(centro, [fase, mini?.id, st.listos, st.resultado, st.premios, st.fin, gente.map((p) => [p.name, p.aspecto, p.online]), fase === 'espera' && gente.length], () => {
       if (fase === 'explica') {
         const t = JUEGOS_TXT[mini.id];
         const on = gente.filter((p) => p.online);
@@ -314,7 +314,7 @@ export function montar(root, { send, serverNow }) {
   return {
     update(estado, jugadores) {
       st = estado; gente = jugadores;
-      escena?.ponGente(gente, st.ficha);
+      escena?.ponGente(gente);
       if (fase !== st.fase) {
         const vieja = fase; fase = st.fase;
         root.firstChild.dataset.fase = fase;
@@ -323,7 +323,7 @@ export function montar(root, { send, serverNow }) {
         if (fase === 'mini') { sonadas = ''; pinta(centro, 'cuenta', () => null); }
         if (vieja) {
           if (fase === 'resultado') { sound.fanfare(); party(0.6); }
-          if (fase === 'fin') { sound.fanfare(); bigParty(); }
+          if (fase === 'fin') { sound.fanfare(); bigParty(); const gana = quien(st.fin[0]?.id)?.aspecto; if (gana) { setTimeout(() => sound.firma(gana.sonido), 1100); if (gana.grito) setTimeout(() => sound.say(gana.grito), 2400); } }
           if (fase === 'explica') sound.ding();
           if (fase === 'dados') sound.gong();
           ensayando = ensayando && fase !== 'dados';

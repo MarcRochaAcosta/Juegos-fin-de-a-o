@@ -17,6 +17,17 @@ Para jugar tú también, entra desde tu móvil como un invitado más. El PC no e
 
 El PC no puede entrar en suspensión mientras jugáis.
 
+## El vestidor
+
+Cada persona se hace su ficha desde el móvil, tocando su nombre o «Personalizar»:
+
+- **Cara**: un símbolo, una cara dibujada, su inicial, una foto o un dibujo hecho con el dedo.
+- **Color, cuerpo, gorro, gafas y cuello**, con estampados y acabados (oro, purpurina, neón…).
+- **Baile y rastro**, y **voz**: su nombre, su frase y su sonido.
+- **Tu móvil**: el color de la pantalla y la vibración. Esto solo lo nota esa persona.
+
+El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para otro día. Dos personas no pueden llevar el mismo símbolo. Las fotos se guardan solo en `server/private/fotos`, en este PC, y se borran cuando esa persona deja la sala.
+
 ## Los juegos
 
 - **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos.
@@ -67,6 +78,14 @@ El máximo de personas por juego es `MAX_IN_GAME`, en `server/room.js`.
 2. `docs/games/<id>.js`: la pantalla. `mount(root, { me, send, serverNow })` devuelve `update(estado, jugadores)`. En la pantalla principal `me.id` es `null`.
 3. Añádelo a la lista de `server/games/index.js`.
 4. Opcional: su objeto en 3D, en la función `prop` de `docs/tres.js`, y su foto para los móviles en `docs/img/<id>.webp`. Sin ellos sale una estrella dorada.
+
+### Añadir cosas al vestidor
+
+- `docs/aspecto.js`: el catálogo entero (colores, símbolos, gorros, bailes…). El servidor usa este mismo archivo para dar por bueno lo que llega de los móviles.
+- `docs/trazos.js`: la forma de cada cosa, compartida por el móvil y el PC. `docs/retrato.js` la dibuja en plano y `docs/ficha-3d.js` en 3D.
+- `docs/vestidor.js`: la pantalla del móvil. `server/fotos.js`: las fotos.
+
+En los juegos, cada jugador trae su `aspecto`: `dot(jugador)` pinta su cara y `retrato(jugador, { entero: true })` el muñeco entero.
 
 ### El aspecto
 

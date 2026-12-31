@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createApp } from './app.js';
 import { loadAdmin } from './auth.js';
+import { createFotos } from './fotos.js';
 import { PORT, PRIVATE_DIR, TUNNEL_FILE } from './config.js';
 import { games } from './games/index.js';
 import { Room } from './room.js';
@@ -34,7 +35,9 @@ const room = new Room({
     saveTimer ??= setTimeout(save, 500);
   },
 });
-app = createApp({ room, admin });
+const fotos = createFotos(path.join(PRIVATE_DIR, 'fotos'));
+fotos.conserva(room.fotosEnUso());
+app = createApp({ room, admin, fotos });
 
 app.server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `\nEl puerto ${PORT} está ocupado. ¿Ya tienes el servidor abierto?\n` : err);

@@ -54,7 +54,7 @@ export function crearDecorado(T, camino, mapa) {
   parada('emosido', pon(F.pared(T, 'EMOSIDO ENGAÑADO', { w: 2.2 }), -4.5, 6.45, 0.08, 1.02));
   parada('tio', pon(C.tio(T), -7.4, 9.75, 0.5, 0.92)); parada('caganer', pon(C.caganer(T), -2.35, 6.05, -0.15, 0.98));
   parada('vaquilla', pon(F.vaquilla(T), 0.35, 5.3, -0.55, 1));
-  pon(C.castellers(T), -11.0, 10.35, 0.2, 0.86);
+  parada('castell', pon(C.castellers(T), -11.0, 10.35, 0.2, 0.86));
   pon(F.abuela(T, ['¿Que has menjat', 'bé, fill meu?']), -12.95, 5.95, 0.15, 0.95);
   pon(C.valla(T), -15.7, 2.7, 0.3, 1.05);
   // Dos sillas de plástico y mucha nostalgia

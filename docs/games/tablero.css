@@ -7,6 +7,9 @@
 .host.wide .table-bar h2 { font-size: 1.5rem; text-shadow: none; color: var(--muted); }
 .tb-uva { flex: none; display: inline-block; width: 0.95em; height: 0.95em; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fbffe0 0 12%, #d8f36c 30%, #93b92e 75%, #5d7c16); vertical-align: -0.1em; }
 .tb-cara { flex: none; display: inline-grid; place-items: center; width: 1.75em; height: 1.75em; border-radius: 50%; line-height: 1; background: radial-gradient(circle at 34% 24%, #fff9, transparent 42%), var(--c); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35), 0 2px 5px rgb(8 0 2 / 0.4); }
+.retrato.tb-cara { display: inline-block; background: none; box-shadow: none; filter: drop-shadow(0 2px 4px rgb(8 0 2 / 0.45)); }
+.tm-pila > .retrato.entero { height: min(40dvh, 320px); filter: drop-shadow(0 12px 10px rgb(8 0 2 / 0.45)); }
+.tm-cab .dot { width: 40px; height: 40px; }
 .tb-dadito { display: inline-block; width: 13px; height: 13px; border-radius: 4px; background: var(--d); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(8 0 2 / 0.5); }
 .doble { --d: #2f7fe0; --t: #fff3dc; } .carta { --d: #8a3fd6; --t: #ffe7a8; } .todo { --d: #1d1216; --t: #ff6a4c; } .oro { --d: #f2b32c; --t: #4a1206; } .ladron { --d: #2b9a57; --t: #fff3dc; } .normal { --d: #fff3dc; --t: #b3122a; }
 
@@ -16,6 +19,7 @@
 .tb-sin3d { position: absolute; inset: 30% 20%; text-align: center; font-size: 1.3rem; }
 .tb-tags, .tb-flota { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .tb-tag { position: absolute; left: 0; top: 0; padding: 2px 10px 3px; border-radius: 99px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 0.92rem; line-height: 1.3; color: var(--ink); background: var(--c, var(--cream)); box-shadow: 0 3px 8px rgb(8 0 2 / 0.45); will-change: transform; }
+.tb-tag.grito { padding: 7px 14px 8px; border-radius: 16px 16px 16px 4px; max-width: 280px; background: var(--cream); font-size: 1.15rem; }
 .tb-tag.turno { font: 400 1.5rem/1.25 var(--show); padding: 3px 16px 5px; max-width: 320px; }
 .tb-tag.pasos { font: 400 4.4rem/1 var(--show); background: none; box-shadow: none; color: var(--cream); padding: 0 10px; text-shadow: 0 3px 0 #9c6417, 0 8px 16px rgb(8 0 2 / 0.7); }
 .tb-tag.gana { box-shadow: 0 0 0 3px var(--grape), 0 4px 12px rgb(8 0 2 / 0.5); }
@@ -145,10 +149,6 @@
 .tm-gana { display: inline-flex; align-items: center; gap: 8px; font: 400 2rem/1.1 var(--show); color: var(--grape); }
 .tm-titulo { text-align: center; color: var(--gold); margin-bottom: 14px; }
 .tm .alto { width: 100%; min-height: 78px; font: 400 1.9rem/1 var(--show); }
-.tm-fichas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; }
-.tm-fichas button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; font-size: min(2.5rem, 11vw); line-height: 1; }
-.tm-fichas .si { --face: var(--c); --side: color-mix(in srgb, var(--c), #000 45%); outline: 4px solid var(--cream); outline-offset: 2px; }
-.tm-fichas button:disabled { opacity: 0.25; }
 
 .tm-elige { display: flex; justify-content: center; gap: 10px; width: 100%; }
 .tm-dado { flex: 1 1 0; max-width: 118px; min-height: 124px; padding: 14px 2px 10px; display: grid; justify-items: center; align-content: space-between; font-size: 0.9rem; line-height: 1.1; background: rgb(38 4 11 / 0.5); box-shadow: inset 0 0 0 2px rgb(246 196 83 / 0.25); }

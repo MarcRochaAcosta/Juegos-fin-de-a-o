@@ -1,23 +1,29 @@
 import assert from 'node:assert/strict';
 import { randomBytes, scryptSync } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
+import { EMOJIS, OPCIONES } from '../docs/aspecto.js';
 import { createApp } from './app.js';
+import { createFotos } from './fotos.js';
 import { games } from './games/index.js';
 import { Room } from './room.js';
 
 let app, room, port;
+const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'fotos-'));
 const open = [];
 
 before(async () => {
   const salt = randomBytes(16).toString('hex');
   const admin = { user: 'Jefe', salt, hash: scryptSync('clave-de-prueba', salt, 32).toString('hex') };
   room = new Room({ games, onChange: () => app?.broadcast() });
-  app = createApp({ room, admin });
+  app = createApp({ room, admin, fotos: createFotos(carpeta) });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   port = app.server.address().port;
 });
-after(() => { open.forEach((c) => c.ws.terminate()); app.close(); });
+after(() => { open.forEach((c) => c.ws.terminate()); app.close(); fs.rmSync(carpeta, { recursive: true, force: true }); });
 
 async function client(origin = 'https://marcrochaacosta.github.io') {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin });
@@ -190,4 +196,70 @@ test('en cada juego caben 10; quien lleva rato fuera cede su plaza', (t) => {
   sala.accept(gente[10].id);
   assert.equal(gente[10].gameId, 'bingo');
   assert.equal(gente[3].gameId, null);
+});
+
+const traje = async (c, fn) => (await c.until((m) => m.t === 'aspectos' && m.de[c.me.you] && fn(m.de[c.me.you]))).de[c.me.you];
+
+test('el vestidor: se guarda lo válido, se ignora lo demás y lo ven todos', async () => {
+  const [c, otro] = [await guest('Modas'), await guest('Mirón')];
+  await traje(c, (l) => l.cuerpo === 'peon');
+  c.send({ t: 'vestir', aspecto: { color: '#FF0000', gorro: 'corona', gafas: '<script>', cuerpo: 'constructor', simbolo: '💣', grito: '  ¡A   tope!  ', foto: 'x', puntos: 9 } });
+  const l = await traje(c, (x) => x.gorro === 'corona');
+  assert.equal(l.grito, '¡A tope!');
+  assert.deepEqual([l.gafas, l.cuerpo, l.foto, l.puntos], ['nada', 'peon', null, undefined]);
+  assert.ok(EMOJIS.includes(l.simbolo));
+  assert.equal(room.players.get(c.me.you).color, l.color);
+  await otro.until((m) => m.t === 'aspectos' && m.de[c.me.you]?.gorro === 'corona');
+  const s = await otro.until((m) => m.t === 'state');
+  assert.equal(s.players[0].aspecto, undefined, 'no se repite en cada estado');
+});
+
+test('el vestidor: dos personas no llevan el mismo símbolo y los colores se leen', async () => {
+  const [a, b] = [await guest('Uno'), await guest('Dos')];
+  const de = (c) => room.players.get(c.me.you).aspecto;
+  assert.notEqual(de(a).simbolo, de(b).simbolo);
+  b.send({ t: 'vestir', aspecto: { simbolo: de(a).simbolo, color: '#000000', baile: 'giro' } });
+  assert.match((await b.until((m) => m.t === 'error')).message, /ya lo lleva Uno/);
+  assert.notEqual(de(b).simbolo, de(a).simbolo);
+  assert.equal(de(b).baile, 'giro', 'lo demás sí se pone');
+  assert.ok(parseInt(de(b).color.slice(1, 3), 16) > 90, 'el negro se aclara');
+  for (const simbolo of ['feliz', 'inicial']) {
+    for (const c of [a, b]) c.send({ t: 'vestir', aspecto: { simbolo } });
+    for (const c of [a, b]) await traje(c, (l) => l.simbolo === simbolo);
+  }
+});
+
+test('el vestidor: foto propia, y solo si es un JPEG pequeño', async () => {
+  const c = await guest('Selfi');
+  c.send({ t: 'vestir', aspecto: { simbolo: 'foto' } });
+  c.send({ t: 'foto', datos: Buffer.from('<svg onload=alert(1)>'.repeat(9)).toString('base64') });
+  await c.until((m) => m.t === 'error');
+  assert.notEqual(room.players.get(c.me.you).aspecto.simbolo, 'foto');
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), randomBytes(900), Buffer.from([0xff, 0xd9])]);
+  room.players.get(c.me.you).aspecto.simbolo = 'feliz';
+  await new Promise((r) => setTimeout(r, 850));
+  c.send({ t: 'foto', datos: jpg.toString('base64') });
+  const { foto } = await traje(c, (l) => l.simbolo === 'foto');
+  const r = await fetch(`http://127.0.0.1:${port}/foto/${foto}.jpg`);
+  assert.equal(r.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), jpg);
+  for (const mala of ['../admin.json', '..%2f..%2fadmin.json', 'a'.repeat(24)]) assert.equal((await fetch(`http://127.0.0.1:${port}/foto/${mala}`)).status, 404);
+  c.send({ t: 'leave' });
+  await c.until((m) => m.t === 'bye');
+  await new Promise((r2) => setTimeout(r2, 50));
+  assert.equal(fs.readdirSync(carpeta).length, 0, 'al irse se borra');
+});
+
+test('cambiar de nombre, y volver con el traje de la otra vez', async () => {
+  const [a] = [await guest('Pepa'), await guest('Pepe')];
+  a.send({ t: 'renombrar', name: 'pepe' });
+  await a.until((m) => m.t === 'error');
+  a.send({ t: 'renombrar', name: 'Pepita' });
+  await a.until((m) => m.players?.some((p) => p.id === a.me.you && p.name === 'Pepita'));
+  const c = await client();
+  c.send({ t: 'guest', name: 'Vuelve', aspecto: { gorro: 'barretina', color: '#ff7d9c', simbolo: 'chulo' } });
+  c.me = await c.until((m) => m.t === 'welcome');
+  const l = await traje(c, () => true);
+  assert.deepEqual([l.gorro, l.color, l.simbolo], ['barretina', '#ff7d9c', 'chulo']);
+  assert.ok(Object.entries(OPCIONES).every(([k, v]) => Object.hasOwn(v, l[k])));
 });

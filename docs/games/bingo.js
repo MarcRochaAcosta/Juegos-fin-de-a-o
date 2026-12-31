@@ -1,8 +1,9 @@
 // Bingo cañí. En el PC: bombo en 3D, bola en grande y control de la partida.
 // En el móvil: el cartón para marcar y cantar. Doce casillas, como las uvas.
-import { ask, h, painter } from '../dom.js';
+import { ask, dot, h, painter } from '../dom.js';
 import { bigParty, party } from '../fiesta.js';
 import { bulbs } from '../luces.js';
+import { retrato } from '../retrato.js';
 import { sound } from '../sonido.js';
 import { createDrumStage } from './bingo-3d.js';
 import { createDrum } from './bingo-bombo.js';
@@ -108,12 +109,19 @@ function mountScreen(root, { send }) {
 
     paintDrum(state, fresh && isBall);
     const note = state.news && (!state.spinning || state.news.during) && describe(state.news);
-    paint(banner, note && state.news.n, () => note && bulbs(h('div', { class: note.bad ? 'bg-banner sign bad' : 'bg-banner sign' }, h('h2', { class: 'letters' }, note.title), h('p', {}, note.text))));
+    paint(banner, note && state.news.n, () => {
+      if (!note) return null;
+      const canta = players.find((p) => p.name === state.news.who);
+      const r = canta && retrato(canta, { entero: true });
+      if (r) r.classList.add(note.bad ? 'baila-tembleque' : `baila-${canta.aspecto?.baile}`);
+      if (canta && fresh && !note.bad) setTimeout(() => sound.firma(canta.aspecto?.sonido), 900);
+      return bulbs(h('div', { class: note.bad ? 'bg-banner sign bad' : 'bg-banner sign' }, r, h('div', {}, h('h2', { class: 'letters' }, note.title), h('p', {}, note.text), !note.bad && canta?.aspecto?.grito && h('p', { class: 'grito' }, canta.aspecto.grito))));
+    });
     paint(text, [state.spinning, state.spinning ? state.drawn.length : shown?.n ?? shown?.text ?? null], () => buildText(state));
     paint(controls, [state.phase, state.spinning, state.left > 0, state.auto], () => buildControls(state));
 
-    const close = players.map((p) => ({ name: p.name, left: state.missing[p.id] })).filter((p) => p.left !== undefined).sort((a, b) => a.left - b.left);
-    paint(missing, close, () => close.map((p) => h('li', { class: p.left <= 2 ? 'hot' : '' }, p.name,
+    const close = players.map((p) => ({ name: p.name, color: p.color, aspecto: p.aspecto, left: state.missing[p.id] })).filter((p) => p.left !== undefined).sort((a, b) => a.left - b.left);
+    paint(missing, close, () => close.map((p) => h('li', { class: p.left <= 2 ? 'hot' : '' }, h('span', { class: 'quien' }, dot(p), p.name),
       h('span', { class: 'grapes12', role: 'img', 'aria-label': `${CELLS - p.left} de ${CELLS}` }, Array.from({ length: CELLS }, (_, i) => h('i', { class: i < CELLS - p.left ? 'on' : '' }))))));
     paint(history, state.drawn, () => [...state.drawn].reverse().slice(state.spinning || !isBall ? 0 : 1).map((b) => h('li', {}, `${b.emoji} ${b.text}`)));
   }
@@ -139,6 +147,7 @@ function mountCard(root, { me, send }) {
   let hint = null; // aviso al tocar una casilla que no ha salido
   let hintTimer = null;
   let last = null;
+  let gente = [];
 
   function buildTop(state) {
     if (hint) return h('p', { class: 'error' }, hint);
@@ -160,8 +169,9 @@ function mountCard(root, { me, send }) {
     ];
   }
 
-  function update(state) {
-    last = state;
+  function update(state, players = gente) {
+    last = state; gente = players;
+    const yo = players.find((p) => p.id === me.id);
     const { card, news } = state;
     if (!card) return;
     paint(grid, card.key, () => {
@@ -169,8 +179,11 @@ function mountCard(root, { me, send }) {
         h('span', { 'aria-hidden': 'true' }, c.emoji), h('b', { style: `--w:${Math.max(...c.text.split(' ').map((w) => w.length))}` }, c.text)));
       return cells;
     });
+    // Cada casilla se marca con el sello de uno.
     cells.forEach((el, i) => {
       const on = card.marks.includes(i);
+      const clave = on && yo ? JSON.stringify(yo.aspecto) : '';
+      if ((el.dataset.sello ?? '') !== clave) { el.dataset.sello = clave; el.querySelector('.sello')?.remove(); if (clave) { const s = dot(yo); s.classList.add('sello'); el.append(s); } }
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
     });

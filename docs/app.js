@@ -6,10 +6,12 @@ import { createCurtain } from './telon.js';
 import { createHost } from './host.js';
 import { connect, serverUrl } from './net.js';
 import { createPlayer } from './player.js';
+import { aplicaAjustes, aspectoGuardado } from './vestidor.js';
 
 const $ = (id) => document.getElementById(id);
 let screen = null; // pantalla del jugador o del PC, una vez dentro
 
+aplicaAjustes();
 const curtain = createCurtain($('telon'));
 bulbs($('sign'));
 waitForMidnight();
@@ -57,10 +59,19 @@ function submit(form, build) {
     if (!net?.send(build(new FormData(form)))) showError('Aún no hay conexión con el servidor. Espera un momento y vuelve a probar.');
   };
 }
-submit($('form-guest'), (f) => ({ t: 'guest', name: f.get('name') }));
+submit($('form-guest'), (f) => ({ t: 'guest', name: f.get('name'), aspecto: aspectoGuardado() }));
 submit($('form-admin'), (f) => ({ t: 'login', user: f.get('user'), password: f.get('password') }));
 
 let statusTimer = null;
+let aspectos = {};
+let ultimo = null; // último estado de la sala
+function pinta(m) {
+  if (!screen) return;
+  // Quien acaba de entrar espera a que llegue también su aspecto.
+  m.players = m.players.map((p) => ({ ...p, aspecto: aspectos[p.id] ?? p.aspecto }));
+  show('room');
+  screen.update(m);
+}
 const handlers = {
   welcome(m) {
     $('form-admin').reset();
@@ -68,19 +79,22 @@ const handlers = {
     // Al reconectar se conserva la pantalla que ya estaba abierta.
     screen ??= m.role === 'host' ? createHost($('room'), { net }) : createPlayer($('room'), { net, me: m.you });
   },
-  state(m) { if (screen) { show('room'); screen.update(m); } },
+  // El aspecto llega aparte, solo cuando alguien se cambia; aquí se junta con cada persona.
+  aspectos(m) { aspectos = m.de; if (ultimo) pinta(ultimo); },
+  state(m) { ultimo = m; pinta(m); },
   invite(m) { screen?.setInvite?.(m); },
   rejected(m) { screen?.onRejected?.(m.game); },
-  expired() { screen = null; show('entry'); showStatus(null); },
+  expired() { screen = ultimo = null; show('entry'); showStatus(null); },
   error(m) {
     if (!screen) return showError(m.message);
+    if (screen.onError?.(m.message)) return;
     showStatus(m.message);
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => showStatus(null), 4000);
   },
   bye(m) {
     if (!m.reason) return location.reload();
-    screen = null;
+    screen = ultimo = null;
     show('room');
     $('room').className = 'room';
     $('room').replaceChildren(h('div', { class: 'ticket-wrap access' }, h('div', { class: 'ticket' }, h('h2', {}, m.reason),

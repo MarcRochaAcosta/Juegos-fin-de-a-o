@@ -68,6 +68,21 @@ export const sound = {
     }, 145);
   },
   boo() { if (on) [220, 196, 165].forEach((f, i) => tone(f, i * 0.22, 0.4, 0.13, 'sawtooth')); },
+  // El sonido propio de cada persona, el que ha elegido en el vestidor.
+  firma(cual) {
+    if (!on) return;
+    const toca = (notas, tipo, vol) => notas.forEach(([f, t, l, a]) => tone(f, t, l, vol, tipo, a ?? f));
+    ({
+      campana: () => toca([[660, 0, 0.5], [880, 0.09, 0.5], [1320, 0.18, 0.7]], 'triangle', 0.13),
+      bocina: () => { for (const t of [0, 0.22]) toca([[311, t, t ? 0.5 : 0.16], [392, t, t ? 0.5 : 0.16]], 'sawtooth', 0.12); },
+      gallo: () => toca([[620, 0, 0.13, 880], [880, 0.15, 0.1, 820], [780, 0.27, 0.16, 1180], [1240, 0.44, 0.62, 480]], 'sawtooth', 0.12),
+      pato: () => toca([[430, 0, 0.13, 250], [450, 0.2, 0.13, 260], [420, 0.4, 0.22, 210]], 'sawtooth', 0.17),
+      trompeta: () => toca([[523, 0, 0.12], [523, 0.13, 0.12], [523, 0.26, 0.12], [698, 0.39, 0.3], [523, 0.6, 0.14], [698, 0.75, 0.6]], 'sawtooth', 0.09),
+      laser: () => toca([[1900, 0, 0.16, 140], [1900, 0.17, 0.16, 140], [2300, 0.34, 0.34, 90]], 'square', 0.07),
+      tambor: () => { for (let i = 0; i < 16; i++) tone(170 + (i % 2) * 24, i * 0.045, 0.06, 0.06 + i * 0.008, 'square', 90); toca([[2600, 0.74, 0.7, 1900], [3300, 0.74, 0.6, 2700]], 'square', 0.03); tone(90, 0.74, 0.4, 0.3, 'sine', 45); },
+      triste: () => toca([[311, 0, 0.3], [294, 0.32, 0.3], [277, 0.64, 0.3], [262, 0.96, 1, 233]], 'sawtooth', 0.11),
+    })[cual]?.();
+  },
   say(text) {
     if (!on || !speech) return;
     speech.cancel();

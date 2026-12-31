@@ -1,6 +1,7 @@
 // El decorado en 3D de cada minijuego. Cada arena recibe el grupo donde montar sus
 // cosas y las fichas de la gente, y devuelve { vista, pinta(datos), tiembla }.
 // `pinta` se llama en cada fotograma; con `juego` a null solo se está explicando.
+import { baila } from '../ficha-3d.js';
 import { botella, copa, esfera, letra } from '../piezas.js';
 import { escaneado } from './mapa-material.js';
 import { gajo, pieza } from './mapa-molde.js';
@@ -58,7 +59,7 @@ function trozos({ T, grupo }, n, color, talla, extra = {}) {
     },
   };
 }
-const celebra = (g, t, i) => { g.position.y = Math.abs(Math.sin(t * 5 + i)) * 0.35; };
+const celebra = baila; // cada uno celebra con el baile que ha elegido
 
 export const ARENAS = {
   uvas(k) {
@@ -200,7 +201,6 @@ export const ARENAS = {
     const chispas = trozos(k, 260, '#ffc64a', 0.05, { emissive: '#ff8a1e', emissiveIntensity: 2.2 });
     const humo = trozos(k, 160, '#5b4a4a', 0.2);
     const hollin = new T.MeshStandardMaterial({ color: '#1c1517', roughness: 0.95 });
-    const piel = new Map(ids.map((id) => [id, [gente.get(id).g.userData.cabeza.material, gente.get(id).g.userData.cuerpo.material]]));
     const van = ids.map(() => 0);
     let boom = null;
     return {
@@ -233,13 +233,13 @@ export const ARENAS = {
           f.g.position.set(sx, Math.sin(clamp(van[i]) * Math.PI) * 0.5, sz);
           const agarra = juego?.cogido.includes(id);
           f.g.rotation.set(0, 0, agarra ? Math.sin(t * 34 + i) * 0.05 : 0);
-          [cabeza.material, c.material] = tocado ? [piel.get(id)[0], hollin] : piel.get(id);
+          [cabeza.material, c.material] = tocado ? [f.g.userData.piel[0], hollin] : f.g.userData.piel;
           if (tocado) { f.g.position.y = Math.max(0, Math.sin(clamp(x2 / 0.9) * Math.PI) * 2.2); f.g.rotation.z = x2 < 0.9 ? x2 * 7 * (i % 2 ? 1 : -1) : 0; }
           const texto = solto ? `${f.nombre} ${(juego.soltado[id] / 1000).toFixed(1).replace('.', ',')} s` : f.nombre;
           etiqueta(id, texto, donde.set(f.g.position.x, f.g.position.y + 1.6, sz), { color: f.color, clase: tocado ? 'mal' : solto ? 'gana' : '' });
         });
       },
-      quita() { for (const [id, m] of piel) { const f = gente.get(id); if (f) [f.g.userData.cabeza.material, f.g.userData.cuerpo.material] = m; } },
+      quita() { for (const { g } of gente.values()) [g.userData.cabeza.material, g.userData.cuerpo.material] = g.userData.piel; },
     };
   },
 

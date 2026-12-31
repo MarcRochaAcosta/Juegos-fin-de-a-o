@@ -4,6 +4,7 @@
 import { dot, h, painter } from '../dom.js';
 import { party } from '../fiesta.js';
 import { bulbs } from '../luces.js';
+import { retrato } from '../retrato.js';
 import { sound } from '../sonido.js';
 
 export function mount(root, { me, send }) {
@@ -39,8 +40,13 @@ export function mount(root, { me, send }) {
       const text = first
         ? (first.id === me.id ? '¡Te toca responder!' : tv ? `¡${nameOf(first.id)}!` : `Responde ${nameOf(first.id)}`)
         : state.open ? '¡Pulsa si lo sabes!' : 'Atentos a la pregunta…';
-      paint(title, text, () => h('h2', { class: 'letters' }, text));
-      if (tv && first && first.id !== leader) sound.buzz();
+      const rapido = tv && first ? who(first.id) : null;
+      paint(title, [text, rapido?.aspecto], () => {
+        if (!rapido) return h('h2', { class: 'letters' }, text);
+        const r = retrato(rapido, { entero: true }); r.classList.add(`baila-${rapido.aspecto?.baile}`);
+        return h('div', { class: 'buzz-quien' }, r, h('div', {}, h('h2', { class: 'letters' }, text), rapido.aspecto?.grito && h('p', { class: 'grito' }, rapido.aspecto.grito)));
+      });
+      if (tv && first && first.id !== leader) { sound.buzz(); setTimeout(() => sound.firma(rapido?.aspecto?.sonido), 480); }
       leader = first?.id ?? null;
       sign?.classList.toggle('hot', Boolean(first));
       button.disabled = !state.open || pressed;
@@ -48,7 +54,7 @@ export function mount(root, { me, send }) {
       button.classList.toggle('hit', pressed);
       open.textContent = state.open ? 'Reiniciar pulsador' : 'Abrir pulsador';
       correct.disabled = wrong.disabled = !first;
-      paint(order, state.presses.map((p) => [p.id, nameOf(p.id), p.delay]), () => state.presses.map((p, i) =>
+      paint(order, state.presses.map((p) => [p.id, nameOf(p.id), who(p.id)?.aspecto, p.delay]), () => state.presses.map((p, i) =>
         h('li', {}, who(p.id) && dot(who(p.id)), nameOf(p.id), i > 0 && h('span', { class: 'muted digits' }, `+${(p.delay / 1000).toFixed(2)} s`))));
     },
   };

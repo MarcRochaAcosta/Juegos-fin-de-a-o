@@ -2,6 +2,7 @@
 // y enseña el personaje en grande.
 import { ask, dot, h, painter, propImage } from '../dom.js';
 import { party } from '../fiesta.js';
+import { retrato } from '../retrato.js';
 import { sound } from '../sonido.js';
 
 const PLACES = ['¡Primer acierto!', '¡Segundo acierto!'];
@@ -49,14 +50,16 @@ export function mount(root, { me, send }) {
       const player = byId.get(c.id);
       let s = slots.get(c.id);
       if (!s) {
-        s = { key: c.key, zone: h('div', { class: 'hb-side back' }), foot: h('div', { style: 'width:100%;display:grid;gap:8px' }), status: c.status };
-        s.el = h('li', { style: `--c:${player.color};--i:${i * 70}ms` }, h('div', { class: 'hb-flip' }, h('div', { class: 'hb-side front' }, h('b', {}, '?')), s.zone), s.foot);
+        s = { key: c.key, zone: h('div', { class: 'hb-side back' }), foot: h('div', { style: 'width:100%;display:grid;gap:8px' }), status: c.status, cara: null };
+        s.el = h('li', { style: `--c:${player.color};--i:${i * 70}ms` }, h('div', { class: 'hb-flip' }, s.cara = h('div', { class: 'hb-side front' }), s.zone), s.foot);
         slots.set(c.id, s);
         wall.append(s.el);
       }
       const over = c.status !== 'playing';
-      if (over && s.status === 'playing' && c.status === 'guessed') { party(); sound.fanfare(); }
+      if (over && s.status === 'playing' && c.status === 'guessed') { party(); sound.fanfare(); setTimeout(() => sound.firma(player.aspecto?.sonido), 1000); }
       s.status = c.status;
+      s.el.style.setProperty('--c', player.color);
+      paint(s.cara, [player.name, player.aspecto], () => [retrato(player, { entero: true }), h('b', {}, '?')]);
       s.el.className = `${over ? 'open' : c.up ? 'up' : ''} ${player.online ? '' : 'off'}`;
       paint(s.zone, [c.name, c.who, c.points, c.status], () => over && [h('h3', {}, c.name), c.who && h('p', {}, c.who), c.status === 'guessed' && h('strong', {}, pts(c.points))]);
       paint(s.foot, [player.name, noteOf(c, player), over], () => [h('span', { class: 'who' }, player.name), h('span', { class: 'muted' }, noteOf(c, player)),
@@ -82,7 +85,7 @@ export function mount(root, { me, send }) {
 
       if (me.id) {
         const color = byId.get(me.id)?.color;
-        card.update(mine, color);
+        card.update(mine, color, byId.get(me.id));
         if (before === `playing${mine?.key}` && mine.status === 'guessed') party();
         before = `${mine?.status}${mine?.key}`;
         paint(mineZone, [mine?.key, mine?.status, mine?.points, color], () => buildMine(mine, color));
@@ -90,7 +93,7 @@ export function mount(root, { me, send }) {
       if (me.isAdmin && cards.length) {
         if (!wall.isConnected) othersZone.replaceChildren(wall);
         updateWall(cards, byId);
-      } else paint(othersZone, [others, others.map((c) => [byId.get(c.id).name, byId.get(c.id).online])], () => buildOthers(others, byId));
+      } else paint(othersZone, [others, others.map((c) => [byId.get(c.id).name, byId.get(c.id).aspecto, byId.get(c.id).online])], () => buildOthers(others, byId));
       paint(adminZone, state.finished, () => {
         if (!me.isAdmin) return state.finished ? h('p', { class: 'muted hb-center' }, 'Ronda terminada. Marc reparte la siguiente.') : null;
         return h('button', {
@@ -107,6 +110,7 @@ export function mount(root, { me, send }) {
 function createForeheadCard({ send }) {
   let current = null; // { key, name, who }
   let color = null;
+  let quien = null;
   let overlay = null;
   let phase = null; // 'count' | 'name' | 'menu'
   let timer = null;
@@ -145,7 +149,7 @@ function createForeheadCard({ send }) {
   }
 
   function draw(...children) {
-    overlay.replaceChildren(h('div', { class: `hb-face ${phase}` }, children));
+    overlay.replaceChildren(h('div', { class: `hb-face ${phase}` }, children, phase !== 'menu' && quien && h('span', { class: 'hb-quien' }, retrato(quien))));
     fit();
   }
 
@@ -188,8 +192,8 @@ function createForeheadCard({ send }) {
   return {
     raise,
     lower,
-    update(mine, playerColor) {
-      color = playerColor;
+    update(mine, playerColor, player) {
+      color = playerColor; quien = player;
       const changed = mine?.key !== current?.key;
       const named = mine?.name !== current?.name;
       current = mine ?? null;

@@ -1,7 +1,8 @@
 // Conexión con el servidor de Marc: encuentra la dirección, reconecta sola
 // y mantiene el reloj sincronizado con el del servidor.
 const TUNNEL = /^[a-z0-9-]+\.trycloudflare\.com$/;
-const store = {
+// Lo que recuerda este navegador: la entrada, el aspecto y los ajustes.
+export const memoria = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* modo privado */ } },
 };
@@ -10,8 +11,8 @@ function findServer() {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) return `ws://${location.host}/ws`;
   if (TUNNEL.test(location.hostname)) return `wss://${location.host}/ws`;
   const fromLink = new URLSearchParams(location.search).get('s');
-  if (fromLink && TUNNEL.test(fromLink)) store.set('server', fromLink);
-  const host = store.get('server');
+  if (fromLink && TUNNEL.test(fromLink)) memoria.set('server', fromLink);
+  const host = memoria.get('server');
   return host && TUNNEL.test(host) ? `wss://${host}/ws` : null;
 }
 
@@ -32,7 +33,7 @@ export function connect({ onMessage, onStatus }) {
     socket.onopen = () => {
       retry = 0;
       bestRtt = Infinity;
-      const token = store.get('token');
+      const token = memoria.get('token');
       if (token) send({ t: 'resume', token });
       onStatus('open', Boolean(token));
       ping();
@@ -44,9 +45,9 @@ export function connect({ onMessage, onStatus }) {
         if (rtt <= bestRtt) { bestRtt = rtt; offset = m.now + rtt / 2 - Date.now(); }
         return;
       }
-      if (m.t === 'welcome') store.set('token', m.token);
-      if (m.t === 'expired') store.set('token', null);
-      if (m.t === 'bye') { stopped = true; if (m.forget) store.set('token', null); }
+      if (m.t === 'welcome') memoria.set('token', m.token);
+      if (m.t === 'expired') memoria.set('token', null);
+      if (m.t === 'bye') { stopped = true; if (m.forget) memoria.set('token', null); }
       onMessage(m);
     };
     socket.onclose = () => {
@@ -73,7 +74,7 @@ export function connect({ onMessage, onStatus }) {
     send,
     serverNow: () => Date.now() + offset,
     leave() {
-      store.set('token', null);
+      memoria.set('token', null);
       if (!send({ t: 'leave' })) location.reload();
     },
   };

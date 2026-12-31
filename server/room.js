@@ -2,9 +2,8 @@
 // partida abierta de cada juego a la vez. El servidor es el único que decide;
 // los móviles solo envían acciones y pintan lo que reciben.
 import { randomUUID } from 'node:crypto';
+import { COLORES, EMOJIS, deEstreno, limpia } from '../docs/aspecto.js';
 
-// Diez colores fáciles de distinguir, uno por plaza de cada juego.
-const COLORS = ['#8fce5a', '#b98cff', '#ffd23f', '#ff7d9c', '#4fd0e6', '#ff9440', '#f4ead6', '#6f9bff', '#c99368', '#ff6fe0'];
 export const MAX_PLAYERS = 40; // en la sala
 export const MAX_IN_GAME = 10; // dentro de cada juego
 const AWAY_MS = 60_000; // con el juego lleno, quien lleva más de esto fuera cede su plaza
@@ -24,7 +23,7 @@ export class Room {
   constructor({ games, saved = null, onChange = () => {} }) {
     this.games = games;
     this.onChange = onChange;
-    this.players = new Map(); // id -> { id, token, name, color, score, online, awaySince, gameId, request }
+    this.players = new Map(); // id -> { id, token, name, color, aspecto, score, online, awaySince, gameId, request }
     this.tables = new Map(); // idJuego -> { instance }
     this.hostTokens = saved?.hostTokens ?? [];
     for (const p of saved?.players ?? []) {
@@ -32,6 +31,8 @@ export class Room {
       const known = (id) => (games.has(id) ? id : null);
       this.players.set(p.id, { ...p, online: false, awaySince: Date.now(), gameId: known(p.gameId), request: known(p.request) });
     }
+    // Partidas guardadas de antes del vestidor.
+    for (const p of this.players.values()) p.aspecto = limpia(p.aspecto, { ...deEstreno(p.color, this.#simbolos(p.id)), foto: p.aspecto?.foto ?? null });
     for (const p of this.players.values()) if (p.gameId) this.#table(p.gameId);
   }
 
@@ -45,16 +46,20 @@ export class Room {
   isHostToken(token) { return typeof token === 'string' && this.hostTokens.includes(token); }
   removeHost(token) { this.hostTokens = this.hostTokens.filter((t) => t !== token); this.onChange(); }
 
-  addGuest(rawName) {
+  // `aspecto` es el que ese móvil guardó de otra vez, si lo hay.
+  addGuest(rawName, aspecto = null) {
     const name = cleanName(rawName);
     if (!name) throw new RoomError('Escribe tu nombre para entrar.');
     if ([...this.players.values()].some((p) => sameName(p.name, name))) {
       throw new RoomError('Ya hay alguien con ese nombre. Prueba con otro.');
     }
     if (this.players.size >= MAX_PLAYERS) throw new RoomError('La sala está llena.');
+    const cogidos = this.#simbolos();
+    const traje = limpia(aspecto, deEstreno(this.#freeColor(), cogidos));
+    if (cogidos.includes(traje.simbolo)) traje.simbolo = 'inicial';
     const player = {
       id: randomUUID().slice(0, 8), token: randomUUID(), name,
-      color: this.#freeColor(), score: 0, online: false, awaySince: Date.now(), gameId: null, request: null,
+      color: traje.color, aspecto: traje, score: 0, online: false, awaySince: Date.now(), gameId: null, request: null,
     };
     this.players.set(player.id, player);
     this.onChange();
@@ -64,7 +69,40 @@ export class Room {
   // El color que menos gente lleva ahora mismo.
   #freeColor() {
     const uses = (c) => [...this.players.values()].filter((p) => p.color === c).length;
-    return COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+    return COLORES.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+  }
+
+  /* ---------- El vestidor ---------- */
+  // Los emojis no se repiten; las caras, las iniciales y las fotos, sí pueden.
+  #simbolos(menos = null) {
+    return [...this.players.values()].filter((p) => p.id !== menos && EMOJIS.includes(p.aspecto?.simbolo)).map((p) => p.aspecto.simbolo);
+  }
+  vestir(id, nuevo) {
+    const p = this.players.get(id);
+    if (!p) return;
+    const l = limpia(nuevo, p.aspecto);
+    if (l.simbolo !== p.aspecto.simbolo && this.#simbolos(id).includes(l.simbolo)) {
+      l.simbolo = p.aspecto.simbolo;
+      this.#ponTraje(p, l);
+      throw new RoomError(`El ${nuevo.simbolo} ya lo lleva ${[...this.players.values()].find((o) => o.id !== id && o.aspecto.simbolo === nuevo.simbolo).name}.`);
+    }
+    this.#ponTraje(p, l);
+  }
+  ponFoto(id, foto) {
+    const p = this.players.get(id);
+    if (p) this.#ponTraje(p, { ...p.aspecto, foto, simbolo: 'foto' });
+  }
+  #ponTraje(p, l) { p.aspecto = l; p.color = l.color; this.onChange(); }
+  fotosEnUso() { return new Set([...this.players.values()].map((p) => p.aspecto.foto).filter(Boolean)); }
+  aspectos() { return Object.fromEntries([...this.players.values()].map((p) => [p.id, p.aspecto])); }
+  renombrar(id, rawName) {
+    const p = this.players.get(id);
+    const name = cleanName(rawName);
+    if (!p || name === p.name) return;
+    if (!name) throw new RoomError('El nombre no puede quedarse vacío.');
+    if ([...this.players.values()].some((o) => o.id !== id && sameName(o.name, name))) throw new RoomError('Ya hay alguien con ese nombre. Prueba con otro.');
+    p.name = name;
+    this.onChange();
   }
 
   byToken(token) {
@@ -190,7 +228,7 @@ export class Room {
     const me = this.players.get(id);
     const table = me?.gameId && this.tables.get(me.gameId);
     return {
-      players: [...this.players.values()].map(({ token, request, awaySince, ...visible }) => visible),
+      players: [...this.players.values()].map(({ token, request, awaySince, aspecto, ...visible }) => visible),
       games: this.#games(),
       request: me?.request ?? null,
       game: table ? { id: me.gameId, state: table.instance.view(id) } : null,
@@ -199,7 +237,7 @@ export class Room {
   // La pantalla del PC la ve todo el mundo: view(null) no debe incluir secretos.
   viewForHost() {
     return {
-      players: [...this.players.values()].map(({ token, awaySince, ...visible }) => visible),
+      players: [...this.players.values()].map(({ token, awaySince, aspecto, ...visible }) => visible),
       games: this.#games(),
       tables: Object.fromEntries([...this.tables].map(([id, t]) => [id, t.instance.view(null)])),
     };

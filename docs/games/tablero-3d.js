@@ -1,6 +1,7 @@
 // El plató de La Ruta de las Uvas: el mapa, las fichas, los dados y la cámara.
 // No tiene bucle propio: tablero-tele.js llama a frame() en cada fotograma.
-import { botella, campana, copa, dado, ficha, letra, olvidarPiezas } from '../piezas.js';
+import { baila, estelas, ficha, quieta } from '../ficha-3d.js';
+import { botella, campana, copa, dado, letra, muestra, olvidarPiezas } from '../piezas.js';
 import { createRenderer, forgetSkins, glowTexture, lacquer, lights, loadThree, metal, studio } from '../tres.js';
 import { tren as crearTren } from './mapa-figuras.js';
 import { escenarios } from './tablero-escenarios.js';
@@ -51,7 +52,7 @@ export async function crearEscena(lienzo, capa) {
   const arena = nueva(7);
   let mundo = null;
   let podio = null;
-  const gente = new Map(); // id -> { g, emoji, color, p }
+  const gente = new Map(); // id -> { g, pinta, color, nombre… }
   let dados = null; // { n, piezas }
   let juego = null; // arena montada: { clave, ui, grupo }
   let medidas = '';
@@ -71,6 +72,9 @@ export async function crearEscena(lienzo, capa) {
     if (el.dataset.t !== texto) { el.dataset.t = texto; el.textContent = texto; }
     if (color && el.dataset.c !== color) { el.dataset.c = color; el.style.setProperty('--c', color); }
     (el.sitio ??= new T.Vector3()).copy(pos);
+    // Que el nombre no tape el gorro.
+    const f = gente.get(clave);
+    if (f) el.sitio.y += f.g.userData.alto * f.g.scale.y;
   }
   // Se colocan al final, cuando la cámara ya está en su sitio.
   function colocaEtiquetas() {
@@ -82,15 +86,17 @@ export async function crearEscena(lienzo, capa) {
   }
 
   /* ---------- Fichas ---------- */
-  function ponGente(jugadores, emojis) {
-    for (const [id, f] of gente) if (!jugadores.some((p) => p.id === id)) { f.g.removeFromParent(); gente.delete(id); }
+  let estela = null;
+  function ponGente(jugadores) {
+    for (const [id, f] of gente) if (!jugadores.some((p) => p.id === id)) { f.g.removeFromParent(); f.g.userData.olvida(); gente.delete(id); }
     for (const p of jugadores) {
       const antes = gente.get(p.id);
-      const emoji = emojis[p.id] ?? '🍇';
-      if (antes?.emoji === emoji && antes.color === p.color) { antes.nombre = p.name; continue; }
-      const g = ficha(T, emoji, p.color); g.traverse((o) => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) m.envMapIntensity = 0.7; });
-      if (antes) { g.position.copy(antes.g.position); g.scale.copy(antes.g.scale); antes.g.removeFromParent(); }
-      gente.set(p.id, { g, emoji, color: p.color, nombre: p.name, nueva: !antes });
+      const { grito, sonido, ...visto } = p.aspecto; // esto no cambia la pieza
+      const pinta = JSON.stringify([visto, visto.simbolo === 'inicial' && p.name[0]]);
+      if (antes?.pinta === pinta) { antes.nombre = p.name; antes.grito = grito; continue; }
+      const g = ficha(T, p); g.traverse((o) => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) m.envMapIntensity = 0.7; });
+      if (antes) { g.position.copy(antes.g.position); g.scale.copy(antes.g.scale); g.rotation.copy(antes.g.rotation); antes.g.removeFromParent(); antes.g.userData.olvida(); }
+      gente.set(p.id, { g, pinta, grito, estela: visto.estela, color: p.color, nombre: p.name, nueva: !antes, estrena: performance.now() });
     }
   }
   function lleva(f, x, y, z, dt, escala = TALLA) {
@@ -202,7 +208,7 @@ export async function crearEscena(lienzo, capa) {
     dados.piezas.forEach((d, i) => {
       const k = clamp(ms / 620), sale = clamp((ms - 980) / 260);
       d.visible = sale < 1;
-      d.position.copy(f.g.position); d.position.x += (i - (dados.piezas.length - 1) / 2) * 0.95; d.position.y += 1.75 + (1 - suave(k)) * 1.1;
+      d.position.copy(f.g.position); d.position.x += (i - (dados.piezas.length - 1) / 2) * 0.95; d.position.y += 1.75 + f.g.userData.alto * TALLA + (1 - suave(k)) * 1.1;
       d.scale.setScalar(0.8 * (1 - sale) * (0.6 + 0.4 * k) + 0.001);
       d.quaternion.copy(camara.quaternion).multiply(q.setFromEuler(e.set((1 - k) ** 2 * 15, (1 - k) ** 2 * -11, 0)));
     });
@@ -223,11 +229,14 @@ export async function crearEscena(lienzo, capa) {
     const n = ids.length, porFila = n > 5 ? Math.ceil(n / 2) : n;
     ids.forEach((id, i) => {
       const f = gente.get(id); const fila = Math.floor(i / porFila), hay = fila ? n - porFila : porFila;
-      const x = -8.1 + (i % porFila - (hay - 1) / 2) * 1.35, z = n > 5 ? 9.15 + fila * 1.15 : 9.6;
-      lleva(f, x, mundo.camino.suelo(x, z) + 0.02 + Math.max(0, Math.sin(t * 2.4 + i * 1.1) - 0.72) * 1.1, z, dt, 0.8);
-      etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + 1.15), { color: f.color });
+      const x = -8.1 + (i % porFila - (hay - 1) / 2) * 1.55 + (n > 5 ? (fila ? 0.39 : -0.39) : 0), z = n > 5 ? 9.0 + fila * 1.35 : 9.7;
+      lleva(f, x, mundo.camino.suelo(x, z) + 0.02, z, dt, 1);
+      // Cada uno enseña su baile por turnos, y también cuando se cambia de ropa.
+      const luce = performance.now() - f.estrena < 2600 || (Math.floor(t / 2.6) % (n + 1) === i);
+      if (luce) { baila(f.g, t); estela.suelta(f.estela, f.g.position, dt, 0.09); if (f.grito) etiqueta(`g${id}`, f.grito, donde.copy(f.g.position).setY(f.g.position.y + 1.78 + f.g.userData.alto), { clase: 'grito' }); }
+      etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + (n > 5 && !fila ? 1.75 : 1.4)), { color: f.color });
     });
-    if (n) { mira.set(-7.7 + Math.sin(t * 0.12) * 0.7, 1.25, 7.6); enfoca(mira, [Math.sin(t * 0.12) * 0.16 + 0.05, 0.34, 1], 12.5, 8.2, dt, panel); }
+    if (n) { mira.set(-8 + Math.sin(t * 0.12) * 0.4, 1.05, 8.6); enfoca(mira, [Math.sin(t * 0.12) * 0.16 + 0.05, 0.26, 1], porFila * 1.55 + (n > 5 ? 3.8 : 3), n > 5 ? 5.4 : 4.6, dt, panel); }
     else { mira.set(0, 1.2, 0); enfoca(mira, [Math.sin(t * 0.1) * 0.3, 0.62, 1], 34, 19, dt, panel); }
     return { ancho: n ? 12 : 20, noche: 0.05 };
   }
@@ -241,11 +250,13 @@ export async function crearEscena(lienzo, capa) {
     const orden = fin ?? ids; const n = orden.length;
     orden.forEach((id, i) => {
       const f = gente.get(id); let x, y = Y, z, s = 0.8;
-      if (fin && i < 3) { x = X + [0, -1.35, 1.35][i]; y += [1.15, 0.75, 0.45][i] * podioAlto + (i === 0 ? Math.abs(Math.sin(t * 4)) * 0.3 : 0); z = Z; s = 0.92; } else {
+      if (fin && i < 3) { x = X + [0, -1.35, 1.35][i]; y += [1.15, 0.75, 0.45][i] * podioAlto; z = Z; s = 0.92; } else {
         const k = fin ? i - 3 : i, m = fin ? n - 3 : n; const porFila = !fin && m > 5 ? Math.ceil(m / 2) : m; const fila = Math.floor(k / porFila), hay = fila ? m - porFila : porFila;
         x = X + (k % porFila - (hay - 1) / 2) * (fin ? 0.98 : 1.25); z = fin ? -3.75 : -5.2 + fila * 1.15; if (fin) s = 0.62;
       }
       lleva(f, x, y, z, dt, s);
+      if (fin && i < 3) baila(f.g, t, i);
+      if (fin && i === 0) { estela.suelta(f.estela, f.g.position, dt, 0.07); if (f.grito && Math.floor(t / 4) % 2) etiqueta(`g${id}`, f.grito, donde.copy(f.g.position).setY(f.g.position.y + 1.95 + f.g.userData.alto * s), { clase: 'grito' }); }
       etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + 1.42 * s), { color: f.color });
     });
     mira.set(X + 0.2, Y + (fin ? 2.0 : 1.7), Z - 1);
@@ -274,7 +285,7 @@ export async function crearEscena(lienzo, capa) {
   }
 
   function pintaMapa(st, now, dt, panel) {
-    if (!mundo) montaMapa(st.mapa);
+    if (!mundo) { montaMapa(st.mapa); estela = estelas(T, mundo.g); }
     const t = now / 1000; const { turno } = st; const ms = turno ? now - turno.t0 : 0;
     const ids = [...gente.keys()]; const final = st.fase === 'fin' || st.fase === 'premios';
     renderer.toneMappingExposure = 0.86;
@@ -287,6 +298,7 @@ export async function crearEscena(lienzo, capa) {
     let op;
     if (!turno) { dados?.piezas.forEach((d) => d.removeFromParent()); dados = null; }
     let subidos = false; vuela.visible = false;
+    mundo.deco.paradas.tio.visible = st.fase !== 'espera'; mundo.deco.paradas.castell.visible = st.fase !== 'espera' || gente.size < 6; // deja sitio al grupo mientras se viste
 
     if (st.fase === 'espera' || !st.j) op = pintaEspera(t, dt, panel, ids);
     else if (final) op = pintaFinal(st, t, dt, panel, ids);
@@ -310,13 +322,16 @@ export async function crearEscena(lienzo, capa) {
           const s = sitio.a + (sitio.b - sitio.a) * sitio.k; const [x, y, z] = mundo.camino.punto(s), [rx, rz] = mundo.camino.rumbo(s);
           tren.position.set(x, y + 0.16, z); tren.rotation.y = Math.atan2(-rz, rx); subidos = true; donde.set(x, y + 0.72, z);
         }
-        if (av?.tipo === 'llega') donde.y += Math.abs(Math.sin(pasa / 170)) * 0.7;
+        if (av?.tipo === 'llega') baila(f.g, t);
+        if (sitio.b !== undefined || av?.tipo === 'llega') estela.suelta(f.estela, f.g.position, dt);
+        const gorro = f.g.userData.alto * TALLA * 1.18;
         if (ms < 700) f.g.position.lerp(donde, 1 - Math.exp(-dt * 12)); else f.g.position.copy(donde);
         f.g.scale.setScalar(TALLA * 1.18);
         f.g.rotation.y = av?.en === 'gato' && pasa > 700 && pasa < 3200 ? pasa / 45 : sitio.viaje === 'meme' ? sitio.k * 12.566 : 0;
         const quedan = turno.pasos.filter((p) => p.t > ms).length;
-        if (ms > 620 && quedan) etiqueta('pasos', String(quedan), v.copy(f.g.position).setY(f.g.position.y + 1.62), { clase: 'pasos' });
-        etiqueta('turno', f.nombre, v.copy(f.g.position).setY(f.g.position.y + 1.02), { color: f.color, clase: 'turno' });
+        if (ms > 620 && quedan) etiqueta('pasos', String(quedan), v.copy(f.g.position).setY(f.g.position.y + 1.62 + gorro), { clase: 'pasos' });
+        etiqueta('turno', f.nombre, v.copy(f.g.position).setY(f.g.position.y + 1.02 + gorro), { color: f.color, clase: 'turno' });
+        if (f.grito && (av?.tipo === 'llega' ? pasa < 3000 : ms > 500 && ms < 2100)) etiqueta('grito', f.grito, v.copy(f.g.position).setX(f.g.position.x + 1.5).setY(f.g.position.y + 0.72), { clase: 'grito lado' });
         ponDados(turno, f, ms);
 
         // Encuadre: la ficha, y si hay número, también su decorado.
@@ -340,6 +355,7 @@ export async function crearEscena(lienzo, capa) {
       }
     }
     if (!subidos) { const [x, , z] = [12.7, 0, 8.35]; tren.position.set(x, mundo.camino.suelo(x, z) + 0.02, z); tren.rotation.y = 0.35; }
+    estela.mueve(dt);
     mundo.tick(t, dt, { centro: cam.mira.toArray(), ...op });
     mide('mapa'); sombras(); renderer.render(mundo.s, camara);
   }
@@ -357,7 +373,7 @@ export async function crearEscena(lienzo, capa) {
     mundo?.refresca();
   }
   function pintaArena(st, now, dt, panel) {
-    const clave = `${st.mini.id}${st.mini.t0 ?? ''}${[...gente].map(([id, f]) => id + f.emoji)}`;
+    const clave = `${st.mini.id}${st.mini.t0 ?? ''}${[...gente].map(([id, f]) => id + f.pinta)}`;
     const base = `${st.mini.id}|${[...gente.keys()]}`;
     if (!juego || juego.base !== base) {
       quitaArena();
@@ -393,6 +409,7 @@ export async function crearEscena(lienzo, capa) {
     frame(st, now, dt, panel) {
       if (!encaja()) return;
       vivas = new Set();
+      for (const f of gente.values()) quieta(f.g);
       if (st.mini && ['explica', 'mini', 'resultado'].includes(st.fase)) pintaArena(st, now, dt, panel);
       else { quitaArena(); pintaMapa(st, now, dt, panel); }
       colocaEtiquetas();
@@ -401,7 +418,7 @@ export async function crearEscena(lienzo, capa) {
     sitio(id) {
       const f = gente.get(id);
       if (!f) return null;
-      f.g.getWorldPosition(v); v.y += 1; v.project(camara);
+      f.g.getWorldPosition(v); v.y += 1.1 + f.g.userData.alto * f.g.scale.y; v.project(camara);
       return [((v.x + 1) / 2) * ancho, ((1 - v.y) / 2) * alto];
     },
     // Con el telón de carga puesto, pinta dos escenarios una vez: luego los minijuegos entran sin parón.
@@ -409,11 +426,11 @@ export async function crearEscena(lienzo, capa) {
       if (juego) return;
       camara.clearViewOffset(); camara.position.set(0, 3, 22); camara.lookAt(0, 2, 0); camara.updateMatrixWorld();
       for (const id of ['contar', 'rifa']) {
-        const grupo = new T.Group(); arena.s.add(grupo); const f = ficha(T, '🍇', '#fff3dc'); grupo.add(f, copa(T), botella(T)); const esc = escenarios[id]({ T, grupo, n: 2, w: 6 }); ambienta(esc, grupo);
-        renderer.shadowMap.needsUpdate = true; renderer.render(arena.s, camara); grupo.removeFromParent(); grupo.traverse((o) => { if (o.isMesh && !o.geometry.userData?.comun) o.geometry.dispose(); });
+        const grupo = new T.Group(); arena.s.add(grupo); const f = ficha(T, muestra('#fff3dc', '🍇', { gorro: 'corona' })); grupo.add(f, copa(T), botella(T)); const esc = escenarios[id]({ T, grupo, n: 2, w: 6 }); ambienta(esc, grupo);
+        renderer.shadowMap.needsUpdate = true; renderer.render(arena.s, camara); grupo.removeFromParent(); f.userData.olvida(); grupo.traverse((o) => { if (o.isMesh && !o.geometry.userData?.comun) o.geometry.dispose(); });
       }
       cam.lista = false;
     },
-    destruir() { quitaArena(); mundo?.olvidar(); olvidarPiezas(); forgetSkins(); renderer.dispose(); renderer.forceContextLoss(); capa.replaceChildren(); },
+    destruir() { quitaArena(); estela?.olvida(); mundo?.olvidar(); for (const f of gente.values()) f.g.userData.olvida(); olvidarPiezas(); forgetSkins(); renderer.dispose(); renderer.forceContextLoss(); capa.replaceChildren(); },
   };
 }
