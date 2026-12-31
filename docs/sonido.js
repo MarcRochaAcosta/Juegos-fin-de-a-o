@@ -67,9 +67,6 @@ function enmudece() { pendiente = null; if (!hablando) return; clearTimeout(habl
 // La voz grabada de un vídeo: un audio por juego y la lista de frases, cada una con
 // dónde empieza (x), cuánto dura (d) y en qué segundo cae cada palabra (p).
 let grabada = null;
-// Los juegos que van solo con efectos y subtítulos. Para que el Bingo vuelva a hablar en el
-// vídeo basta con quitarlo de aquí: la grabación sigue en videos/voz/.
-const SIN_VOZ = ['bingo'];
 let locutor = null; // la frase grabada que está sonando
 // El nombre del final, entre paréntesis, solo va en el subtítulo.
 const sinNombre = (texto) => texto.split(' (')[0];
@@ -160,7 +157,6 @@ export const sound = {
   // Prepara la voz grabada de un juego. Si no la hay, el vídeo va con subtítulos.
   async carga(juego) {
     grabada = null;
-    if (SIN_VOZ.includes(juego)) return;
     try {
       const [lista, mp3] = await Promise.all(['json', 'mp3'].map((x) => fetch(new URL(`./videos/voz/${juego}.${x}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('sin voz'); return x === 'json' ? r.json() : r.arrayBuffer(); })));
       audio ??= contexto();
