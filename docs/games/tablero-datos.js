@@ -76,20 +76,20 @@ export const DADOS_TXT = {
 
 // `que` se lee en la tele; `como`, en el móvil.
 export const JUEGOS_TXT = {
-  uvas: { nombre: 'Las doce uvas', que: 'Plaça llena y las campanadas a su ritmo, que nunca es fijo. Hay que comerse una uva justo en cada una.', como: 'Toca cuando el aro llegue a la uva.' },
-  cava: { nombre: 'Can Burbuja', que: 'En esta bodega el cava se abre a lo bruto. Agitad la botella hasta que reviente: gana quien descorche antes.', como: 'Toca la botella lo más rápido que puedas.' },
-  contar: { nombre: 'Uvas al vuelo', que: 'Al Ever Uva se le ha caído la carga. Pasarán patos, cruasanes y algún gato: contad solo los racimos.', como: 'Mira la tele. Al final dirás cuántos racimos había.' },
-  petardo: { nombre: 'El correfoc', que: 'La mecha está encendida y el caganer, ocupado. Nadie sabe cuánto queda: gana quien aguante más sin que le explote.', como: 'Mantén el dedo puesto y suéltalo antes de la explosión.' },
-  luces: { nombre: 'El coro viral', que: 'Cangrejo, pato, rana y pingüino cantan en orden. Hay que repetirlo de memoria, y cada vez es más largo.', como: 'Mira la tele y repite el orden.' },
-  abuela: { nombre: 'Un, dos, tres, pica paret', que: 'Corred hacia la abuela cuando cuente contra la pared. Si os pilla corriendo, vuela la zapatilla y vais hacia atrás.', como: 'Mantén el dedo para correr. ¡Suelta en cuanto se gire!' },
-  cuerda: { nombre: '¿Con cebolla o sin cebolla?', que: 'El debate de siempre, resuelto como toca: tirando de una cuerda. Gana el equipo que se lleve la tortilla.', como: 'Toca sin parar para tirar de la cuerda.' },
-  rifa: { nombre: 'La Grossa', que: 'Lo importante es la salud, pero gana el número más alto que no haya elegido nadie más. Si dos coinciden, los dos fuera.', como: 'Elige un número en secreto.' },
-  brindis: { nombre: '¡Brindis!', que: 'Cena en la azotea, y hay gato. Levantad la copa en cuanto salga la palabra «¡Brindis!». Ojo, que hay otras que se le parecen.', como: 'Toca solo cuando ponga «¡Brindis!».' },
-  cana: { nombre: 'La caña perfecta', que: 'Tres cañas, una raya en el vaso y un pulso que ya no es el de las ocho. Servid justo hasta la raya. Si se derrama, cero.', como: 'Mantén para servir y suelta en la raya. La última, mirando la tele.' },
-  patata: { nombre: 'El turrón caliente', que: 'Recién sacado del horno y con la mecha encendida. Pasadlo rápido: a quien le explote en las manos queda fuera y bebe.', como: 'Si te llega, toca a quién se lo pasas. ¡Corre!' },
+  uvas: { nombre: 'Las doce uvas', que: 'Doce uvas al ritmo de un reloj que va a trompicones. Y cuando creáis que ya está, otra vez: de oído, más deprisa y valiendo el doble.', como: 'Toca cuando el aro llegue a la uva. En la segunda vuelta no hay aro: escucha la tele.' },
+  cava: { nombre: 'Can Burbuja', que: 'En esta bodega el cava se abre a lo bruto. Agitad hasta que reviente, pero disimulad cuando mire el camarero o perderéis gas.', como: 'Toca lo más rápido que puedas. ¡Y ni un toque cuando mire el camarero!' },
+  contar: { nombre: 'Uvas al vuelo', que: 'Al Ever Uva se le ha caído la carga. Primero, contad los racimos. En las otras dos rondas no sabréis qué había que contar hasta que haya pasado todo.', como: 'Mira la tele y fíjate en todo. Después dirás cuántos había.' },
+  petardo: { nombre: 'El correfoc', que: 'Tres petardos, y ninguna mecha dura lo mismo. Suma los segundos que aguantes de cada uno; si te explota, ese no cuenta.', como: 'Mantén el dedo puesto y suéltalo antes de la explosión. Tres veces.' },
+  luces: { nombre: 'El coro viral', que: 'Cangrejo, pato, rana y pingüino cantan en orden. Hay que repetirlo de memoria. Cada vez es más largo y más rápido… y de vez en cuando, al revés.', como: 'Mira la tele y repite el orden. Si pone «al revés», del último al primero.' },
+  abuela: { nombre: 'Un, dos, tres, pica paret', que: 'Un pasillo larguísimo y una abuela con mucha mala idea: a veces hace el amago y no se gira. Si os pilla corriendo, vuela la zapatilla.', como: 'Mantén el dedo para correr. ¡Suelta en cuanto se gire!' },
+  cuerda: { nombre: '¿Con cebolla o sin cebolla?', que: 'El debate de siempre, resuelto como toca: tirando de una cuerda. Al mejor de tres, que con la tortilla no se juega.', como: 'Toca sin parar para tirar de la cuerda.' },
+  rifa: { nombre: 'La Grossa', que: 'Cuatro sorteos. Te llevas tantos puntos como tu número, siempre que no lo haya elegido nadie más. El último vale doble.', como: 'Elige un número en secreto: alto, pero que no lo repita nadie.' },
+  brindis: { nombre: '¡Brindis!', que: 'Cena en la azotea, y hay gato. Siete brindis. Levantad la copa en cuanto salga «¡Brindis!», bien escrito. Hay palabras que se le parecen muchísimo, y picar resta.', como: 'Toca solo cuando ponga «¡Brindis!».' },
+  cana: { nombre: 'La caña perfecta', que: 'Cinco cañas, una raya en el vaso y un pulso que ya no es el de las ocho. Cada grifo va a su velocidad. Si se derrama, cero.', como: 'Mantén para servir y suelta en la raya. Las dos últimas, mirando la tele.' },
+  patata: { nombre: 'El turrón caliente', que: 'Recién sacado del horno y con la mecha encendida. Pasadlo rápido: a quien le explote en las manos, bebe. Si sois pocos, cada uno aguanta dos explosiones.', como: 'Si te llega, toca a quién se lo pasas. ¡Corre!' },
   votos: { nombre: '¿Quién es más probable?', que: 'Se lee una frase y cada persona vota a alguien. Puntúa quien piensa como la mayoría, y bebe la persona señalada.', como: 'Vota a la persona más probable. Tú también vales.' },
-  trola: { nombre: '¿Verdad o trola?', que: 'Seis frases que suenan a grupo de WhatsApp de la familia. ¿Es verdad o te la están colando? Cuanto antes, más puntos.', como: 'Decide si es verdad o trola. Acertar rápido vale más.' },
-  topos: { nombre: 'Caza uvas', que: 'Las uvas asoman y se esconden. La dorada vale 3. El carbón resta 2, así que mirad dónde ponéis el dedo.', como: 'Toca las uvas en cuanto salgan. El carbón, ni tocarlo.' },
+  trola: { nombre: '¿Verdad o trola?', que: 'Ocho frases que suenan a grupo de WhatsApp de la familia. ¿Es verdad o te la están colando? Cuanto antes, más puntos.', como: 'Decide si es verdad o trola. Acertar rápido vale más.' },
+  topos: { nombre: 'Caza uvas', que: 'Las uvas asoman y se esconden. La dorada vale 3 y el carbón resta 3. Y conforme avanza la noche, todo va más deprisa y con más carbón.', como: 'Toca las uvas en cuanto salgan. El carbón, ni tocarlo.' },
 };
 
 // Los ocho sectores de la ruleta, en el mismo orden que en el servidor.
@@ -120,6 +120,8 @@ export const PREMIOS_TXT = {
 };
 // Cuándo sale de viaje la ficha tras un aviso, y cuánto tarda: primero da tiempo a leerlo.
 export const viajeDe = (av) => (av.tipo === 'tren' ? [350, Math.round(av.ms * 0.5)] : [Math.round(av.ms * 0.52), 1250]);
+// Lo que pasa volando en «Uvas al vuelo»
+export const COSAS_TXT = { '🍇': ['Cuántos racimos', 'racimos'], '🦆': ['Cuántos patos', 'patos'], '🥐': ['Cuántos cruasanes', 'cruasanes'], '🐈': ['Cuántos gatos', 'gatos'], '🍍': ['Cuántas piñas', 'piñas'], '⚽': ['Cuántos balones', 'balones'], '📻': ['Cuántas radios', 'radios'] };
 export const juntar = (nombres) => (nombres.length < 2 ? nombres[0] ?? '' : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`);
 export const tragosTxt = (n) => `${n} ${n === 1 ? 'trago' : 'tragos'}`;
 export const uvasTxt = (n) => `${n} ${Math.abs(n) === 1 ? 'uva' : 'uvas'}`;

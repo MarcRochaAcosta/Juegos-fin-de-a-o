@@ -82,11 +82,12 @@ export const ARENAS = {
           dados = g.filter((x) => x <= now).length;
           const sig = g[dados];
           const falta = sig ? sig - now : 0;
-          aro.visible = Boolean(sig) && falta < 1000;
+          aro.visible = Boolean(sig) && falta < 1000 && dados < 12; // la segunda vuelta es de oído
           if (aro.visible) { aro.scale.setScalar(1 + (falta / 1000) * 1.1); aro.material.opacity = 1 - falta / 1100; }
           const ult = dados ? now - g[dados - 1] : 9999;
           cara.scale.setScalar(1 + Math.max(0, 1 - ult / 260) * 0.07);
         } else aro.visible = false;
+        dados = dados > 12 ? dados - 12 : dados;
         cara.userData.pon(11.8 + (dados / 12) * 0.2);
         const { bola } = esc.casa.userData; bola.position.y += (3.75 - (dados / 12) * 0.45 - bola.position.y) * 0.1;
         ids.forEach((id, i) => {
@@ -158,12 +159,13 @@ export const ARENAS = {
     const moldes = new Map();
     const crea = { '🍇': () => { const g = racimo(T); g.scale.setScalar(1.35); return g; }, '🦆': () => escaneado(T, 'rubber_duck_toy', 0.75), '🥐': () => escaneado(T, 'croissant', 0.8), '⚽': () => escaneado(T, 'football', 0.6), '🍍': () => { const g = pieza(T, (b) => pina(b, 0, -0.3, 0, 1.5)); return g; }, '🐈': () => { const g = gatoGira(T); g.scale.setScalar(0.62); const c = new T.Group(); g.position.y = -0.4; c.add(g); return c; }, '📻': () => escaneado(T, 'boombox', 0.85) };
     const cosa = (e) => { if (!moldes.has(e)) moldes.set(e, crea[e]()); const c = new T.Group(); c.add(moldes.get(e).clone()); return c; };
-    let vuelan = null;
+    let vuelan = null; let ronda = 0;
     const VUELA = 2300;
     return {
       esc, vista: { mira: [0, 2.55, 0], dir: [0, 0.1, 1], w: Math.max(w + 0.3, 10.5), t: 6.6 },
-      pinta({ st, juego, ms, t }) {
-        chase(t);
+      pinta({ st, juego, now, t }) {
+        chase(t); const ms = juego ? now - juego.desde : 0;
+        if (juego && juego.ronda !== ronda) { ronda = juego.ronda; for (const s of vuelan ?? []) s.removeFromParent(); vuelan = null; }
         if (juego && !vuelan) vuelan = juego.cosas.map((c) => { const s = cosa(c.e); s.visible = false; grupo.add(s); return s; });
         vuelan?.forEach((s, i) => {
           const c = juego.cosas[i]; const p = (ms - c.t) / VUELA;
@@ -177,8 +179,9 @@ export const ARENAS = {
           f.g.position.set(x, 0, 1.25); f.g.scale.setScalar(1.05);
           f.g.rotation.set(juego && !juego.abierto ? -0.18 : 0, juego && !juego.abierto ? Math.sin(t * 2.2 + i) * 0.35 : 0, 0);
           const listo = juego?.dichos.includes(id);
-          const dice = st.resultado?.final?.dicho[id];
-          etiqueta(id, dice !== undefined ? `${f.nombre}: ${dice}` : f.nombre, donde.set(x, 1.52, 1.25), { color: f.color, clase: listo ? 'gana' : '' });
+          const dice = juego?.dicho?.[id]; const bien = dice !== undefined && dice === juego.solucion;
+          if (dice !== undefined) etiqueta(`n${id}`, String(dice), donde.set(x, 2.0, 1.25), { clase: bien ? 'numero' : 'numero mal' });
+          etiqueta(id, juego?.suma[id] != null ? `${f.nombre} ${juego.suma[id]}` : f.nombre, donde.set(x, 1.52, 1.25), { color: f.color, clase: listo ? 'gana' : '' });
           if (st.resultado?.lista.find((r) => r.id === id)?.puesto === 1) celebra(f.g, t, i);
         });
       },
@@ -201,12 +204,13 @@ export const ARENAS = {
     const chispas = trozos(k, 260, '#ffc64a', 0.05, { emissive: '#ff8a1e', emissiveIntensity: 2.2 });
     const humo = trozos(k, 160, '#5b4a4a', 0.2);
     const hollin = new T.MeshStandardMaterial({ color: '#1c1517', roughness: 0.95 });
-    const van = ids.map(() => 0);
-    let boom = null;
+    const van = ids.map(() => 0); const cagPos = esc.cag.position.clone(); const cagGiro = esc.cag.rotation.z;
+    let boom = null; let ronda = 0;
     return {
       esc, vista: { mira: [0, 1.6, 0.3], dir: [0, 0.27, 1], w, t: 7.4 },
-      pinta({ juego, st, ms, t, dt }) {
-        const pum = juego?.pum;
+      pinta({ juego, st, now, ms: ms0, t, dt }) {
+        const pum = juego?.pum; const ms = juego?.desde ? now - juego.desde : Math.min(ms0, 0);
+        if (juego && juego.ronda !== ronda && !pum) { ronda = juego.ronda; boom = null; esc.cag.position.copy(cagPos); esc.cag.rotation.z = cagGiro; }
         chase(t, pum ? 12 : 3);
         if (pum && boom === null) { boom = t; this.tiembla = 1.6; for (let i = 0; i < 3; i++) chispas.suelta(0, 1.2, 0, 80, 9 - i * 2); humo.suelta(0, 1, 0, 120, 5); }
         const x2 = boom === null ? 0 : t - boom;
@@ -235,7 +239,7 @@ export const ARENAS = {
           f.g.rotation.set(0, 0, agarra ? Math.sin(t * 34 + i) * 0.05 : 0);
           [cabeza.material, c.material] = tocado ? [f.g.userData.piel[0], hollin] : f.g.userData.piel;
           if (tocado) { f.g.position.y = Math.max(0, Math.sin(clamp(x2 / 0.9) * Math.PI) * 2.2); f.g.rotation.z = x2 < 0.9 ? x2 * 7 * (i % 2 ? 1 : -1) : 0; }
-          const texto = solto ? `${f.nombre} ${(juego.soltado[id] / 1000).toFixed(1).replace('.', ',')} s` : f.nombre;
+          const texto = solto ? `${f.nombre} ${(juego.soltado[id] / 1000).toFixed(1).replace('.', ',')} s` : juego?.suma[id] ? `${f.nombre} · ${(juego.suma[id] / 1000).toFixed(1).replace('.', ',')}` : f.nombre;
           etiqueta(id, texto, donde.set(f.g.position.x, f.g.position.y + 1.6, sz), { color: f.color, clase: tocado ? 'mal' : solto ? 'gana' : '' });
         });
       },
@@ -397,14 +401,14 @@ export const ARENAS = {
     const b = drum(T); b.scale.setScalar(0.86); b.position.set(0, 1.78, -1.5); grupo.add(b);
     const bolas = drumPhysics(T, b);
     bolas.set(['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟', '🍀', '🎟️', '💰', '⭐']);
-    bolas.spin(2.4);
+    bolas.spin(2.4); let vueltas = 2.4;
     return {
       esc, vista: { mira: [0, 2.05, 0], dir: [0, 0.16, 1], w: w + 0.2, t: 6.2 },
       pinta({ juego, t, dt, st }) {
         chase(t);
-        if (st.fase === 'resultado') bolas.spin(0);
+        const gira = st.fase === 'resultado' || (juego && !juego.abierto) ? 0 : 2.4; if (gira !== vueltas) { vueltas = gira; bolas.spin(gira); }
         bolas.update(dt); b.userData.cage.rotation.x += bolas.speed * dt;
-        const dicho = st.resultado?.final?.dicho;
+        const dicho = juego?.dicho;
         ids.forEach((id, i) => {
           const f = gente.get(id); const [x] = sitios[i];
           const listo = juego?.dichos.includes(id);
@@ -412,7 +416,7 @@ export const ARENAS = {
           f.g.position.set(x, 0, 1.25); f.g.scale.setScalar(1.12); f.g.rotation.set(0, 0, 0);
           const n = dicho?.[id];
           const repe = n !== undefined && Object.values(dicho).filter((q) => q === n).length > 1;
-          etiqueta(id, listo && !dicho ? `${f.nombre} ✓` : f.nombre, donde.set(x, 1.62, 1.25), { color: f.color, clase: repe ? 'fuera' : listo ? 'gana' : '' });
+          etiqueta(id, listo && !dicho ? `${f.nombre} ✓` : juego?.suma[id] != null ? `${f.nombre} ${juego.suma[id]}` : f.nombre, donde.set(x, 1.62, 1.25), { color: f.color, clase: repe ? 'fuera' : listo ? 'gana' : '' });
           if (n !== undefined) etiqueta(`n${id}`, String(n), donde.set(x, 2.1, 1.25), { clase: repe ? 'numero mal' : 'numero' });
           if (r?.puesto === 1) celebra(f.g, t, i);
         });
@@ -513,7 +517,8 @@ export const ARENAS = {
           const f = gente.get(id); const [x, z] = sitio(i); const fuera = juego?.fuera.includes(id); const tiene = q === id; cae[i] += ((fuera ? 1 : 0) - cae[i]) * (1 - Math.exp(-dt * 6));
           f.g.position.set(x, tiene ? Math.abs(Math.sin(t * 16)) * 0.12 : Math.sin(clamp(cae[i]) * Math.PI) * 1.4, z); f.g.scale.setScalar(1 - cae[i] * 0.12); f.g.rotation.set(0, 0, tiene ? Math.sin(t * 40) * 0.08 : cae[i] * 1.45 * (i % 2 ? 1 : -1));
           const { cabeza, cuerpo, piel } = f.g.userData; [cabeza.material, cuerpo.material] = fuera ? [piel[0], hollin] : piel;
-          etiqueta(id, f.nombre, donde.set(x, fuera ? 0.62 : tiene ? 2.0 : 1.42, z), { color: f.color, clase: fuera ? 'fuera' : tiene ? 'mal' : '' });
+          const roto = juego?.pum === id && !fuera; if (roto) { f.g.position.y = Math.abs(Math.sin(t * 9)) * 0.5; f.g.rotation.z = Math.sin(t * 22) * 0.25; }
+          etiqueta(id, `${f.nombre}${ids.length <= 6 && juego && !fuera ? ` ${'♥'.repeat(juego.vidas[id] ?? 0)}` : ''}`, donde.set(x, fuera ? 0.62 : tiene ? 2.0 : 1.42, z), { color: f.color, clase: fuera ? 'fuera' : tiene ? 'mal' : '' });
           if (st.resultado?.lista.find((e) => e.id === id)?.puesto === 1) celebra(f.g, t, i);
         });
         chispas.mueve(dt); humo.mueve(dt); void ultimo;

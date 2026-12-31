@@ -22,8 +22,8 @@ export const ESTILOS = { mezcla: 'De todo', pop: 'Pop', rap: 'Rap', villancicos:
 
 // Qué suena en cada momento y a qué volumen
 const MOMENTOS = {
-  menu: { plato: 'fiesta', vol: 0.85 }, mapa: { plato: 'fiesta', vol: 0.5 }, final: { plato: 'fiesta', vol: 0.8 },
-  accion: { plato: 'accion', vol: 0.6 }, charla: { plato: 'calma', vol: 0.4 }, video: { plato: 'calma', vol: 0.3 },
+  menu: { plato: 'fiesta', vol: 1 }, mapa: { plato: 'fiesta', vol: 0.85 }, final: { plato: 'fiesta', vol: 1 },
+  accion: { plato: 'accion', vol: 0.95 }, charla: { plato: 'calma', vol: 0.6 }, suave: { plato: 'calma', vol: 0.34 }, video: { plato: 'calma', vol: 0.38 },
   nada: null,
 };
 const ENERGIA = { fiesta: 2, accion: 3, calma: 1 };
@@ -87,7 +87,7 @@ function aplica(seg = 0.9) {
     funde(p, m.vol * volumen ** 1.6 * (agachada ? 0.38 : 1), agachada ? 0.18 : seg);
     if (p.el.paused) {
       const ctx = contexto(); if (ctx.state !== 'running') ctx.resume().catch(() => {});
-      p.el.play().then(() => { if (ctx.state === 'running') { ponBloqueo(false); canal?.postMessage(yo); } else ponBloqueo(true); }, (err) => { if (err.name === 'NotAllowedError') ponBloqueo(true); });
+      p.el.play().then(() => { if (ctx.state === 'running') { ponBloqueo(false); canal?.postMessage({ mia: yo }); } else ponBloqueo(true); }, (err) => { if (err.name === 'NotAllowedError') ponBloqueo(true); });
     }
   }
   avisa();
@@ -99,11 +99,18 @@ function gesto() {
   if (!encendida) return;
   const ctx = contexto();
   if (!cedida && !bloqueada && ctx.state === 'running') return;
-  cedida = false; ctx.resume().then(() => { ponBloqueo(false); if (actual && !actual.el.paused) canal?.postMessage(yo); aplica(); }, () => {});
+  cedida = false; ctx.resume().then(() => { ponBloqueo(false); if (actual && !actual.el.paused) canal?.postMessage({ mia: yo }); aplica(); }, () => {});
 }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, gesto, { capture: true });
 // Con la página abierta dos veces, solo suena la última que se ha tocado.
-if (canal) canal.onmessage = (e) => { if (e.data !== yo && encendida && !cedida) { cedida = true; aplica(0.3); } };
+if (canal) {
+  canal.onmessage = ({ data }) => {
+    if (!encendida) return;
+    if (data.mia && !cedida) { cedida = true; aplica(0.3); }
+    if (data.libre && cedida) { cedida = false; aplica(); } // la que sonaba se ha cerrado: vuelve aquí
+  };
+  addEventListener('pagehide', () => { if (encendida && !cedida) canal.postMessage({ libre: yo }); });
+}
 
 export const musica = {
   enciende() { if (!encendida) { encendida = true; aplica(); } },

@@ -28,7 +28,7 @@ export default {
       ];
     },
     (e) => {
-      titulo(e, 'bingo', 'Bingo cañí', 'Más de cien bolas y ninguna es normal');
+      titulo(e, 'bingo', 'Bingo cañí', 'Doscientas cincuenta bolas y ninguna es normal');
       return [['Bienvenidos al Bingo cañí. Como el de toda la vida, pero con peor gusto.']];
     },
     (e) => {
@@ -83,12 +83,14 @@ export default {
     (e) => {
       const [a, b, c] = e.p;
       const f = e.fondo('rayos'); f.style.cssText = '--r1:#1330b8;--r2:#0f2690'; e.sound.aviso();
-      e.cosa(h('div', { class: 'vd-ventana' }, h('header', {}, 'cartones.exe'), h('div', {}, h('span', { style: 'font-size:96px' }, '⚠️'), 'Ha salido una bola loca. ¿Desea guardar los cambios en su dignidad?'), h('footer', {}, h('span', {}, 'No'), h('span', {}, 'Tampoco'))), { y: 330, entra: 'pop' });
+      e.cosa(h('div', { class: 'vd-ventana' }, h('header', {}, 'cartones.exe'), h('div', {}, h('span', { style: 'font-size:96px' }, '⚠️'), 'Ha salido una bola especial. ¿Desea guardar los cambios en su dignidad?'), h('footer', {}, h('span', {}, 'No'), h('span', {}, 'Tampoco'))), { y: 330, entra: 'pop' });
       const quita = () => { for (const x of f.parentElement.querySelectorAll('.vd-cosa')) x.remove(); };
       return [
-        ['Y cuidado, que hay bolas locas.', null, { pausa: 500 }],
+        ['Y cuidado, que hay bolas especiales. De las que fastidian…', null, { pausa: 500 }],
         ['Terremoto: se mezclan todas las casillas.', () => { quita(); e.sound.boom(); e.sacude(); const C = carton({ x: 800, y: 400, s: 0.98 }, e).baila('tiembla'); for (let k = 0; k < 6; k++) e.luego(k * 260, () => C.el.append(...[...C.el.children].sort(() => Math.random() - 0.5))); e.texto('🌪️ ¡Terremoto!', 'show', { x: 800, y: 110, entra: 'golpe' }); }, { min: 1900 }],
         ['Cambiazo: tu cartón pasa a otro, y el suyo a ti. Como los turrones.', () => { quita(); e.sound.whoosh(); e.texto('🔄 ¡Cambiazo!', 'show', { x: 800, y: 110, entra: 'golpe' }); const A = e.actor(a, { x: 260, y: 520, alto: 380 }); const B = e.actor(b, { x: 1340, y: 520, alto: 380 }); const C1 = carton({ x: 580, y: 460, s: 0.55 }, e); const C2 = carton({ x: 1020, y: 460, s: 0.55 }, e); for (let k = 0; k < 6; k++) C1.sella(k, a); e.luego(700, () => { C1.mueve({ x: 1020, y: 380 }, 900); C2.mueve({ x: 580, y: 540 }, 900); }); e.luego(1700, () => { A.cara('susto'); A.dice('¡Eh!'); B.cara('chulo'); B.dice('Gracias, guapi'); }); }, { min: 3000 }],
+        ['La fregona te borra marcas, y el hielo congela a quien va ganando. Por listo.', () => { quita(); e.sound.mal(); e.texto('🧹 🥶 🕴️', 'show', { x: 800, y: 110, entra: 'golpe' }); const C = carton({ x: 560, y: 430, s: 0.9 }, e); [1, 4, 6, 9].forEach((i) => C.sella(i, a)); e.luego(1100, () => { e.sound.whoosh(); C.casillas.forEach((x) => { while (x.childElementCount) x.lastElementChild.remove(); }); C.baila('tiembla'); }); e.actor(b, { x: 1230, y: 530, alto: 400, cara: 'susto' }).baila('tiembla'); }, { pausa: 500 }],
+        ['Y las que ayudan: comodines, regalos y un empujón a quien va el último.', () => { quita(); e.sound.bien(); e.party(0.6); e.texto('🃏 🎁 🏮', 'show', { x: 800, y: 110, entra: 'golpe' }); const C = carton({ x: 560, y: 430, s: 0.9 }, e); [0, 5, 10].forEach((i, k) => e.luego(500 + k * 450, () => C.sella(i, b))); e.actor(b, { x: 1230, y: 530, alto: 400, cara: 'risa' }).baila('bota'); }, { pausa: 500 }],
         ['Y reto: lo que diga la bola, se hace. Sin llorar.', () => { quita(); e.texto('🤪 ¡Reto!', 'show', { x: 800, y: 110, entra: 'golpe' }); const A = e.actor(c, { x: 800, y: 530, alto: 420, cara: 'mareo' }).baila('menea'); A.dice('🎶 Pa-pa-paaa… 🎶'); e.sound.firma('trompeta'); }, { min: 2000, pausa: 500 }],
       ];
     },

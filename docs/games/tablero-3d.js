@@ -417,7 +417,8 @@ export async function crearEscena(lienzo, capa) {
       if (!encaja()) return;
       vivas = new Set();
       for (const f of gente.values()) quieta(f.g);
-      if (st.mini && ['explica', 'mini', 'resultado'].includes(st.fase)) pintaArena(st, now, dt, panel);
+      // En la animación de entrada, el escenario se monta detrás, cuando ya lo tapa todo.
+      if (st.mini && (['explica', 'mini', 'resultado'].includes(st.fase) || (st.fase === 'momento' && now > st.hasta - 4900))) pintaArena(st, now, dt, panel);
       else { quitaArena(); pintaMapa(st, now, dt, panel); }
       colocaEtiquetas();
     },

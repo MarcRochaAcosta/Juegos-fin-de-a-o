@@ -58,7 +58,7 @@ export function mount(root, { me, send }) {
         wall.append(s.el);
       }
       const over = c.status !== 'playing';
-      if (over && s.status === 'playing' && c.status === 'guessed') { party(); sound.fanfare(); setTimeout(() => sound.firma(player.aspecto?.sonido), 1000); setTimeout(() => sound.jaime('tresPuntos', { veces: 1 }), 2200); }
+      if (over && s.status === 'playing' && c.status === 'guessed') { party(); sound.fanfare(); setTimeout(() => sound.firma(player.aspecto?.sonido), 1000); setTimeout(() => sound.jaime('acierto'), 500); setTimeout(() => sound.jaime('tresPuntos', { veces: 1 }), 2200); }
       if (over && s.status === 'playing' && c.status === 'passed') sound.jaime('teLoRecordaremos', { cada: 30_000 });
       s.status = c.status;
       s.el.style.setProperty('--c', player.color);

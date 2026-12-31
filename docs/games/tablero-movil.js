@@ -2,7 +2,7 @@
 import { dot, h, painter } from '../dom.js';
 import { party } from '../fiesta.js';
 import { retrato } from '../retrato.js';
-import { DADOS_TXT, JUEGOS_TXT, LOCAS_TXT, ZONAS, juntar, tragosTxt, uvasTxt } from './tablero-datos.js';
+import { COSAS_TXT, DADOS_TXT, JUEGOS_TXT, LOCAS_TXT, ZONAS, juntar, tragosTxt, uvasTxt } from './tablero-datos.js';
 
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 const vibra = (ms) => navigator.vibrate?.(ms);
@@ -45,7 +45,7 @@ function aporrear(texto, clase) {
 }
 // Botones con la gente de la sala, para señalar a alguien.
 const personas = (gente, ids, alTocar, clase = () => '') => h('div', { class: 'tm-gente' }, ids.map((id) => gente.find((p) => p.id === id)).filter(Boolean).map((p) => tecla({ class: clase(p.id), 'aria-label': p.name }, () => alTocar(p.id), null, dot(p), h('span', {}, p.name))));
-const VALE = { uva: 1, oro: 3, carbon: -2 };
+const VALE = { uva: 1, oro: 3, carbon: -3 };
 const COSA = { uva: '🍇', oro: '🌟', carbon: '🪨' };
 const MANDOS = {
   cana({ manda }) {
@@ -70,12 +70,12 @@ const MANDOS = {
   patata({ manda, gente }) {
     const caja = h('div', { class: 'tm-pila centro' }); let paso = '';
     return { el: caja, pinta(j) {
-      const p = JSON.stringify([j.tengo, j.fuera, j.pum, !j.tengo && j.quien, j.vivos.length, j.tengo && j.pases]); if (p === paso) return; paso = p;
+      const p = JSON.stringify([j.tengo, j.fuera, j.pum, j.vidas, !j.tengo && j.quien, j.vivos.length, j.tengo && j.pases]); if (p === paso) return; paso = p;
       const nombre = (id) => gente().find((x) => x.id === id)?.name ?? '';
       caja.classList.toggle('quema', j.tengo);
       if (j.tengo) { vibra([90, 40, 90]); caja.replaceChildren(h('h2', { class: 'letters' }, '¡Quema! ¡Pásalo!'), personas(gente(), j.vivos, (a) => { vibra(20); manda({ a }); })); return; }
       if (j.pum === me() ) vibra(500);
-      caja.replaceChildren(h('span', { class: 'tm-ojos' }, j.pum ? '💥' : j.fuera ? '🫠' : '🍫'), h('h3', {}, j.pum ? (j.fuera && j.pum === me() ? '¡Te ha explotado!' : `¡Le ha explotado a ${nombre(j.pum)}!`) : j.fuera ? 'Ya estás fuera. A reírte.' : 'Atención, que vuelve…'), h('p', { class: 'tm-orden' }, j.quien ? `Lo tiene ${nombre(j.quien)}` : j.pum === me() ? 'Un trago, y a mirar.' : ''));
+      caja.replaceChildren(h('span', { class: 'tm-ojos' }, j.pum ? '💥' : j.fuera ? '🫠' : '🍫'), h('h3', {}, j.pum ? (j.pum === me() ? '¡Te ha explotado!' : `¡Le ha explotado a ${nombre(j.pum)}!`) : j.fuera ? 'Ya estás fuera. A reírte.' : 'Atención, que vuelve…'), h('p', { class: 'tm-vidas' }, j.vidas > 0 && !j.fuera && j.vivos.length < 6 ? '❤️'.repeat(j.vidas) : ''), h('p', { class: 'tm-orden' }, j.quien ? `Lo tiene ${nombre(j.quien)}` : j.pum === me() ? 'Un trago, y a seguir.' : ''));
     } };
     function me() { return gente.yo; }
   },
@@ -127,8 +127,8 @@ const MANDOS = {
       if (k < 0) return;
       dadas.add(k); vibra(18);
       const dif = Math.round(now - j.golpes[k]); const d = Math.abs(dif);
-      nota.textContent = d < 80 ? '¡Clavada!' : d < 160 ? '¡Bien!' : d < 270 ? 'Vale' : dif < 0 ? 'Muy pronto' : 'Muy tarde';
-      nota.className = `tm-nota ${d < 270 ? 'bien' : 'mal'}`;
+      nota.textContent = d < 70 ? '¡Clavada!' : d < 140 ? '¡Bien!' : d < 230 ? 'Vale' : dif < 0 ? 'Muy pronto' : 'Muy tarde';
+      nota.className = `tm-nota ${d < 230 ? 'bien' : 'mal'}`;
       manda({ k, dif });
     }, null, aro, h('span', { class: 'uvaza' }));
     let vivo = true;
@@ -136,7 +136,9 @@ const MANDOS = {
       if (!vivo) return;
       requestAnimationFrame(gira);
       const now = serverNow();
-      const sig = j?.golpes.find((g, i) => g > now - 60 && !dadas.has(i));
+      const sig = j?.golpes.find((g, i) => i < 12 && g > now - 60 && !dadas.has(i));
+      // La segunda vuelta es de oído
+      if (j && now > j.golpes[11] + 700 && now < j.golpes[12] - 100 && nota.dataset.de !== 'oido') { nota.dataset.de = 'oido'; nota.className = 'tm-nota bien'; nota.textContent = '¡Otra vez! De oído y vale doble'; b.classList.add('oido'); }
       const falta = sig ? sig - now : 9999;
       aro.style.opacity = falta < 1000 ? String(Math.min(1, 1.15 - falta / 1000)) : '0';
       aro.style.transform = `scale(${1 + Math.max(0, falta) / 1000 * 1.25})`;
@@ -145,30 +147,32 @@ const MANDOS = {
   },
   cava(o) {
     const m = aporrear('¡Agita!', 'cava')(o);
-    return { ...m, pinta(j) { m.num.textContent = j.puesto ? `${j.puesto}.º` : `${Math.round((j.va / j.meta) * 100)} %`; m.b.disabled = Boolean(j.puesto); m.b.lastChild.textContent = j.puesto ? '¡Descorchada!' : '¡Agita!'; m.b.style.setProperty('--p', j.va / j.meta); } };
+    let veces = 0;
+    return { ...m, pinta(j) { if (j.pillado > veces) vibra([160, 60, 160]); veces = j.pillado; m.b.dataset.mira = j.calma; m.num.textContent = !j.puesto && j.calma === 'si' ? '✋' : j.puesto ? `${j.puesto}.º` : `${Math.round((j.va / j.meta) * 100)} %`; m.b.disabled = Boolean(j.puesto); m.b.lastChild.textContent = j.puesto ? '¡Descorchada!' : { no: '¡Agita!', avisa: '¡Que viene el camarero!', si: '¡Disimula!' }[j.calma]; m.b.style.setProperty('--p', j.va / j.meta); } };
   },
   cuerda(o) {
     const m = aporrear('¡Tira!', 'cuerda')(o);
-    return { ...m, pinta(j) { const mio = j.equipo ? 1 : -1; m.b.classList.toggle('azul', j.equipo === 1); m.num.textContent = j.equipo ? 'Sin cebolla' : 'Con cebolla'; m.b.disabled = j.fin; m.b.lastChild.textContent = j.fin ? (j.nudo * mio > 0 ? '¡Ganáis!' : 'Os han arrastrado') : j.nudo * mio > 20 ? '¡Vais ganando!' : j.nudo * mio < -20 ? '¡Más fuerte!' : '¡Tira!'; } };
+    return { ...m, pinta(j) { const mio = j.equipo ? 1 : -1; m.b.classList.toggle('azul', j.equipo === 1); m.num.textContent = j.equipo ? 'Sin cebolla' : 'Con cebolla'; const e = j.equipo; const van = `${j.ganados[e]} a ${j.ganados[1 - e]}`; m.b.disabled = !j.tira; m.b.lastChild.textContent = j.fin ? (j.ganados[e] > j.ganados[1 - e] ? `¡Ganáis ${van}!` : j.ganados[e] < j.ganados[1 - e] ? `Perdéis ${van}` : 'Empate') : !j.tira ? (j.ronda ? `Vais ${van}. ¡Ahora otro!` : 'Prepárate…') : j.nudo * mio > 20 ? '¡Vais ganando!' : j.nudo * mio < -20 ? '¡Más fuerte!' : '¡Tira!'; } };
   },
   contar({ manda }) {
     let n = 15;
     const num = h('b', { class: 'tm-cuantas digits' }, '15');
     const mas = (d) => h('button', { onclick: () => { n = Math.max(0, Math.min(60, n + d)); num.textContent = n; } }, d > 0 ? `+${d}` : `−${-d}`);
     const caja = h('div', { class: 'tm-pila' });
-    const pide = [h('h3', {}, '¿Cuántos racimos había?'), num, h('div', { class: 'tm-cuatro' }, mas(-5), mas(-1), mas(1), mas(5)), h('button', { class: 'primary alto', onclick: () => manda({ n }) }, 'Eso es')];
+    const pide = (j) => [h('span', { class: 'tm-ojos' }, j.que), h('h3', {}, `¿${COSAS_TXT[j.que][0]} había?`), num, h('div', { class: 'tm-cuatro' }, mas(-5), mas(-1), mas(1), mas(5)), h('button', { class: 'primary alto', onclick: () => manda({ n }) }, 'Eso es')];
     let paso = '';
-    return { el: caja, pinta(j) { const p = j.dicho !== null ? `d${j.dicho}` : String(j.abierto); if (p === paso) return; paso = p;
-      caja.replaceChildren(...(j.dicho !== null ? [h('h3', {}, 'Has dicho'), h('b', { class: 'tm-cuantas' }, String(j.dicho))] : j.abierto ? pide : [h('span', { class: 'tm-ojos' }, '👀'), h('h3', {}, 'Mira la tele y cuenta los racimos')])); } };
+    return { el: caja, pinta(j) { const p = `${j.ronda}${j.dicho}${j.abierto}${j.solucion}`; if (p === paso) return; paso = p;
+      if (j.solucion !== null) { vibra(j.vale > 5 ? 40 : [120, 60, 120]); caja.replaceChildren(h('h3', {}, `Había ${j.solucion} ${COSAS_TXT[j.que][1]}`), h('b', { class: 'tm-cuantas' }, j.vale === null ? '–' : `+${j.vale}`), h('p', { class: 'tm-orden' }, j.dicho === null ? 'No has contestado' : j.dicho === j.solucion ? '¡Clavado!' : `Habías dicho ${j.dicho}`)); return; }
+      caja.replaceChildren(...(j.dicho !== null ? [h('h3', {}, 'Has dicho'), h('b', { class: 'tm-cuantas' }, String(j.dicho))] : j.abierto ? pide(j) : [h('span', { class: 'tm-ojos' }, j.que ?? '👀'), h('h3', {}, j.que ? `Mira la tele y cuenta los ${COSAS_TXT[j.que][1]}` : 'Fíjate en todo: luego te lo preguntan'), h('p', { class: 'tm-orden' }, `Ronda ${Math.max(1, j.ronda)} de ${j.rondas}`)])); } };
   },
   petardo({ manda }) {
-    const t = h('span');
+    const t = h('span'); let visto = 0;
     const b = tecla({ class: 'tm-grande petardo' }, () => { vibra(15); manda({ coge: true }); }, () => manda({ coge: false }), h('b', { class: 'tm-num' }, '🧨'), t);
     return { el: b, pinta(j, mini, now) {
       const fin = j.soltado !== null;
-      b.disabled = fin || j.pum; b.classList.toggle('boom', j.pum && !fin);
-      t.textContent = fin ? `Has aguantado ${(j.soltado / 1000).toFixed(1).replace('.', ',')} s` : j.pum ? '¡Te ha explotado!' : j.cogido ? 'Aguanta… y suelta' : now < mini.t0 + 2500 ? 'Pon el dedo ya' : 'No lo has cogido a tiempo';
-      if (j.pum && !fin) vibra(400);
+      const de = j.desde || mini.t0; const luego = now < de && j.ronda > 1; b.disabled = fin || j.pum; b.classList.toggle('boom', j.pum && !fin);
+      t.textContent = fin ? `Has aguantado ${(j.soltado / 1000).toFixed(1).replace('.', ',')} s` : j.pum ? '¡Te ha explotado!' : j.cogido ? 'Aguanta… y suelta' : now < de + 2500 ? (luego ? `Petardo ${j.ronda} de ${j.rondas}: pon el dedo` : 'Pon el dedo ya') : 'No lo has cogido a tiempo';
+      if (j.pum && !fin && visto !== j.ronda) { visto = j.ronda; vibra(400); }
     } };
   },
   luces({ manda }) {
@@ -177,7 +181,8 @@ const MANDOS = {
     return { el: h('div', { class: 'tm-pila' }, t, h('div', { class: 'tm-luces' }, pads)), pinta(j) {
       const puede = j.fase === 'repite' && !j.fuera && j.va < j.largo;
       for (const p of pads) p.disabled = !puede;
-      t.textContent = j.fuera ? 'Te has equivocado. A mirar.' : j.fase === 'repite' ? (puede ? `Te toca: ${j.va} de ${j.largo}` : '¡Perfecto!') : 'Mira la tele…';
+      t.textContent = j.fuera ? 'Te has equivocado. A mirar.' : j.fase === 'repite' ? (puede ? `${j.reves ? '¡AL REVÉS!' : 'Te toca'}: ${j.va} de ${j.largo}` : '¡Perfecto!') : j.reves && j.fase === 'mira' ? 'Mira la tele: esta va al revés' : 'Mira la tele…';
+      t.classList.toggle('reves', Boolean(j.reves));
     } };
   },
   abuela({ manda }) {
@@ -195,12 +200,14 @@ const MANDOS = {
   rifa({ manda }) {
     let n = null;
     const caja = h('div', { class: 'tm-pila' });
-    let hecho = '';
+    let hecho = ''; let ronda = 0;
     function pon(j) {
-      const clave = `${j.dicho}|${n}`; if (clave === hecho) return; hecho = clave;
+      if (ronda !== j.ronda) { ronda = j.ronda; n = null; }
+      const clave = `${j.ronda}|${j.abierto}|${j.dicho}|${n}`; if (clave === hecho) return; hecho = clave;
+      if (!j.abierto) { if (j.vale !== null) vibra(j.vale ? 60 : [120, 60, 120]); caja.replaceChildren(h('h3', {}, j.dicho ? `Tu ${j.dicho}` : 'Prepárate…'), h('b', { class: 'tm-cuantas' }, j.vale === null ? '🎟️' : j.vale ? `+${j.vale}` : '✖'), h('p', { class: 'tm-orden' }, j.vale === null ? '' : j.vale ? `¡Solo lo tenías tú! Llevas ${j.suma}` : `Repetido. Sigues con ${j.suma}`)); return; }
       caja.replaceChildren(...(j.dicho ? [h('h3', {}, 'Tu número'), h('b', { class: 'tm-cuantas' }, String(j.dicho)), h('p', { class: 'muted' }, 'Que no se te escape…')]
-        : [h('h3', {}, 'Elige un número'), h('div', { class: 'tm-numeros' }, Array.from({ length: j.hasta }, (_, i) => h('button', { class: n === i + 1 ? 'gold' : '', onclick: () => { n = i + 1; pon(j); } }, String(i + 1)))),
-          h('button', { class: 'primary alto', disabled: n === null, onclick: () => manda({ n }) }, n === null ? 'Toca uno' : `Me quedo el ${n}`)]));
+        : [h('h3', {}, j.ronda === j.rondas ? 'El último: vale doble' : `Sorteo ${j.ronda} de ${j.rondas}`), h('div', { class: 'tm-numeros' }, Array.from({ length: j.hasta }, (_, i) => h('button', { class: n === i + 1 ? 'gold' : '', onclick: () => { n = i + 1; pon(j); } }, String(i + 1)))),
+          h('button', { class: 'primary alto', disabled: n === null, onclick: () => manda({ k: j.ronda, n }) }, n === null ? 'Toca uno' : `Me quedo el ${n}`)]));
     }
     return { el: caja, pinta: pon };
   },
@@ -293,7 +300,7 @@ export function montar(root, { me, send, serverNow, vestidor }) {
     const toca = b && espera <= 0 ? b.n : 0;
     if (toca && bebido !== st.turno.n) { bebido = st.turno.n; vibra([220, 90, 220, 90, 320]); }
     const yo = st.yo && [st.yo.tirada, st.yo.dados, st.yo.media, st.loca];
-    pinta(zona, [toca, st.reto, st.voto, st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
+    pinta(zona, [toca, st.reto, st.voto, st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.recuento, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
       switch (st.fase) {
         case 'espera': {
           const yo = jugadores.find((p) => p.id === me.id);
@@ -307,8 +314,13 @@ export function montar(root, { me, send, serverNow, vestidor }) {
           const { id, faltan } = st.turno;
           if (toca) return bebida(toca);
           return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, id === me.id ? '¡Te mueves tú!' : `Mueve ${nombre(id)}`),
-            h('p', { class: 'tm-orden' }, id === me.id ? 'Mira la tele' : faltan === 1 ? 'Después vas tú' : faltan > 1 ? `Te faltan ${faltan} turnos` : 'Tú ya has movido. Ahora viene un minijuego.'));
+            h('p', { class: 'tm-orden' }, id === me.id ? 'Mira la tele' : faltan === 1 ? 'Después vas tú' : faltan > 1 ? `Te faltan ${faltan} turnos` : 'Tú ya has movido. Después, recuento y minijuego.'));
         }
+        case 'recuento': {
+          const r = st.recuento.find((x) => x.id === me.id); const n = st.recuento.indexOf(r) + 1;
+          return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, 'Recuento de uvas'), r && h('p', { class: 'tm-gana' }, `${r.mas > 0 ? '+' : r.mas < 0 ? '−' : ''}${Math.abs(r.mas)}`, uva()), r && h('p', { class: 'tm-orden' }, `Vas ${n}.º, con ${r.campanas} 🔔 y ${uvasTxt(r.uvas)}.`), h('p', { class: 'tm-orden' }, 'Marc abre el minijuego cuando estéis.'));
+        }
+        case 'momento': return h('div', { class: 'tm-pila centro tm-momento' }, h('span', { class: 'tm-ojos' }, '🎮'), h('h2', { class: 'letters enorme' }, '¡Momento minijuego!'), h('p', { class: 'tm-orden' }, 'Dedos preparados. Mira la tele.'));
         case 'reto': return reto(st, nombre);
         case 'explica': return h('div', { class: 'ticket-wrap' }, h('div', { class: 'ticket tm-explica' }, h('p', { class: 'tb-antetitulo' }, 'Minijuego'), h('h2', {}, JUEGOS_TXT[st.mini.id].nombre), h('p', {}, JUEGOS_TXT[st.mini.id].como),
           h('button', { class: 'primary alto', disabled: st.listo, onclick: () => { vibra(20); send({ type: 'listo' }); } }, st.listo ? 'Esperando a los demás…' : '¡Listo!')));
@@ -341,6 +353,7 @@ export function montar(root, { me, send, serverNow, vestidor }) {
         h('span', { class: 'v' }, '🔔 ', String(st.yo.campanas)), h('span', { class: 'v' }, uva(), String(st.yo.uvas))]);
       if (fase !== st.fase) {
         if (fase && st.fase === 'dados') vibra([40, 60, 40]);
+        if (fase && st.fase === 'momento') vibra([80, 60, 80, 60, 260]);
         if (fase && st.fase === 'reto' && st.reto.id === me.id) vibra([60, 40, 60, 40, 200]);
         if (fase && st.fase === 'resultado' && st.resultado.lista.find((r) => r.id === me.id)?.tragos) vibra([220, 90, 220]);
         if (fase && st.fase === 'resultado' && st.resultado.lista.find((r) => r.id === me.id)?.puesto === 1) party(0.6);

@@ -65,6 +65,7 @@
 .tb-palabra { align-self: start; margin-top: 11vh; font: 400 clamp(4rem, 9.5vw, 12rem)/1 var(--show); animation: slam 260ms var(--spring); }
 .tb-palabra.buena { color: var(--gold); }
 .tb-orden { align-self: start; margin-top: 9vh; font: 400 clamp(2rem, 3.4vw, 4rem)/1.1 var(--show); text-shadow: 0 3px 0 #2a050c, 0 6px 18px rgb(8 0 2 / 0.7); animation: slam 420ms var(--spring); }
+.tb-orden.placa { padding: 0.18em 0.6em 0.28em; border-radius: 99px; background: rgb(42 5 12 / 0.88); font-size: clamp(1.6rem, 2.7vw, 3.2rem); }
 .tb-orden.rojo { color: #ff6a55; font-size: clamp(3rem, 6vw, 7rem); }
 .tb-antetitulo { color: var(--ink-soft); font-weight: 700; }
 .tb-explica { align-self: start; margin-top: 1vh; width: min(92%, 860px); animation: rise 460ms var(--spring); }
@@ -327,3 +328,43 @@ html:has(.tm-grande) { overscroll-behavior: none; }
 .tb-opciones.ritmo button { min-height: 52px; min-width: 190px; }
 @media (max-height: 780px) { .tb-regla { padding: 4px 14px 5px; margin-top: 5px; font-size: 0.86rem; } }
 @media (max-height: 780px) { .tb-tabla ol:has(li:nth-child(9)) + .tb-regla { display: none; } }
+
+/* Recuento de uvas: se queda quieto hasta que Marc abre el minijuego */
+.tb[data-fase='recuento'] .tb-centro { right: clamp(290px, 24vw, 480px); }
+.tb-recuento { width: min(92%, 720px); margin-top: 7vh; }
+.tb-recuento ol:has(li:nth-child(6)) { grid-template-columns: 1fr; }
+.tb-recuento li { min-height: clamp(34px, 5vh, 48px); animation: rise 420ms calc(120ms + var(--i) * 70ms) var(--out) both; }
+.tb-recuento .v { min-width: 3.2em; justify-content: flex-end; }
+.tb-recuento .extra { display: inline-flex; gap: 10px; font-size: 1.15rem; }
+.tb-recuento .mas { color: var(--grape-deep); } .tb-recuento .menos { color: #b3122a; }
+.tb-mando.recuento { left: 0 !important; right: clamp(290px, 24vw, 480px); justify-content: center; bottom: 2vh; }
+.tb-mando.recuento .primary { min-height: 78px; min-width: 300px; font-size: 2rem; animation: tb-llama 1400ms ease-in-out infinite; }
+.tb-pista { padding: 4px 16px 5px; border-radius: 99px; background: rgb(38 4 11 / 0.8); font-weight: 700; }
+@keyframes tb-llama { 50% { transform: scale(1.05); } }
+
+/* ¡Momento minijuego! */
+.tb-momento { position: absolute; inset: 0; z-index: 5; overflow: hidden; border-radius: 26px; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; align-items: center; background: #7a0c1a; animation: tb-abre 420ms var(--ya) var(--out) both; }
+.tb-momento .rayos { position: absolute; left: 50%; top: 42%; width: 240vmax; height: 240vmax; margin: -120vmax; background: repeating-conic-gradient(#c41127 0 10deg, #e0302f 10deg 20deg); animation: tb-gira 26s linear infinite; will-change: transform; }
+.tb-momento .puntos { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgb(255 225 150 / 0.65), transparent 46%), radial-gradient(circle, rgb(255 243 220 / 0.16) 0 5px, transparent 6px) 0 0 / 34px 34px; }
+.tb-momento .titulo { position: relative; display: grid; justify-items: center; font: 400 clamp(4.4rem, 11vw, 13rem)/0.92 var(--show); rotate: -4deg; }
+.tb-momento .fila { display: flex; }
+.tb-momento .fila i { font-style: normal; animation: tb-cae 620ms calc(var(--ya) + 180ms + var(--i) * 34ms) var(--spring) both; }
+.tb-momento .carrete { position: relative; height: 1.5em; overflow: hidden; padding: 0 1.1em; margin-bottom: 3vh; min-width: min(80%, 15em); border-radius: 99px; font: 400 clamp(2.2rem, 4.4vw, 5rem)/1.5 var(--show); color: var(--ink); background: var(--cream); box-shadow: 0 0 0 7px var(--gold), 0 14px 34px rgb(8 0 2 / 0.5); animation: rise 460ms calc(var(--ya) + 1500ms) var(--spring) both, tb-cantado 640ms calc(var(--ya) + 4700ms) var(--spring); }
+.tb-momento .carrete ul { list-style: none; margin: 0; padding: 0; animation: tb-carrete 2800ms calc(var(--ya) + 1900ms) cubic-bezier(0.12, 0.62, 0.16, 1) both; }
+.tb-momento .carrete li { height: 1.5em; text-align: center; white-space: nowrap; }
+.tb-momento .gente { position: relative; display: flex; justify-content: center; gap: 1vw; height: 21vh; }
+.tb-momento .gente .retrato { height: 100%; animation: rise 460ms calc(var(--ya) + 900ms + var(--i) * 60ms) var(--spring) both, tb-salta 620ms calc(var(--ya) + 1500ms + var(--i) * 90ms) ease-in-out infinite alternate; }
+.tb[data-fase='momento'] .tb-tabla, .tb[data-fase='momento'] .tb-tags { visibility: hidden; }
+@keyframes tb-abre { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(78% at 50% 50%); } }
+@keyframes tb-gira { to { transform: rotate(360deg); } }
+@keyframes tb-cae { from { opacity: 0; transform: translateY(-1.1em) rotate(-24deg) scale(1.5); } 30% { opacity: 1; } }
+@keyframes tb-carrete { to { transform: translateY(calc(var(--n) * -1.5em)); } }
+@keyframes tb-cantado { 40% { scale: 1.12; } }
+@keyframes tb-salta { to { translate: 0 -14%; } }
+.tm-momento { animation: slam 520ms var(--spring); }
+.tm-momento .tm-ojos { font-size: 8rem; animation: tb-brinda 420ms ease-in-out infinite alternate; }
+.tm-orden.reves { color: #ff8f6e; }
+.tm-vidas { font-size: 2rem; min-height: 1.4em; }
+.tm-grande.cava[data-mira='avisa'] { --face: #d98a12; --side: #7a4a02; } .tm-grande.cava[data-mira='si'] { --face: #d11f1f; --side: #6b0808; } .tm-grande.cava[data-mira='si']::before { opacity: 0.25; }
+.tb-orden.rojo.reves { font-size: clamp(2.4rem, 4.4vw, 5rem); }
+@media (prefers-reduced-motion: reduce) { .tb-momento .rayos, .tb-momento .gente .retrato, .tb-mando.recuento .primary, .tm-momento .tm-ojos { animation: none; } }

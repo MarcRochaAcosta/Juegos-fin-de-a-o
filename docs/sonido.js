@@ -10,7 +10,10 @@ let audio = null;
 musica.silencio(!on);
 let lastClick = 0;
 
-function tone(freq, start, length, volume, type = 'triangle', to = freq) {
+// Por dónde salen los tonos: al altavoz, o por el control de volumen que pida quien los toca.
+let destino = null;
+export function sale(nodo) { destino = nodo; }
+export function tone(freq, start, length, volume, type = 'triangle', to = freq) {
   audio ??= contexto();
   if (audio.state === 'suspended') audio.resume().catch(() => {});
   const osc = audio.createOscillator();
@@ -21,14 +24,14 @@ function tone(freq, start, length, volume, type = 'triangle', to = freq) {
   if (to !== freq) osc.frequency.exponentialRampToValueAtTime(to, t + length);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  osc.connect(gain).connect(audio.destination);
+  osc.connect(gain).connect(destino ?? audio.destination);
   osc.start(t);
   osc.stop(t + length);
 }
 
 // Un soplido de ruido filtrado: rascar un disco, aplausos, platillos…
 let blanco = null;
-function ruido(start, length, volume, f0, f1 = f0, q = 1.2) {
+export function ruido(start, length, volume, f0, f1 = f0, q = 1.2) {
   audio ??= contexto();
   if (audio.state === 'suspended') audio.resume().catch(() => {});
   if (!blanco) { blanco = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = blanco.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -37,7 +40,7 @@ function ruido(start, length, volume, f0, f1 = f0, q = 1.2) {
   const filtro = audio.createBiquadFilter(); filtro.type = 'bandpass'; filtro.Q.value = q;
   filtro.frequency.setValueAtTime(f0, t); filtro.frequency.exponentialRampToValueAtTime(f1, t + length);
   const gain = audio.createGain(); gain.gain.setValueAtTime(volume, t); gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  src.connect(filtro).connect(gain).connect(audio.destination); src.start(t, Math.random() * 0.5); src.stop(t + length);
+  src.connect(filtro).connect(gain).connect(destino ?? audio.destination); src.start(t, Math.random() * 0.5); src.stop(t + length);
 }
 
 // A qué velocidad van los subtítulos de cada personaje si el vídeo se ve sin sonido.
@@ -64,6 +67,9 @@ function enmudece() { pendiente = null; if (!hablando) return; clearTimeout(habl
 // La voz grabada de un vídeo: un audio por juego y la lista de frases, cada una con
 // dónde empieza (x), cuánto dura (d) y en qué segundo cae cada palabra (p).
 let grabada = null;
+// Los juegos que van solo con efectos y subtítulos. Para que el Bingo vuelva a hablar en el
+// vídeo basta con quitarlo de aquí: la grabación sigue en videos/voz/.
+const SIN_VOZ = ['bingo'];
 let locutor = null; // la frase grabada que está sonando
 // El nombre del final, entre paréntesis, solo va en el subtítulo.
 const sinNombre = (texto) => texto.split(' (')[0];
@@ -154,6 +160,7 @@ export const sound = {
   // Prepara la voz grabada de un juego. Si no la hay, el vídeo va con subtítulos.
   async carga(juego) {
     grabada = null;
+    if (SIN_VOZ.includes(juego)) return;
     try {
       const [lista, mp3] = await Promise.all(['json', 'mp3'].map((x) => fetch(new URL(`./videos/voz/${juego}.${x}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('sin voz'); return x === 'json' ? r.json() : r.arrayBuffer(); })));
       audio ??= contexto();

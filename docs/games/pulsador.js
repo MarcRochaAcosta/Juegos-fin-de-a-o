@@ -22,7 +22,7 @@ export function mount(root, { me, send }) {
   button.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const open = h('button', { class: 'primary', onclick: () => { send({ type: 'open' }); sound.jaime('ahoraSi'); } }, 'Abrir pulsador');
-  const correct = h('button', { class: 'gold', onclick: () => { party(); sound.fanfare(); setTimeout(() => sound.jaime('unPunto'), 850); send({ type: 'correct' }); } }, 'Acierto: +1');
+  const correct = h('button', { class: 'gold', onclick: () => { party(); sound.fanfare(); setTimeout(() => { sound.jaime('acierto'); sound.jaime('unPunto', { veces: 2 }); }, 600); send({ type: 'correct' }); } }, 'Acierto: +1');
   const wrong = h('button', { onclick: () => { sound.boo(); setTimeout(() => sound.jaime('pasaTurno'), 700); send({ type: 'wrong' }); } }, 'Fallo: pasa turno');
 
   // La pantalla principal maneja la ronda, pero no pulsa.

@@ -33,7 +33,7 @@ function loop(now) {
   if (canvas.height !== Math.round(innerHeight * px)) { canvas.height = Math.round(innerHeight * px); }
   ctx.setTransform(px, 0, 0, px, 0, 0);
   ctx.clearRect(0, 0, innerWidth, innerHeight);
-  bits = bits.filter((b) => b.life > 0 && b.y < innerHeight + 60);
+  bits = bits.filter((b) => b.life > 0 && b.y < innerHeight + 60).slice(-900); // con la página tapada se acumularía
   for (const b of bits) {
     b.life -= dt;
     b.vx *= 1 - 1.5 * dt;

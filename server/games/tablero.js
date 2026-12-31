@@ -18,7 +18,7 @@ const RETO = { uvas: 8, tragos: 2 }; // lo que se gana por hacerlo y lo que se b
 const PUNTOS_FINAL = [5, 3, 2]; // puntos para la clasificación general
 // Cuánto se alarga todo lo que hay que leer o entender.
 export const RITMOS = { tranquilo: 1.5, rapido: 1 };
-export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200, retoElige: 14_000, retoVota: 8000, retoFin: 4200 };
+export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, momento: 6200, cuenta: 3500, resultado: 7000, premio: 4200, retoElige: 14_000, retoVota: 8000, retoFin: 4200 };
 
 const elige = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const barajar = (lista) => {
@@ -34,7 +34,7 @@ export default {
 
   create({ players, addPoints, after }) {
     let g = null; // partida en marcha; null mientras se espera
-    let fase = 'espera'; // espera | intro | dados | turno | reto | explica | mini | resultado | premios | fin
+    let fase = 'espera'; // espera | intro | dados | turno | reto | recuento | momento | explica | mini | resultado | premios | fin
     let hasta = null; // cuándo se pasa solo a lo siguiente
     let reloj = null;
     let siguiente = null;
@@ -115,6 +115,7 @@ export default {
         if (g.loca === 'lluvia') for (const x of g.j.values()) x.uvas += 5;
       }
       publicar();
+      g.antes = new Map([...g.j].map(([id, x]) => [id, { uvas: x.uvas, campanas: x.campanas, tragos: x.tragos }]));
       pasar('dados', pausa ? null : lento(T.dados) + (g.loca ? 3500 : 0), aMover);
     }
 
@@ -355,16 +356,23 @@ export default {
       return bolsa.splice(i, 1)[0];
     }
 
+    // Se acaban los turnos: recuento de uvas, y ahí se espera a que Marc abra el minijuego.
     function aMinijuego() {
-      if (g) g.turno = null;
-      explicar(sacarMini(enLinea().length || 1), false);
+      g.turno = null;
+      publicar();
+      g.recuento = [...g.j].map(([id, x]) => { const a = g.antes?.get(id) ?? x; return { id, uvas: x.uvas, campanas: x.campanas, mas: x.uvas - a.uvas, masCampanas: x.campanas - a.campanas, tragos: x.tragos - a.tragos }; })
+        .sort((a, b) => b.campanas - a.campanas || b.uvas - a.uvas);
+      pasar('recuento', null, () => explicar(sacarMini(enLinea().length || 1), false));
     }
 
     function explicar(id, ensayo) {
       mini = { def: MINIJUEGOS.get(id), juego: null, t0: null, listos: new Set(), ensayo, ids: [] };
       resultado = null;
-      pasar('explica', lento(T.explica), jugar);
+      // Primero, la animación. La explicación espera a que todos digan «¡Listo!» o a que Marc empiece.
+      pasar('momento', T.momento, () => pasar('explica', null, jugar));
     }
+
+    const revisarListos = () => { if (enLinea().length && enLinea().every((id) => mini.listos.has(id))) pasar('explica', 500, jugar); };
 
     function jugar() {
       const este = mini;
@@ -477,7 +485,7 @@ export default {
         if (!g) return;
         g.j.delete(id);
         g.visto.delete(id);
-        if (g.j.size < 2) { clearTimeout(reloj); volver(); } else if (fase === 'reto' && g.reto?.id === id) { clearTimeout(reloj); g.reto = null; turno(); } else if (!pausa) revisarDados();
+        if (g.j.size < 2) { clearTimeout(reloj); volver(); } else if (fase === 'reto' && g.reto?.id === id) { clearTimeout(reloj); g.reto = null; turno(); } else if (fase === 'explica') revisarListos(); else if (!pausa) revisarDados();
       },
       onEnd() { clearTimeout(reloj); },
 
@@ -509,7 +517,7 @@ export default {
         }
         if (a.type === 'listo' && fase === 'explica' && !mini.listos.has(who.id)) {
           mini.listos.add(who.id);
-          if (enLinea().every((id) => mini.listos.has(id))) pasar('explica', 500, jugar);
+          revisarListos();
         }
         if (a.type === 'mini' && fase === 'mini' && mini.ids.includes(who.id)) mini.juego.accion(who.id, a);
       },
@@ -518,6 +526,7 @@ export default {
         const base = {
           fase, hasta, dura,
           ...(g && { ronda: g.ronda, ultima: ultima(), precio: PRECIO, meta: META, loca: g.loca }),
+          ...(g?.recuento && fase === 'recuento' && { recuento: g.recuento }),
           ...(g?.reto && fase === 'reto' && { reto: { id: g.reto.id, n: g.reto.n, texto: g.reto.texto, s: g.reto.s, t0: g.reto.t0 ?? null, estado: g.reto.estado, uvas: RETO.uvas, tragos: RETO.tragos, beben: g.reto.beben ?? null, dado: g.reto.dado ?? null } }),
           ...(mini && { mini: miniBase() }),
           ...(resultado && fase === 'resultado' && { resultado }),

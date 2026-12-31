@@ -1,4 +1,5 @@
 // Servidor HTTP (sirve docs/) + WebSocket (sincronización en tiempo real).
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -8,6 +9,12 @@ import { DOCS_DIR, originAllowed } from './config.js';
 import { LoginLimiter, checkAdmin } from './auth.js';
 import { RoomError } from './room.js';
 
+// Cambia cada vez que se arranca con alguna página distinta.
+const VERSION = (() => {
+  const suma = createHash('sha1');
+  for (const f of fs.readdirSync(DOCS_DIR, { recursive: true }).sort()) if (/\.(js|css|html)$/.test(f)) suma.update(fs.readFileSync(path.join(DOCS_DIR, f)));
+  return suma.digest('hex').slice(0, 10);
+})();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 const MAX_MSG_PER_SECOND = 40;
 const MIN_GAP_MS = 40; // como mucho, 25 envíos por segundo
@@ -139,6 +146,9 @@ export function createApp({ room, admin, fotos }) {
     }
 
     if (m.t === 'resume') {
+      // Una página abierta desde antes de un cambio: que se recargue y siga donde estaba.
+      // La de GitHub no lleva versión y se queda como está.
+      if (ws.propia && m.v !== '' && m.v !== VERSION) { send(ws, { t: 'bye', reason: null, nueva: true }); return ws.close(); }
       if (room.isHostToken(m.token)) return joinHost(ws, m.token);
       const player = room.byToken(m.token);
       return player ? joinPlayer(ws, player) : send(ws, { t: 'expired' });
@@ -158,6 +168,7 @@ export function createApp({ room, admin, fotos }) {
   wss.on('connection', (ws, req) => {
     // Con el túnel todo llega desde localhost; Cloudflare indica la dirección real.
     ws.ip = req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress;
+    ws.propia = !/github\.io$/.test(req.headers.origin ?? '');
     ws.alive = true;
     let windowStart = 0;
     let count = 0;
@@ -230,6 +241,7 @@ function serveStatic(req, res) {
   if (!file.startsWith(DOCS_DIR + path.sep) || pathname.includes('\0')) { res.writeHead(404).end(); return; }
   fs.readFile(file, (err, body) => {
     if (err) { res.writeHead(404).end('No encontrado'); return; }
+    if (file.endsWith('.html')) body = String(body).replace('name="version" content=""', `name="version" content="${VERSION}"`);
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
   });
 }

@@ -6,10 +6,10 @@ import { retrato } from '../retrato.js';
 import { musica } from '../musica.js';
 import { sound } from '../sonido.js';
 import { crearEscena } from './tablero-3d.js';
-import { CASILLAS, DADOS_TXT, JUEGOS_TXT, LOCAS_TXT, PREMIOS_TXT, RULETA, ZONAS, juntar, tragosTxt, uvasTxt, viajeDe } from './tablero-datos.js';
+import { CASILLAS, COSAS_TXT, DADOS_TXT, JUEGOS_TXT, LOCAS_TXT, PREMIOS_TXT, RULETA, ZONAS, juntar, tragosTxt, uvasTxt, viajeDe } from './tablero-datos.js';
 
 // Los que van a golpe de sonido se juegan sin música; en los que se habla, bajita.
-const MUSICA_MINI = { uvas: 'nada', luces: 'nada', brindis: 'nada', petardo: 'nada', patata: 'nada', votos: 'charla', trola: 'charla' };
+const MUSICA_MINI = { uvas: 'suave', luces: 'suave', votos: 'charla', trola: 'charla' };
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 // La ruleta: ocho porciones con su dibujo; el sector k queda centrado a k × 45°.
 function hazRuleta() {
@@ -75,6 +75,8 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
   }
   // Jaime lo explica las primeras veces; luego ya os lo sabéis.
   const di = (k, veces = 1) => sound.jaime(k, { veces });
+  // Lo corto lo canta siempre, sin atosigar.
+  const canta = (k, cada = 6000) => sound.jaime(k, { cada });
   // Lo que le pasó a cada persona en su último turno: se queda escrito en el marcador.
   let notas = {};
   // Lo primero del turno: a quién le toca y qué ha sacado.
@@ -92,6 +94,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     clearTimeout(quitaTrago);
     if (!lista.length && !salvados.length) return trago.replaceChildren();
     if (lista.length) sound.glup(); else sound.ding();
+    canta(lista.length ? 'beber' : 'agua');
     const muchos = lista.length > 3;
     trago.replaceChildren(h('div', { class: lista.length ? 'caja' : 'caja agua' },
       h('span', { class: 'copa', 'aria-hidden': 'true' }, lista.length ? '🍷' : '💧'),
@@ -134,23 +137,23 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     ({
       oro() { sound.coin(); anuncia('Dado de oro', `${yo} gana ${uvasTxt(av.uvas[t.id])} solo por lanzar.`, ms); },
       uva() { sound.coin(); anuncia('Uvas', av.lleno ? `${yo} ya lleva 3 dados: gana ${uvasTxt(av.uvas[t.id])}.` : `${yo} gana ${uvasTxt(av.uvas[t.id])}.`, ms, 'bien'); },
-      carbon() { sound.lose(); di('quitan', 2); anuncia('Menos mil de aura', av.uvas[t.id] ? `Carbón: ${yo} pierde ${uvasTxt(-av.uvas[t.id])}.` : `Carbón, pero ${yo} se libra: no tenía uvas.`, ms); },
-      ladron() { sound.whoosh(); anuncia('¡Al ladrón!', `${yo} se lleva ${uvasTxt(av.uvas[t.id] ?? 0)} al pasar.`, ms); },
-      campana() { sound.gong(); sound.fanfare(); campanasYa += av.n; party(0.5); if (!di('puerta')) di('piso'); anuncia(av.n > 1 ? `¡${av.n} campanas!` : '¡Campana!', `${yo} paga ${uvasTxt(av.n * st.precio)} en la puerta.`, ms, 'oro'); },
-      pobre() { sound.boo(); di('dinero'); anuncia('Hoy no se fía', `A ${yo} le ${av.faltan === 1 ? 'falta 1 uva' : `faltan ${av.faltan} uvas`} para la campana.`, ms); },
+      carbon() { sound.lose(); if (av.uvas[t.id] === -3) canta('carbon'); else di('quitan', 2); anuncia('Menos mil de aura', av.uvas[t.id] ? `Carbón: ${yo} pierde ${uvasTxt(-av.uvas[t.id])}.` : `Carbón, pero ${yo} se libra: no tenía uvas.`, ms); },
+      ladron() { sound.whoosh(); canta('ladron'); anuncia('¡Al ladrón!', `${yo} se lleva ${uvasTxt(av.uvas[t.id] ?? 0)} al pasar.`, ms); },
+      campana() { sound.gong(); sound.fanfare(); campanasYa += av.n; party(0.5); canta(av.n === 2 ? 'dosCampanas' : 'campana'); if (!di('puerta')) di('piso'); anuncia(av.n > 1 ? `¡${av.n} campanas!` : '¡Campana!', `${yo} paga ${uvasTxt(av.n * st.precio)} en la puerta.`, ms, 'oro'); },
+      pobre() { sound.boo(); canta('noSeFia'); di('dinero'); anuncia('Hoy no se fía', `A ${yo} le ${av.faltan === 1 ? 'falta 1 uva' : `faltan ${av.faltan} uvas`} para la campana.`, ms); },
       zona() { sound.fanfare(); anuncia(`${ZONAS[av.z].icono} ${ZONAS[av.z].nombre}`, ZONAS[av.z].que, ms, 'zona'); },
       seis() { sound.ding(); di('seisSiete', 4); anuncia('¡Six seven!', `${yo} saca un ${t.tirada.total}: 2 uvas de regalo.`, ms, 'meme'); },
       retraso() { sound.boo(); anuncia('Tren con retraso', `Es la última estación. A ${yo} le devuelven el billete: 5 uvas.`, ms); },
       campeando() { sound.coin(); anuncia('Ya está en la plaza', `${yo} espera las campanadas y picotea: ${uvasTxt(av.uvas[t.id])}.`, ms); },
       llega() {
-        if (av.primera) setTimeout(() => di('tresCampanas'), 700);
+        canta('yaEstaAqui'); if (av.primera) setTimeout(() => di('tresCampanas'), 700);
         campanasYa += av.n; sound.gong(); sound.fanfare(); party(av.primera ? 1.2 : 0.6);
         anuncia(av.primera ? '¡Llega a las campanadas!' : '¡A las campanadas!', `${yo} se lleva ${av.n === 1 ? '1 campana' : `${av.n} campanas`}.${av.primera ? ' ¡Que vienen los cuartos! Queda una sola ronda y todo vale el doble.' : ''}`, ms, 'oro');
       },
       dado() { sound.ding(); anuncia(`Dado: ${DADOS_TXT[av.dado].nombre}`, `${yo} se guarda un dado especial. ${DADOS_TXT[av.dado].que}`, ms); },
-      tren() { sound.whoosh(); di('trenes', 2); anuncia('¡Rodalies llega a la hora!', `Haced una foto, que no se repite. Próxima parada de ${yo}: ${ZONAS[Math.floor(av.a / 10)].nombre}.`, ms); },
+      tren() { sound.whoosh(); canta('rodaliesHora'); di('trenes', 2); anuncia('¡Rodalies llega a la hora!', `Haced una foto, que no se repite. Próxima parada de ${yo}: ${ZONAS[Math.floor(av.a / 10)].nombre}.`, ms); },
       reto() { sound.fanfare(); anuncia('🎤 ¡Reto!', `${yo} tiene el micro. Que alguien grabe.`, ms, 'meme'); },
-      ruleta() { sound.whoosh(); },
+      ruleta() { sound.whoosh(); canta('ruleta'); },
       meme() {
         const c = CASILLAS[av.en];
         const recula = av.a !== undefined && av.a < (turnoPos(t, av) ?? av.a);
@@ -182,12 +185,15 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     }
     if (falta > 0 || !juego) return;
     let clave = '';
-    if (mini.id === 'uvas') { const k = juego.golpes.filter((g) => g <= now).length; clave = `u${k}`; if (clave !== sonadas && k) sound.gong(); }
+    if (mini.id === 'uvas') { const k = juego.golpes.filter((g) => g <= now).length; const otra = k === 12 && now > juego.golpes[11] + 900; clave = `u${k}${otra}`; if (clave !== sonadas) { if (otra) sound.aviso(); else if (k) sound.gong(); setTimeout(() => { if (vivo && st.fase === 'mini') pintaLetrero(); }, 0); } }
     if (mini.id === 'luces' && juego.luces) { const i = Math.floor((now - juego.desde) / juego.ritmo); clave = `l${juego.desde}${i}`; if (clave !== sonadas && i >= 0 && i < juego.luces.length) sound.note(juego.luces[i]); }
-    if (mini.id === 'petardo') { clave = juego.pum ? 'pum' : `t${Math.floor(now / 500)}`; if (clave !== sonadas) { if (juego.pum) sound.boom(); else sound.clack(0.8); } }
+    if (mini.id === 'petardo') { clave = juego.pum ? `pum${juego.ronda}` : now < juego.desde ? `ya${juego.ronda}` : `t${Math.floor(now / 500)}`; if (clave !== sonadas) { if (juego.pum) sound.boom(); else if (now < juego.desde) sound.aviso(); else sound.clack(0.8); } }
+    if (mini.id === 'contar') { clave = `n${juego.ronda}${juego.abierto}${juego.solucion}${juego.dichos.length}`; if (clave !== sonadas) { if (juego.solucion !== null) { sound.count(true); if (Object.values(juego.dicho).includes(juego.solucion)) setTimeout(() => sound.bien(), 500); else setTimeout(() => sound.cae(), 500); } else if (juego.abierto && !juego.dichos.length) sound.ding(); else if (juego.abierto) sound.clack(1.5); else sound.whoosh(); } }
+    if (mini.id === 'rifa') { clave = `r${juego.ronda}${juego.abierto}${juego.dichos.length}`; if (clave !== sonadas) { if (!juego.abierto) { const l = Object.values(juego.dicho ?? {}); if (!juego.dicho) sound.aviso(); else if (l.some((n) => l.filter((x) => x === n).length === 1)) { sound.gong(); sound.coin(); } else sound.boo(); } else if (juego.dichos.length) sound.clack(1.5); else sound.ding(); } }
+    if (mini.id === 'cuerda') { clave = `q${juego.ronda}${juego.tira}`; if (clave !== sonadas) { if (juego.tira) sound.count(true); else sound.fanfare(); } }
     if (mini.id === 'abuela') { clave = juego.mira; if (clave !== sonadas) { if (clave === 'si') { sound.buzz(); sound.music('nada', 0.04); } if (clave === 'no') sound.music('accion', 0.04); } }
     if (mini.id === 'brindis') { clave = `b${juego.k}${juego.palabra}`; if (clave !== sonadas && juego.palabra) { if (juego.buena) sound.ding(); else sound.clack(3); } }
-    if (mini.id === 'cava') { clave = `c${juego.hechos.length}`; if (clave !== sonadas && juego.hechos.length) sound.pop(); }
+    if (mini.id === 'cava') { clave = `c${juego.hechos.length}${juego.calma}`; if (clave !== sonadas) { if (juego.calma === 'si' && !sonadas.endsWith('si')) { sound.buzz(); sound.music('nada', 0.04); } else if (juego.calma === 'avisa' && !sonadas.endsWith('avisa')) sound.aviso(); else if (juego.calma === 'no' && sonadas.endsWith('si')) sound.music('accion', 0.04); if (sonadas && !sonadas.startsWith(`c${juego.hechos.length}`)) sound.pop(); } }
     if (mini.id === 'cana') { const l = Object.values(juego.nivel); clave = `a${juego.ronda}${l.length}`; if (clave !== sonadas && l.length) { if (l.at(-1) > 1) sound.lose(); else sound.pop(); } }
     if (mini.id === 'patata') { clave = juego.pum ? `pum${juego.pum}` : juego.quien ? `p${juego.pases}${Math.floor((now - juego.desde) / 420)}` : 'nada'; if (clave !== sonadas) { if (juego.pum) { sound.boom(); brinda([[juego.pum, st.loca === 'barra' ? 2 : 1]], [], 2200); } else if (juego.quien) sound.clack(now - juego.desde < 420 ? 3 : 0.8); } }
     if (mini.id === 'votos') { clave = `v${juego.ronda}${juego.gana ? 'g' : juego.han.length}`; if (clave !== sonadas) { if (juego.gana) { sound.gong(); if (juego.gana.length) brinda(juego.gana.map((id) => [id, st.loca === 'barra' ? 2 : 1]), [], 2600); } else if (juego.han.length) sound.clack(1.5); else sound.ding(); } }
@@ -296,7 +302,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     pinta(alto, datos, () => {
       if (!['explica', 'reto'].includes(st.fase)) barra = null;
       // En qué punto de la ronda estamos.
-      const fases = ['dados', 'turno'].includes(st.fase) && h('ol', { class: 'tb-fases' }, ['Lanzáis', 'Avanzan', 'Minijuego'].map((x, i) => h('li', { class: i === (st.fase === 'dados' ? 0 : 1) ? 'ahora' : '' }, h('b', {}, String(i + 1)), x)));
+      const fases = ['dados', 'turno', 'recuento'].includes(st.fase) && h('ol', { class: 'tb-fases' }, ['Lanzáis', 'Avanzan', 'Recuento', 'Minijuego'].map((x, i) => h('li', { class: i === ['dados', 'turno', 'recuento'].indexOf(st.fase) ? 'ahora' : '' }, h('b', {}, String(i + 1)), x)));
       if (st.parado) return [h('h2', { class: 'letters' }, 'En pausa'), h('p', { class: 'tb-ronda' }, 'Marc le da a «Seguir» cuando queráis')];
       if (st.fase === 'dados') {
         const sin = Object.entries(st.j).filter(([, x]) => !x.tirada).map(([id]) => nombre(id)); const faltan = sin.length;
@@ -308,9 +314,11 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       }
       if (st.fase === 'reto') return null; // el reto ya ocupa la pantalla
       if (st.fase === 'turno') return [fases, h('p', { class: 'tb-ronda' }, st.ultima ? '¡Última ronda! Todo vale el doble' : `Ronda ${st.ronda}${st.loca ? ` · ${LOCAS_TXT[st.loca].icono} ${LOCAS_TXT[st.loca].nombre}` : ''}`),
-        st.turno && h('p', { class: 'tb-cola' }, st.turno.cola.length ? ['Después ', st.turno.cola.slice(0, 4).map((id) => h('span', { 'data-k': id }, cara(id), nombre(id))), st.turno.cola.length > 4 && `y ${st.turno.cola.length - 4} más`] : 'Es el último turno. Después, minijuego.')];
+        st.turno && h('p', { class: 'tb-cola' }, st.turno.cola.length ? ['Después ', st.turno.cola.slice(0, 4).map((id) => h('span', { 'data-k': id }, cara(id), nombre(id))), st.turno.cola.length > 4 && `y ${st.turno.cola.length - 4} más`] : 'Es el último turno. Después, recuento y minijuego.')];
+      if (st.fase === 'recuento') return [fases, h('p', { class: 'tb-ronda' }, st.ultima ? 'Última ronda' : `Ronda ${st.ronda}`)];
+      if (st.fase === 'momento') return null;
       if (st.fase === 'mini' && ['votos', 'trola'].includes(st.mini.id)) return null; // la frase ocupa todo lo de arriba
-      if (st.fase === 'mini') return [h('h2', { class: 'letters menor' }, JUEGOS_TXT[st.mini.id].nombre), !['petardo', 'luces', 'brindis', 'patata', 'votos', 'trola'].includes(st.mini.id) && h('div', { class: 'tb-linea' }, tiempo(st.hasta - st.mini.t0, false))];
+      if (st.fase === 'mini') return [h('h2', { class: 'letters menor' }, JUEGOS_TXT[st.mini.id].nombre), ['uvas', 'cava', 'abuela', 'topos'].includes(st.mini.id) && h('div', { class: 'tb-linea' }, tiempo(st.hasta - st.mini.t0, false))];
       if (st.fase === 'premios') return h('h2', { class: 'letters' }, 'El recuento final');
       if (st.fase === 'fin') { const g = st.fin.filter((f) => f.puesto === 1).map((f) => nombre(f.id)); return [h('h2', { class: 'letters' }, `¡${g.length > 1 ? 'Ganan' : 'Gana'} ${juntar(g)}!`), h('p', { class: 'tb-ronda' }, 'El podio suma 5, 3 y 2 puntos en la clasificación')]; }
       return null;
@@ -324,18 +332,22 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     if (st.fase !== 'mini' || !juego || serverNow() < mini.t0) return;
     const textos = {
       brindis: () => juego.palabra && h('b', { class: `tb-palabra letters ${juego.buena ? 'buena' : ''}` }, juego.palabra),
-      luces: () => h('p', { class: 'tb-orden' }, { mira: 'Mirad las luces…', repite: '¡Ahora vosotros!', espera: juego.fuera.length === Object.keys(juego.van).length ? '' : '¡Atentos!' }[juego.fase]),
-      contar: () => juego.abierto && h('p', { class: 'tb-orden' }, '¿Cuántas uvas había?'),
+      uvas: () => { const k = juego.golpes.filter((g) => g <= serverNow()).length; return k >= 12 && k < 15 && serverNow() > juego.golpes[11] + 850 && h('p', { class: 'tb-orden' }, k === 12 ? '¡Otra vez! De oído y vale doble' : 'Más deprisa…'); },
+      cava: () => juego.calma !== 'no' && h('p', { class: `tb-orden ${juego.calma === 'si' ? 'rojo' : ''}` }, juego.calma === 'si' ? '¡Disimulad!' : '¡Que viene el camarero!'),
+      cuerda: () => { const [a, b] = juego.ganados; return !juego.tira ? juego.ronda > 0 && h('p', { class: 'tb-orden' }, a === b ? `Empate a ${a}` : `${a > b ? 'Con cebolla' : 'Sin cebolla'}: ${Math.max(a, b)} a ${Math.min(a, b)}`) : h('p', { class: 'tb-orden' }, `Con cebolla ${a} · ${b} Sin cebolla`); },
+      rifa: () => { if (juego.abierto) return h('p', { class: 'tb-orden placa' }, juego.ronda === juego.rondas ? 'Último sorteo: ¡vale doble!' : `Sorteo ${juego.ronda} de ${juego.rondas}: alto y sin repetir`); if (!juego.dicho) return null; const l = Object.entries(juego.dicho); const g = l.filter(([, n]) => l.filter(([, x]) => x === n).length === 1).sort((a, b) => b[1] - a[1])[0]; return h('p', { class: 'tb-orden placa' }, g ? `${nombre(g[0])} se lleva el gordo con el ${g[1]}` : 'Todos repetidos. Nadie se lleva nada.'); },
+      luces: () => h('p', { class: `tb-orden ${juego.reves ? 'rojo reves' : ''}` }, { mira: juego.reves ? 'Ojo: esta va al revés' : 'Mirad las luces…', repite: juego.reves ? '¡Del revés!' : '¡Ahora vosotros!', espera: juego.fuera.length === Object.keys(juego.van).length ? '' : '¡Atentos!' }[juego.fase]),
+      contar: () => h('p', { class: 'tb-orden' }, juego.solucion !== null ? `Había ${juego.solucion} ${COSAS_TXT[juego.que][1]} ${juego.que}` : juego.abierto ? `¿${COSAS_TXT[juego.que][0]} había? ${juego.que}` : juego.ronda === 1 ? 'Contad los racimos 🍇' : 'Fijaos en todo: luego se pregunta'),
       abuela: () => juego.mira === 'si' && h('p', { class: 'tb-orden rojo' }, '¡Quietos!'),
-      petardo: () => juego.pum && h('b', { class: 'tb-palabra letters buena' }, '¡PUM!'),
-      cana: () => juego.abierto && h('p', { class: 'tb-orden' }, juego.ronda === juego.rondas ? 'La última, a ciegas: en el móvil no se ve' : `Caña ${juego.ronda} de ${juego.rondas}: hasta la raya`),
-      patata: () => (juego.pum ? h('b', { class: 'tb-palabra letters buena' }, '¡PUM!') : juego.quien && h('p', { class: 'tb-orden' }, juego.vivos.length === 2 ? '¡La final!' : 'Pasadlo, ¡que quema!')),
+      petardo: () => (juego.pum ? h('b', { class: 'tb-palabra letters buena' }, '¡PUM!') : juego.ronda > 0 && h('p', { class: 'tb-orden' }, serverNow() < juego.desde ? `Petardo ${juego.ronda} de ${juego.rondas}: ¡dedo puesto!` : `Petardo ${juego.ronda} de ${juego.rondas}`)),
+      cana: () => juego.abierto && h('p', { class: 'tb-orden' }, juego.ciega ? `Caña ${juego.ronda} de ${juego.rondas}: a ciegas, en el móvil no se ve` : `Caña ${juego.ronda} de ${juego.rondas}: hasta la raya`),
+      patata: () => (juego.pum ? h('b', { class: 'tb-palabra letters buena' }, juego.vidas[juego.pum] ? '¡PUM! Queda una' : '¡PUM!') : juego.quien && h('p', { class: 'tb-orden' }, juego.vivos.length === 2 ? '¡La final!' : 'Pasadlo, ¡que quema!')),
       votos: () => juego.frase && h('div', { class: 'ticket-wrap tb-frase' }, h('div', { class: 'ticket' }, h('p', { class: 'tb-antetitulo' }, `Pregunta ${juego.ronda} de ${juego.rondas}`), h('h3', {}, `¿Quién es más probable que ${juego.frase}?`), juego.gana && h('p', { class: 'grande' }, juego.gana.length ? `La sala lo tiene claro: ${juntar(juego.gana.map(nombre))}` : 'No ha votado nadie. Qué diplomacia.'))),
       trola: () => juego.frase && h('div', { class: 'ticket-wrap tb-frase' }, h('div', { class: 'ticket' }, h('p', { class: 'tb-antetitulo' }, `Frase ${juego.ronda} de ${juego.rondas}`), h('h3', {}, juego.frase),
         juego.verdad === null ? h('span', { class: 'tb-gasta' }, h('i', { style: `animation-duration:${juego.tiempo}ms;animation-delay:${Math.min(0, juego.desde - serverNow())}ms` })) : [h('b', { class: `tb-sello ${juego.verdad ? 'verdad' : 'trola'}` }, juego.verdad ? '¡Verdad!' : '¡Trola!'), h('p', { class: 'grande' }, juego.x)])),
     };
     if (!textos[mini.id]) return;
-    const clave = [mini.t0, juego.k, juego.palabra, juego.fase, juego.abierto, juego.mira === 'si', juego.pum, juego.ronda, juego.verdad, juego.gana, mini.id === 'patata' && [juego.quien !== null, juego.vivos.length === 2]];
+    const clave = [mini.t0, mini.id === 'uvas' && [juego.golpes.filter((g) => g <= serverNow()).length, serverNow() > juego.golpes[11] + 850], juego.calma, juego.tira, juego.ganados, juego.solucion, juego.reves, mini.id === 'petardo' && serverNow() < juego.desde, juego.k, juego.palabra, juego.fase, juego.abierto, juego.mira === 'si', juego.pum, juego.ronda, juego.verdad, juego.gana, mini.id === 'patata' && [juego.quien !== null, juego.vivos.length === 2]];
     pinta(centro, clave, textos[mini.id], ['votos', 'trola'].includes(mini.id) ? `${mini.id}${mini.t0}${juego.ronda}` : undefined);
   }
 
@@ -348,8 +360,10 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       if (nuevo) {
         sound.music(r.estado === 'hace' ? 'charla' : null);
         if (r.estado === 'hace') di('sinLlorar', 3);
-        if (r.estado === 'bien') setTimeout(() => di('muyBien', 4), 1100);
-        if (r.estado === 'pasa') setTimeout(() => di('teLoRecordaremos', 3), 1500);
+        if (r.estado === 'elige') setTimeout(() => canta('haces'), 500);
+        if (r.estado === 'bien') setTimeout(() => canta('superado'), 600);
+        if (r.estado === 'mal') canta('jurado');
+        if (r.estado === 'pasa') { canta('raja'); setTimeout(() => di('teLoRecordaremos', 2), 1500); }
         if (r.estado === 'elige') sound.gong();
         if (r.estado === 'bien') { sound.fanfare(); party(0.9); setTimeout(() => flotar(r.id, `+${r.uvas}`, 'bien'), 250); }
         if (r.estado === 'mal' || r.estado === 'pasa') { sound.boo(); setTimeout(() => brinda(r.beben ? [[r.id, r.beben]] : [], r.beben ? [] : [r.id]), 700); }
@@ -372,6 +386,8 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     const { fase, mini } = st;
     if (fase === 'mini') return pintaLetrero();
     if (fase === 'intro') return;
+    if (fase === 'recuento') return pintaRecuento();
+    if (fase === 'momento') return pintaMomento();
     if (fase === 'reto') return pintaReto();
     pinta(centro, [fase, mini?.id, st.listos, st.resultado, st.premios, st.fin, gente.map((p) => [p.name, p.aspecto, p.online]), fase === 'espera' && gente.length, fase === 'explica' && st.hasta === null], () => {
       if (fase === 'explica') {
@@ -395,14 +411,51 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     }, `${fase}${mini?.t0 ?? mini?.id ?? ''}${st.premios?.length ?? ''}`);
   }
 
+  // Cómo queda todo antes del minijuego. Aquí se espera a Marc.
+  function pintaRecuento() {
+    pinta(centro, ['recuento', st.recuento, gente.map((p) => [p.name, p.aspecto])], () => {
+      const mas = (n, que) => (n ? h('span', { class: n > 0 ? 'mas' : 'menos' }, `${n > 0 ? '+' : '−'}${Math.abs(n)}`, que) : null);
+      const mejor = Math.max(...st.recuento.map((r) => r.mas)); const peor = Math.max(...st.recuento.map((r) => r.tragos));
+      const quienes = (f) => juntar(st.recuento.filter(f).map((r) => nombre(r.id)));
+      return h('div', { class: 'ticket-wrap tb-resultado tb-recuento' }, h('div', { class: 'ticket' },
+        h('p', { class: 'tb-antetitulo' }, st.ultima ? 'Última ronda' : `Ronda ${st.ronda}`), h('h2', {}, 'Recuento de uvas'),
+        h('ol', {}, st.recuento.map((r, i) => h('li', { 'data-k': r.id, style: `--i:${i}` }, h('b', { class: 'digits' }, `${i + 1}.º`), cara(r.id), h('span', { class: 'n' }, nombre(r.id)), h('span', { class: 'extra' }, mas(r.mas), r.tragos ? h('span', { class: 'copa' }, `🍷${r.tragos}`) : null), h('span', { class: 'v' }, '🔔 ', String(r.campanas)), h('span', { class: 'v' }, String(r.uvas), uva())))),
+        h('p', { class: 'grande' }, mejor > 0 ? `Quien más ha pillado: ${quienes((r) => r.mas === mejor)}.` : 'Esta ronda no ha pillado nadie.', peor > 0 && ` Quien más ha bebido: ${quienes((r) => r.tragos === peor)}.`)));
+    }, `recuento${st.ronda}`);
+  }
+
+  // ¡Momento minijuego!: entra el título, giran los nombres y se para en el que toca.
+  function pintaMomento() {
+    pinta(centro, ['momento', st.mini.id, st.hasta], () => {
+      const ids = Object.keys(JUEGOS_TXT).filter((x) => x !== st.mini.id).sort(() => Math.random() - 0.5);
+      const lista = [...ids, ...ids.slice(0, 5), st.mini.id];
+      const pasado = Math.max(0, 6200 - (st.hasta - serverNow()));
+      const letra = (texto, de) => h('span', { class: 'fila', 'aria-label': texto }, [...texto].map((x, i) => h('i', { 'aria-hidden': 'true', style: `--i:${de + i}` }, x)));
+      return h('div', { class: 'tb-momento', style: `--ya:${-pasado}ms;--n:${lista.length - 1}` },
+        h('div', { class: 'rayos', 'aria-hidden': 'true' }), h('div', { class: 'puntos', 'aria-hidden': 'true' }),
+        h('div', { class: 'titulo letters' }, letra('¡Momento', 0), letra('minijuego!', 8)),
+        h('div', { class: 'carrete' }, h('ul', {}, lista.map((x) => h('li', {}, JUEGOS_TXT[x].nombre)))),
+        h('div', { class: 'gente', 'aria-hidden': 'true' }, gente.map((p, i) => { const r = retrato(p, { entero: true }); r.style.setProperty('--i', i); return r; })));
+    }, `momento${st.hasta}`);
+  }
+  let suena = [];
+  function suenaMomento() {
+    suena.forEach(clearTimeout); suena = [];
+    const en = (ms, f) => suena.push(setTimeout(() => { if (vivo && st.fase === 'momento') f(); }, ms));
+    sound.whoosh(); sound.music('accion', 0.3);
+    en(260, () => sound.golpazo()); en(620, () => sound.golpazo()); en(900, () => canta('mini', 0)); en(900, () => sound.fanfare());
+    // El carrete frena poco a poco, y el tictac con él.
+    for (let i = 0, t = 0; i < 26; i++) { t += 40 + i * i * 0.42; en(1900 + t, () => sound.tic()); }
+    en(4700, () => { sound.gong(); sound.ding(); party(0.9); });
+  }
+
   function resultados() {
-    const { lista, final, doble, ensayo, id } = st.resultado;
+    const { lista, doble, ensayo, id } = st.resultado;
     const primeros = lista.filter((r) => r.puesto === 1);
     const nadie = !primeros.length;
     return h('div', { class: 'ticket-wrap tb-resultado' }, h('div', { class: 'ticket' },
       h('p', { class: 'tb-antetitulo' }, doble ? 'Última ronda: premio doble' : JUEGOS_TXT[id].nombre),
       h('h2', {}, nadie ? 'Nadie ha jugado…' : id === 'cuerda' ? (primeros.length === lista.length ? '¡Empate!' : `¡Ganan ${juntar(primeros.map((r) => nombre(r.id)))}!`) : `¡${primeros.length > 1 ? 'Ganan' : 'Gana'} ${juntar(primeros.map((r) => nombre(r.id)))}!`),
-      final?.solucion !== undefined && h('p', { class: 'grande' }, `Había ${final.solucion} racimos.`),
       !ensayo && !nadie && h('p', { class: 'grande' }, primeros.length > 1 ? 'Y reparten un trago cada uno.' : 'Y reparte un trago a quien quiera.'),
       !ensayo && h('ol', {}, lista.map((r) => h('li', {}, h('b', { class: 'digits' }, r.puesto ? `${r.puesto}.º` : '–'), cara(r.id), h('span', { class: 'n' }, nombre(r.id)), r.racha && h('span', { class: 'extra', title: 'Seguidos' }, `🔥${r.racha}`), r.tragos && h('span', { class: 'extra' }, `🍷×${r.tragos}`), r.agua && h('span', { class: 'extra' }, '💧'), h('span', { class: 'v' }, r.uvas ? `+${r.uvas}` : '0', uva()))))));
   }
@@ -417,7 +470,7 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
     // La pausa acaba lo que esté en marcha y se queda ahí hasta que Marc diga.
     const pausa = st.mini?.ensayo ? null : h('button', { class: st.pausa ? 'primary' : 'quiet', onclick: () => send({ type: 'pausa', on: !st.pausa }) }, st.pausa ? 'Seguir' : 'Pausa');
     const ritmo = (n) => h('button', { class: n === st.ritmo ? 'gold' : '', 'aria-pressed': String(n === st.ritmo), onclick: () => send({ type: 'ritmo', ritmo: n }) }, { tranquilo: 'Tranquilo', rapido: 'Rápido' }[n], h('small', {}, { tranquilo: 'con tiempo para todo', rapido: 'para impacientes' }[n]));
-    const MIN = st.ritmo === 'rapido' ? { 50: 15, 20: 25, 0: 35 } : { 50: 20, 20: 35, 0: 50 };
+    const MIN = st.ritmo === 'rapido' ? { 50: 15, 20: 28, 0: 45 } : { 50: 20, 20: 35, 0: 60 };
     pinta(mando, [visto(), fase, st.reto?.estado, st.pausa, st.ritmo, gente.length, desde, ensayando, st.mini?.ensayo], () => {
       mando.className = `tb-mando ${fase}`;
       if (fase === 'espera') {
@@ -434,7 +487,9 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       if (fase === 'dados') return [saltar('Lanzar por los que faltan'), pausa];
       if (fase === 'turno') return [pausa, h('button', { class: 'quiet', onclick: () => send({ type: 'saltar' }) }, 'Saltar turno')];
       if (fase === 'reto') return [pausa, ['elige', 'hace'].includes(st.reto.estado) && h('button', { class: 'quiet', onclick: () => send({ type: 'saltar' }) }, st.reto.estado === 'elige' ? 'Pasa del reto: que beba' : 'Cerrar la votación')];
-      if (fase === 'explica') return [h('button', { class: 'primary', onclick: () => send({ type: 'saltar' }) }, 'Empezar ya'), !st.pausa && pausa];
+      if (fase === 'recuento') return [h('button', { class: 'primary grande', onclick: () => send({ type: 'saltar' }) }, '¡Minijuego!'), h('span', { class: 'tb-pista' }, 'Cuando estéis todos')];
+      if (fase === 'momento') return null;
+      if (fase === 'explica') return h('button', { class: 'primary', onclick: () => send({ type: 'saltar' }) }, '¡Empezar!');
       if (fase === 'resultado' || fase === 'premios') return st.pausa ? pausa : [saltar('Siguiente'), pausa];
       if (fase === 'fin') return h('button', { class: 'primary', onclick: () => send({ type: 'volver' }) }, 'Otra partida');
       return null;
@@ -450,20 +505,24 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
         const vieja = fase; fase = st.fase;
         root.firstChild.dataset.fase = fase;
         if (fase !== 'turno') { bocadillo = null; aviso.replaceChildren(); }
-        if (fase !== 'mini') { sound.music(null); cuentaAtras = null; }
+        if (!['mini', 'momento'].includes(fase)) sound.music(null);
+        if (fase !== 'mini') cuentaAtras = null;
         musica.capa('juego', fase === 'fin' || fase === 'premios' ? 'final' : fase === 'espera' ? 'menu' : 'mapa');
-        if (fase === 'explica' || fase === 'dados') brinda([]);
+        if (['momento', 'explica', 'dados'].includes(fase)) brinda([]);
         if (fase === 'resultado') { const b = st.resultado.lista.filter((r) => r.tragos).map((r) => [r.id, r.tragos]); if (vieja && b.length) setTimeout(() => sound.glup(), 1500); }
         if (fase === 'mini') { sonadas = ''; pinta(centro, 'cuenta', () => null); }
         if (fase === 'intro') { notas = {}; sound.olvida(); }
         if (vieja) {
           if (fase === 'resultado') { sound.fanfare(); party(0.6); setTimeout(() => di('masUvas'), 1300); }
           if (fase === 'premios') setTimeout(() => di('juntar'), 500);
-          if (fase === 'explica') setTimeout(() => { if (!di('minijuego')) di('seExplica'); }, 700);
-          if (fase === 'fin') { sound.fanfare(); bigParty(); const gana = quien(st.fin[0]?.id)?.aspecto; if (gana) { setTimeout(() => sound.firma(gana.sonido), 1100); } setTimeout(() => di('suerte'), 2800); }
+          if (fase === 'recuento') { sound.coin(); setTimeout(() => sound.ding(), 350); }
+          if (fase === 'momento') suenaMomento();
+          if (fase === 'explica') setTimeout(() => { if (!di('minijuego')) di('seExplica'); }, 900);
+          if (fase === 'fin') { sound.fanfare(); bigParty(); const gana = quien(st.fin[0]?.id)?.aspecto; if (gana) { setTimeout(() => sound.firma(gana.sonido), 1100); } setTimeout(() => canta('ganador'), 300); setTimeout(() => di('suerte'), 2800); }
           if (fase === 'explica') sound.ding();
           if (fase === 'dados') {
-            sound.gong(); if (st.ronda === 1) setTimeout(() => di('lanzad'), 900); if (st.ultima) setTimeout(() => di('ultima'), 1300);
+            sound.gong(); const abre = st.ultima ? 'ultimaRonda' : st.loca ? { lluvia: 'lluvia', turbo: 'turbo', barra: 'barraLibre', ladrones: 'carteristas' }[st.loca] : st.ronda === 1 ? 'lanzad' : 'lanza';
+            setTimeout(() => canta(abre), 900);
             const l = LOCAS_TXT[st.loca];
             if (l) { setTimeout(() => { sound.fanfare(); party(0.5); }, 350); anuncia(`${l.icono} ${l.nombre}`, l.que, 4200, 'zona loca'); if (st.loca === 'lluvia') setTimeout(() => { sound.coin(); for (const id of Object.keys(st.j ?? {})) flotar(id, '+5', 'bien'); }, 900); }
           }
@@ -472,6 +531,6 @@ export function montar(root, { send, serverNow, visto = () => true, estrena, dir
       }
       pintaTabla(); pintaAlto(); pintaCentro(); pintaMando(); pintaVia();
     },
-    unmount() { vivo = false; cancelAnimationFrame(cuadro); clearTimeout(quitaTrago); sound.music(null); musica.capa('juego', null); escena?.destruir(); },
+    unmount() { vivo = false; suena.forEach(clearTimeout); cancelAnimationFrame(cuadro); clearTimeout(quitaTrago); sound.music(null); musica.capa('juego', null); escena?.destruir(); },
   };
 }

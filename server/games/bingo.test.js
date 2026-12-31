@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
-import bingo, { CELLS, POOL, SPIN_MS } from './bingo.js';
-import { bolas, retos } from './bingo-bolas.js';
+import bingo, { CELLS, HIELO_MS, POOL, SPIN_MS } from './bingo.js';
+import { bolas, especiales, retos } from './bingo-bolas.js';
 
 function setup(t, ...names) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
@@ -27,7 +27,60 @@ function setup(t, ...names) {
 test('las bolas no se repiten y caben en la casilla', () => {
   assert.equal(new Set(bolas.map((b) => b.text.toLowerCase())).size, bolas.length);
   for (const b of bolas) assert.ok(b.emoji && b.joke && b.text.length <= 25, b.text);
-  assert.ok(bolas.length >= POOL * 2);
+  assert.ok(bolas.length >= 230 && bolas.length >= POOL * 2);
+});
+
+test('cada bola tiene su efecto, y cada especial también', async () => {
+  delete globalThis.BroadcastChannel; globalThis.window ??= globalThis; globalThis.addEventListener ??= () => {}; globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+  const { EFECTOS, suenaA } = await import('../../docs/sonido-bolas.js');
+  for (const b of bolas) assert.ok(EFECTOS.includes(suenaA(b.emoji)), `${b.emoji} ${b.text}`);
+  for (const k of Object.keys(especiales)) assert.ok(EFECTOS.includes(k), k);
+});
+
+test('los cartones casi no coinciden: hasta cinco personas, nada; con diez, muy poco', (t) => {
+  for (const n of [5, 10]) {
+    const { guests, view } = setup(t, ...Array.from({ length: n }, (_, i) => `J${i}`));
+    const c = guests.map((p) => new Set(view(p).card.cells.map((x) => x.text)));
+    let peor = 0;
+    c.forEach((x, i) => c.slice(i + 1).forEach((y) => { peor = Math.max(peor, [...x].filter((k) => y.has(k)).length); }));
+    assert.ok(peor <= (n === 5 ? 0 : 4), `${n} personas: ${peor} iguales`);
+    t.mock.timers.reset();
+  }
+});
+
+test('las bolas especiales salen todas y hacen lo que dicen', (t) => {
+  const s = setup(t, 'Ana', 'Bea', 'Pol');
+  const { guests, view, host, screen, act } = s;
+  const vistas = {}; let previo = null;
+  for (let k = 0; k < 4000 && Object.keys(vistas).length < Object.keys(especiales).length; k++) {
+    if (!screen().left || screen().phase === 'ended') host({ type: 'newGame' });
+    const antes = guests.map((p) => view(p).card);
+    s.draw();
+    const { news, drawn } = screen();
+    const ahora = guests.map((p) => view(p).card);
+    for (const c of ahora) { assert.equal(c.cells.length, CELLS); assert.equal(new Set(c.cells.map((x) => x.text)).size, CELLS); }
+    if (news.kind === 'crazy' && news.n !== previo) {
+      previo = news.n; vistas[news.cual] = (vistas[news.cual] ?? 0) + 1;
+      assert.ok(news.joke && !/undefined|null/.test(news.joke), news.joke);
+      const dif = ahora.map((c, i) => c.marks.length - antes[i].marks.length);
+      if (news.cual === 'fregona') assert.ok(dif.every((d) => d <= 0 && d >= -2) && dif.some((d) => d < 0));
+      if (news.cual === 'robin') assert.deepEqual([...dif].sort((a, b) => a - b), [-1, 0, 1]);
+      if (news.cual === 'aguinaldo') assert.equal(dif.reduce((a, b) => a + b), 1);
+      if (news.cual === 'inspeccion') assert.equal(Math.min(...dif), -1);
+      if (news.cual === 'comodin') {
+        const i = ahora.findIndex((c) => !c.helado && c.cells.some((x, q) => !c.marks.includes(q) && !drawn.some((d) => d.text === x.text)));
+        const cell = ahora[i].cells.findIndex((x, q) => !ahora[i].marks.includes(q) && !drawn.some((d) => d.text === x.text));
+        act(guests[i], { type: 'mark', cell });
+        assert.ok(view(guests[i]).card.marks.includes(cell)); assert.equal(view(guests[i]).card.comodin, ahora[i].comodin - 1);
+      }
+      if (news.cual === 'hielo') {
+        const i = ahora.findIndex((c, q) => c.helado && !antes[q].helado);
+        if (i >= 0) { s.markAll(guests[i]); assert.equal(view(guests[i]).card.marks.length, ahora[i].marks.length); t.mock.timers.tick(HIELO_MS); assert.equal(view(guests[i]).card.helado, false); }
+      }
+    }
+    guests.forEach((p, i) => { if (k % (i + 1) === 0 && view(p).card.marks.length < 9) view(p).card.cells.forEach((x, q) => { if (screen().drawn.some((d) => d.text === x.text)) act(p, { type: 'mark', cell: q }); }); });
+  }
+  assert.deepEqual(Object.keys(vistas).sort(), Object.keys(especiales).sort());
 });
 
 test('los retos no se repiten y todos llevan trago', () => {
@@ -67,10 +120,11 @@ test('no se puede marcar lo que no ha salido, y cantar en falso no puntúa', (t)
 
 test('una partida entera: línea, bingo, puntos y partida nueva', (t) => {
   const { guests: [a, b], view, act, host, draw, markAll, score, screen } = setup(t, 'Ana', 'Bea');
-  for (let i = 0; i < 200 && screen().left; i++) draw(); // incluye bolas locas
+  for (let i = 0; i < 300 && screen().left; i++) draw(); // incluye bolas especiales
   assert.equal(screen().drawn.length, POOL);
   assert.equal(new Set(screen().drawn.map((d) => d.text)).size, POOL);
-  assert.equal(screen().missing[a.id], CELLS, 'la pantalla no chiva lo que no han marcado');
+  assert.ok(screen().missing[a.id] > 0, 'la pantalla no chiva lo que no han marcado');
+  t.mock.timers.tick(HIELO_MS);
   markAll(a);
   markAll(b);
   assert.equal(screen().missing[a.id], 0);

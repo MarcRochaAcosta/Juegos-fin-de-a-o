@@ -129,7 +129,7 @@ test('al reconectar conserva puntos, y nadie ve los tokens', async () => {
   }
   c.ws.terminate();
   const again = await client();
-  again.send({ t: 'resume', token: c.me.token });
+  again.send({ t: 'resume', token: c.me.token, v: '' });
   assert.equal((await again.until((m) => m.t === 'welcome')).you, c.me.you);
   assert.equal(room.players.get(c.me.you).score, 3);
 });
@@ -139,7 +139,7 @@ test('el invitado expulsado sale y no puede volver con su sesión', async () => 
   host.send({ t: 'host', do: 'kick', id: c.me.you });
   await c.until((m) => m.t === 'bye');
   const again = await client();
-  again.send({ t: 'resume', token: c.me.token });
+  again.send({ t: 'resume', token: c.me.token, v: '' });
   await again.until((m) => m.t === 'expired');
 });
 
@@ -152,7 +152,7 @@ test('cerrar la sesión de admin invalida su token; la pantalla recibe enlace y 
   host.send({ t: 'leave' });
   await host.until((m) => m.t === 'bye');
   const again = await client();
-  again.send({ t: 'resume', token: host.me.token });
+  again.send({ t: 'resume', token: host.me.token, v: '' });
   await again.until((m) => m.t === 'expired');
 });
 

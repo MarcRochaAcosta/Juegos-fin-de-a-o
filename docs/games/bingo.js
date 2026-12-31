@@ -4,6 +4,8 @@ import { ask, dot, h, painter } from '../dom.js';
 import { bigParty, party } from '../fiesta.js';
 import { bulbs } from '../luces.js';
 import { retrato } from '../retrato.js';
+import { musica } from '../musica.js';
+import { suenaBola } from '../sonido-bolas.js';
 import { sound } from '../sonido.js';
 import { createDrumStage } from './bingo-3d.js';
 import { createDrum } from './bingo-bombo.js';
@@ -69,24 +71,24 @@ function mountScreen(root, { send }) {
 
   function announce(news) {
     if (news.kind === 'ball' || news.kind === 'crazy') {
-      // Jaime no tiene grabadas las bolas: canta la primera, las locas y de vez en cuando anima.
-      const loca = { '¡Terremoto!': 'terremoto', '¡Cambiazo!': 'cambiazo', '¡Reto!': 'reto' }[news.text];
-      const va = last.drawn.length;
-      later(850, () => (news.kind === 'crazy' ? sound.jaime(loca) : va === 1 ? sound.jaime('primeraBola') : va === 3 ? sound.jaime('laTocas') : va % 6 === 0 && sound.jaime('laTienes')));
+      // Aquí no habla nadie: cada bola suena a lo que es. La música se aparta un momento.
+      if (news.kind === 'crazy') { sound.whoosh(); if (news.tono === 'bien') party(0.5); }
+      later(news.kind === 'crazy' ? 650 : 420, () => { if (!sound.on) return; musica.agacha(true); suenaBola(news); later(1500, () => musica.agacha(false)); });
       return;
     }
     const d = describe(news);
     if (d.bad) sound.boo(); else sound.fanfare();
     if (news.kind === 'line') party();
     if (news.kind === 'bingo') bigParty();
-    later(900, () => sound.jaime({ line: 'linea', bingo: 'bingo', false: 'abucheo' }[news.kind]));
+    later(900, () => { if (d.bad) sound.cae(); else sound.aplauso(); });
   }
 
   function buildText(state) {
     text.classList.toggle('crazy', !state.spinning && shown?.kind === 'crazy');
+    text.dataset.tono = (!state.spinning && shown?.tono) || '';
     if (state.spinning) return h('p', { class: 'bg-suspense' }, pick(SUSPENSE, state.drawn.length));
     if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, 'Doce casillas, doce uvas. Quien no quiera su cartón puede cambiarlo antes de la primera bola. Y cuando toque beber vale todo: cava, mosto o agua del grifo.')];
-    return [h('h2', { class: 'letters' }, shown.text), shown.joke && h('p', {}, shown.joke)];
+    return [shown.tono && h('p', { class: 'bg-tono' }, { mal: 'Bola de fastidiar', bien: 'Bola de la suerte', fiesta: 'Bola de fiesta' }[shown.tono]), h('h2', { class: 'letters' }, shown.text), shown.joke && h('p', {}, shown.joke)];
   }
 
   function buildControls(state) {
@@ -109,7 +111,7 @@ function mountScreen(root, { send }) {
     if (state.phase === 'waiting') shown = null;
     // Al abrir la pantalla a media partida no se repite lo que ya sonó.
     if (fresh) announce(state.news);
-    if (state.spinning && !state.news?.during) { clearTimeout(voice); sound.hush(); if (!state.drawn.length) sound.jaime('bombo', { cada: 60_000 }); }
+    if (state.spinning && !state.news?.during) { clearTimeout(voice); musica.agacha(false); }
     seen = state.news?.n ?? 0;
 
     paintDrum(state, fresh && isBall);
@@ -131,7 +133,7 @@ function mountScreen(root, { send }) {
     paint(history, state.drawn, () => [...state.drawn].reverse().slice(state.spinning || !isBall ? 0 : 1).map((b) => h('li', { 'data-k': b.text }, `${b.emoji} ${b.text}`)), 'salidas');
   }
 
-  return { update, unmount() { gone = true; clearTimeout(voice); sound.hush(); drum?.destroy(); } };
+  return { update, unmount() { gone = true; clearTimeout(voice); musica.agacha(false); drum?.destroy(); } };
 }
 
 /* ---------- Cartón del móvil ---------- */
@@ -155,7 +157,9 @@ function mountCard(root, { me, send }) {
   let gente = [];
 
   function buildTop(state) {
+    if (state.card.helado) return [h('strong', {}, '🥶 ¡Congelado!'), h('p', {}, 'Un ratito sin marcar ni cantar. Por ir ganando.')];
     if (hint) return h('p', { class: 'error' }, hint);
+    if (state.card.comodin && !state.spinning) return [h('strong', { class: 'gold' }, state.card.comodin > 1 ? '🃏 Tienes dos comodines' : '🃏 Tienes un comodín'), h('p', {}, 'Toca la casilla que quieras, aunque no haya salido.')];
     if (state.phase === 'waiting') return h('p', {}, 'Marca tú lo que vaya saliendo. Línea es una fila de lado a lado; bingo, el cartón entero.');
     if (state.spinning && !state.news?.during) return h('p', { class: 'muted' }, 'El bombo está girando…');
     const d = state.news && describe(state.news);
@@ -169,8 +173,8 @@ function mountCard(root, { me, send }) {
     if (state.phase === 'waiting') return h('button', { class: 'small', onclick: () => send({ type: 'newCard' }) }, 'Quiero otro cartón');
     if (state.phase === 'ended') return h('p', { class: 'muted hb-center' }, state.bingo === me.id ? '¡Has ganado! Marc prepara la siguiente.' : 'Partida terminada. Marc prepara la siguiente.');
     return [
-      h('button', { class: state.line ? 'small' : 'gold', disabled: Boolean(state.line), onclick: () => send({ type: 'claim', kind: 'line' }) }, state.line ? 'Línea ya cantada' : '¡Línea!'),
-      h('button', { class: 'primary', onclick: () => send({ type: 'claim', kind: 'bingo' }) }, '¡Bingo!'),
+      h('button', { class: state.line ? 'small' : 'gold', disabled: Boolean(state.line) || state.card.helado, onclick: () => send({ type: 'claim', kind: 'line' }) }, state.line ? 'Línea ya cantada' : '¡Línea!'),
+      h('button', { class: 'primary', disabled: state.card.helado, onclick: () => send({ type: 'claim', kind: 'bingo' }) }, '¡Bingo!'),
     ];
   }
 
@@ -192,6 +196,7 @@ function mountCard(root, { me, send }) {
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
     });
+    grid.classList.toggle('helado', card.helado); grid.classList.toggle('comodin', card.comodin > 0 && !card.helado);
     count.textContent = `${card.marks.length} de ${CELLS} uvas`;
     if (card.wrong && card.wrong.n !== wrongSeen) {
       wrongSeen = card.wrong.n;
@@ -210,8 +215,8 @@ function mountCard(root, { me, send }) {
       if (newsSeen !== null && news.kind === 'crazy') navigator.vibrate?.([60, 50, 60, 50, 160]);
     }
     newsSeen = news?.n ?? 0;
-    paint(top, [hint, state.phase, state.spinning, news?.n, state.drawn.length], () => buildTop(state));
-    paint(actions, [state.phase, state.line, state.bingo], () => buildActions(state));
+    paint(top, [hint, card.helado, card.comodin, state.phase, state.spinning, news?.n, state.drawn.length], () => buildTop(state));
+    paint(actions, [state.phase, state.line, state.bingo, card.helado], () => buildActions(state));
     summary.textContent = `Ya han salido (${state.drawn.length})`;
     summary.parentElement.hidden = !state.drawn.length;
     paint(list, state.drawn, () => [...state.drawn].reverse().map((b) => h('li', {}, `${b.emoji} ${b.text}`)));

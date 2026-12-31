@@ -222,6 +222,12 @@ input:focus { border-color: var(--red); }
 .bg-text p { font-size: 1.4rem; line-height: 1.3; text-wrap: balance; max-width: 27ch; font-weight: 600; animation: rise 500ms 760ms var(--out) both; }
 .bg-text .bg-idle { animation: none; }
 .bg-text.crazy h2 { color: var(--gold); }
+.bg-text .bg-tono { padding: 4px 16px 5px; border-radius: 99px; font-size: 1.05rem; font-weight: 800; color: var(--ink); background: var(--gold); animation-delay: 300ms; }
+.bg-text[data-tono='mal'] .bg-tono { background: #ff6a55; } .bg-text[data-tono='bien'] .bg-tono { background: #c6e85a; }
+.bg-text.crazy[data-tono='mal'] h2 { color: #ff8f6e; } .bg-text.crazy[data-tono='bien'] h2 { color: #d8f36c; }
+.bg-grid.helado { filter: saturate(0.35) brightness(0.9) hue-rotate(150deg); opacity: 0.75; }
+.bg-grid.comodin .bg-cell:not(.on) { box-shadow: inset 0 0 0 2.5px #e0a100; animation: bg-llama 900ms ease-in-out infinite alternate; }
+@keyframes bg-llama { to { background-color: #ffeeb0; } }
 .bg-suspense { font-family: var(--show); font-size: 2rem !important; color: var(--muted); font-weight: 400 !important; animation: rise 400ms var(--out) !important; }
 .bg-emoji2d { font-size: 8rem; }
 .bg-banner { position: absolute; z-index: 4; left: 50%; top: 0; translate: -50%; width: min(94%, 760px); padding: 34px 44px; text-align: center; animation: slam 620ms var(--spring); }

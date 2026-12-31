@@ -18,6 +18,11 @@ function findServer() {
 
 export const serverUrl = findServer();
 
+// Qué versión de la página es esta. Si el servidor tiene otra, la página se recarga sola
+// (como mucho una vez por minuto, no vaya a ser que se quede dando vueltas).
+const version = document.querySelector('meta[name=version]')?.content ?? '';
+const recargada = (() => { try { return Date.now() - Number(sessionStorage.getItem('recargada') ?? 0) < 60_000; } catch { return false; } })();
+
 export function connect({ onMessage, onStatus }) {
   let ws = null;
   let retry = 0;
@@ -36,7 +41,7 @@ export function connect({ onMessage, onStatus }) {
       bestRtt = Infinity;
       esperando = 0;
       const token = memoria.get('token');
-      if (token) send({ t: 'resume', token });
+      if (token) send({ t: 'resume', token, v: recargada ? '' : version });
       onStatus('open', Boolean(token));
       ping();
     };
@@ -51,6 +56,7 @@ export function connect({ onMessage, onStatus }) {
       }
       if (m.t === 'welcome') memoria.set('token', m.token);
       if (m.t === 'expired') memoria.set('token', null);
+      if (m.t === 'bye' && m.nueva) { try { sessionStorage.setItem('recargada', Date.now()); } catch { /* da igual */ } }
       if (m.t === 'bye') { stopped = true; if (m.forget) memoria.set('token', null); }
       onMessage(m);
     };
