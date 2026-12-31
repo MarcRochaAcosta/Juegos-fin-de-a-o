@@ -13,10 +13,12 @@ const CELLS = 12;
 const CLAIMS = { line: 'línea', bingo: 'bingo' };
 const SUSPENSE = ['Redoble…', 'Silencio en la sala…', 'Que nadie respire…', 'Huele a croqueta…', 'Venga, venga, venga…', 'Aún no la mires…'];
 const ABUCHEOS = ['Abucheo general.', 'Qué vergüenza, por favor.', 'Le puede la emoción.', 'Que alguien le revise las gafas.', 'Se le apunta para fregar los platos.'];
+// Lo que se bebe por cantar en falso.
+const TRAGOS = { line: 'un trago', bingo: 'dos tragos' };
 const pick = (list, n) => list[n % list.length];
 
 function describe(news) {
-  if (news.kind === 'false') return { title: `¡${news.who} ha cantado ${CLAIMS[news.claim]} en falso!`, text: pick(ABUCHEOS, news.n), bad: true };
+  if (news.kind === 'false') return { title: `¡${news.who} ha cantado ${CLAIMS[news.claim]} en falso!`, text: `${pick(ABUCHEOS, news.n)} Castigo: ${TRAGOS[news.claim]}.`, bad: true };
   if (news.kind === 'line') return { title: `¡Línea de ${news.who}!`, text: `+${news.points} puntos. Seguimos para bingo.` };
   if (news.kind === 'bingo') return { title: `¡Bingo de ${news.who}!`, text: `+${news.points} puntos. Los demás, a recoger las migas.` };
   return null;
@@ -80,7 +82,7 @@ function mountScreen(root, { send }) {
   function buildText(state) {
     text.classList.toggle('crazy', !state.spinning && shown?.kind === 'crazy');
     if (state.spinning) return h('p', { class: 'bg-suspense' }, pick(SUSPENSE, state.drawn.length));
-    if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, 'Doce casillas, doce uvas. Quien no quiera su cartón puede cambiarlo antes de la primera bola.')];
+    if (!shown) return [h('h2', { class: 'letters' }, '¡Todo listo!'), h('p', {}, 'Doce casillas, doce uvas. Quien no quiera su cartón puede cambiarlo antes de la primera bola. Y cuando toque beber vale todo: cava, mosto o agua del grifo.')];
     return [h('h2', { class: 'letters' }, shown.text), shown.joke && h('p', {}, shown.joke)];
   }
 

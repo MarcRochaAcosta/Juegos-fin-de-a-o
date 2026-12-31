@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
 import bingo, { CELLS, POOL, SPIN_MS } from './bingo.js';
-import { bolas } from './bingo-bolas.js';
+import { bolas, retos } from './bingo-bolas.js';
 
 function setup(t, ...names) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
@@ -28,6 +28,11 @@ test('las bolas no se repiten y caben en la casilla', () => {
   assert.equal(new Set(bolas.map((b) => b.text.toLowerCase())).size, bolas.length);
   for (const b of bolas) assert.ok(b.emoji && b.joke && b.text.length <= 25, b.text);
   assert.ok(bolas.length >= POOL * 2);
+});
+
+test('los retos no se repiten y todos llevan trago', () => {
+  assert.equal(new Set(retos).size, retos.length);
+  for (const r of retos) assert.ok(/trago|bebe/.test(r) && r.length <= 100, r);
 });
 
 test('cada jugador tiene su cartón, sin casillas repetidas', (t) => {

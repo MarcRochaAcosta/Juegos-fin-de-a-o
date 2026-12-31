@@ -77,7 +77,7 @@ export default {
       return [
         ['¡BINGO!', () => { A.dice('¡¡BINGO!!', 'grita'); e.sound.firma('bocina'); A.cara('risa'); }, { voz: 'persona', min: 1100 }],
         [null, () => { e.sound.banda(false); e.sound.disco(); e.congela(); e.camara({ x: 800, y: 470, s: 1.3 }, 400); e.texto('Tenía 3 de 12', 'meme', { y: 640, entra: 'golpe', tarda: 350, donde: e.encima }); e.sound.grillos(); }, { min: 2300 }],
-        ['Si cantas en falso: abucheo general, y seis segundos castigado sin cantar.', () => { e.congela(false); e.camara({}, 400); e.encima.replaceChildren(); e.sound.boo(); A.dice(null); A.cara('susto'); A.baila('tiembla'); G.forEach((g, i) => { g.dice(['¡BUUU!', '¡FUERA!', '¡TONGO!'][i]); g.baila('menea'); }); e.emoji('🍅', 110, { x: 230, y: 420 }).mueve({ x: 790, y: 470, r: 500 }, 620); e.emoji('🩴', 110, { x: 1330, y: 420 }).mueve({ x: 830, y: 520, r: -600 }, 720, { tarda: 500 }); }, { min: 2600 }],
+        ['Si cantas en falso: abucheo general, y seis segundos castigado sin cantar.', () => { e.congela(false); e.camara({}, 400); e.encima.replaceChildren(); e.sound.boo(); e.texto('CASTIGO: ¡A BEBER!', 'meme', { x: 800, y: 130, entra: 'golpe', tarda: 1500, donde: e.encima }); A.dice(null); A.cara('susto'); A.baila('tiembla'); G.forEach((g, i) => { g.dice(['¡BUUU!', '¡FUERA!', '¡TONGO!'][i]); g.baila('menea'); }); e.emoji('🍅', 110, { x: 230, y: 420 }).mueve({ x: 790, y: 470, r: 500 }, 620); e.emoji('🩴', 110, { x: 1330, y: 420 }).mueve({ x: 830, y: 520, r: -600 }, 720, { tarda: 500 }); }, { min: 2600 }],
       ];
     },
     (e) => {

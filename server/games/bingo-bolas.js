@@ -144,16 +144,17 @@ export const memes = [
 
 export const bolas = [...personajes, ...memes].map(([emoji, text, joke]) => ({ emoji, text, joke }));
 
-// Retos de la bola loca. Cortos y que los pueda hacer cualquiera.
+// Retos de la bola loca. Cortos, que los pueda hacer cualquiera y con su trago:
+// o es el reto, o es el castigo por no hacerlo.
 export const retos = [
-  'El último en ponerse de pie tiene que cantar el estribillo de un villancico.',
-  'Quien tenga el móvil con menos batería cuenta un chiste. Ahora.',
-  'Todos a hacer la ola. Y no vale hacerla sentado.',
-  'La persona más joven imita a la más mayor durante diez segundos.',
-  'Hasta la próxima bola, prohibido decir «sí» y «no».',
-  'Todos señaláis a la vez a quien se dormirá primero.',
-  'El último que llegó a casa dice un piropo a la persona de su derecha.',
-  'Diez segundos de «Paquito el Chocolatero». Con los brazos.',
-  'Quien lleve algo rojo a la vista elige a alguien para que baile.',
-  'La siguiente bola la canta en voz alta quien peor cante.',
+  'El último en ponerse de pie tiene que cantar el estribillo de un villancico. O dos tragos.',
+  'Quien tenga el móvil con menos batería cuenta un chiste. Si no se ríe nadie, un trago.',
+  'Haced la ola con el vaso en la mano. Quien derrame o llegue tarde, dos tragos.',
+  'La persona más mayor reparte tres tragos entre quien quiera. Privilegios de la edad.',
+  'Hasta la próxima bola, prohibido decir «sí» y «no». Quien caiga, un trago.',
+  'A la de tres, señalad a quien se dormirá primero. Quien gane bebe, a ver si espabila.',
+  'El último que llegó a casa hace un brindis y se bebe dos tragos. Por impuntual.',
+  'Diez segundos de «Paquito el Chocolatero». Con los brazos. Quien no baile, bebe.',
+  'Quien lleve algo rojo a la vista elige a alguien: o baila, o bebe.',
+  'Quien peor cante bebe un trago para afinar y canta en voz alta la siguiente bola.',
 ];
