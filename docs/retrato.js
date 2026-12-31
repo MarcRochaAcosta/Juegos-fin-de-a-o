@@ -5,7 +5,8 @@ import { serverUrl } from './net.js';
 import { DIBUJO_CARA, DIBUJO_CUELLO, DIBUJO_GAFAS, DIBUJO_GORRO, ESTAMPADO, EXTRA_CUERPO, PERFIL, ovalo } from './trazos.js';
 
 const BASE = serverUrl ? serverUrl.replace(/^ws/, 'http').replace(/\/ws$/, '') : '';
-export const urlFoto = (id) => `${BASE}/foto/${encodeURIComponent(id)}.jpg`;
+// Una foto recién puesta aún no está en el servidor: se enseña la del propio móvil.
+export const urlFoto = (id) => id.startsWith('data:image/jpeg;base64,') ? id : `${BASE}/foto/${encodeURIComponent(id)}.jpg`;
 const limpio = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 let serie = 0;
 

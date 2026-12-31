@@ -25,6 +25,7 @@ export function connect({ onMessage, onStatus }) {
   let stopped = false;
   let offset = 0;
   let bestRtt = Infinity;
+  let esperando = 0; // desde cuándo se espera respuesta del servidor
 
   function open() {
     clearTimeout(retryTimer);
@@ -33,12 +34,15 @@ export function connect({ onMessage, onStatus }) {
     socket.onopen = () => {
       retry = 0;
       bestRtt = Infinity;
+      esperando = 0;
       const token = memoria.get('token');
       if (token) send({ t: 'resume', token });
       onStatus('open', Boolean(token));
       ping();
     };
     socket.onmessage = (e) => {
+      if (ws !== socket) return;
+      esperando = 0;
       const m = JSON.parse(e.data);
       if (m.t === 'pong') {
         const rtt = Date.now() - m.sent;
@@ -62,11 +66,19 @@ export function connect({ onMessage, onStatus }) {
     ws.send(JSON.stringify(msg));
     return true;
   }
-  const ping = () => send({ t: 'ping', sent: Date.now() });
+  const ping = () => { if (send({ t: 'ping', sent: Date.now() })) esperando ||= Date.now(); };
+  // Al abrir la cámara o bloquear el móvil, la conexión puede morir sin avisar.
+  function revisa(paciencia) {
+    if (!esperando || Date.now() - esperando < paciencia || ws?.readyState !== WebSocket.OPEN) return;
+    const muerta = ws;
+    ws = null; esperando = 0;
+    muerta.close();
+    open();
+  }
 
-  setInterval(ping, 5000);
+  setInterval(() => { revisa(9000); ping(); }, 5000);
   // Al desbloquear el móvil, reconecta sin esperar.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) open(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; open(); ping(); setTimeout(revisa, 2500, 2400); });
   window.addEventListener('online', open);
   open();
 

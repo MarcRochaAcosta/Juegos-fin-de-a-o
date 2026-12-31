@@ -43,14 +43,21 @@ export function createVestidor({ net, me }) {
   let espera = null;
   let aviso = null;
   let avisoFin = null;
+  let taller = null; // lo que se está encuadrando o dibujando: { c, vacio() }
+  let pendiente = null; // foto que aún no ha confirmado el servidor
+  let sucios = null; // cambios hechos sin conexión
+  let reintento = null;
 
   const maniqui = h('button', { class: 'v-maniqui', 'aria-label': 'Ver bailar a tu ficha', onclick: () => actua() });
   const nombre = h('strong', { class: 'v-nombre' });
   const barra = h('div', { class: 'v-tabs', role: 'tablist' });
   const panel = h('div', { class: 'v-panel', role: 'tabpanel' });
+  const pie = h('footer', { class: 'v-pie' });
+  // Vive fuera de las pestañas: si se repintan con la cámara abierta, la foto no se pierde.
+  const selector = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => eligeFoto(selector.files[0]) });
   const nota = h('p', { class: 'v-nota', role: 'status', hidden: true });
 
-  const manda = (cambio) => { memoria.set('aspecto', JSON.stringify({ ...l, foto: null })); tocado = Date.now(); net.send({ t: 'vestir', aspecto: cambio }); setTimeout(sincroniza, 900); };
+  const manda = (cambio) => { memoria.set('aspecto', JSON.stringify({ ...l, foto: null })); tocado = Date.now(); if (cambio.simbolo && cambio.simbolo !== 'foto') pendiente = null; if (!net.send({ t: 'vestir', aspecto: cambio })) sucios = { ...sucios, ...cambio }; setTimeout(sincroniza, 900); };
   function pon(cambio) { l = { ...l, ...cambio }; vibra(12); manda(cambio); pinta(); }
   function pinta() {
     if (!ventana || !l) return;
@@ -60,6 +67,10 @@ export function createVestidor({ net, me }) {
     const { grito, ...sinGrito } = l;
     if (modo) paint(panel, [pestana, modo], () => (modo === 'dibujo' ? pizarra() : encuadre()));
     else paint(panel, [pestana, sinGrito, usados(), memoria.get('tema'), memoria.get('vibra')], () => PANEL[pestana]());
+    ventana.classList.toggle('en-taller', Boolean(modo));
+    paint(pie, modo, () => (modo
+      ? [h('button', { onclick: () => { modo = imagen = null; pinta(); } }, 'Cancelar'), h('button', { class: 'primary', onclick: usa }, modo === 'foto' ? 'Ponérmela' : 'Ponérmelo')]
+      : h('button', { class: 'primary', onclick: () => ventana.close() }, 'Listo')));
   }
   // Baila, suena y dice lo suyo, como hará en la tele.
   function actua(conSonido = true) {
@@ -95,7 +106,7 @@ export function createVestidor({ net, me }) {
       const sello = (s) => retrato({ name: yo.name, aspecto: { ...l, simbolo: s, gorro: 'nada', gafas: 'nada' } });
       return [
         h('div', { class: 'v-propias' },
-          h('label', { class: 'v-boton' }, '📸 Tu foto', h('input', { type: 'file', accept: 'image/*', onchange: (e) => eligeFoto(e.target.files[0]) })),
+          h('button', { onclick: () => { selector.value = ''; selector.click(); } }, '📸 Tu foto'),
           h('button', { onclick: () => { modo = 'dibujo'; pinta(); } }, '✏️ Dibújala')),
         titulo('Con cara'),
         h('div', { class: 'v-rejilla cabezas' }, l.foto && opcion('simbolo', 'foto', sello('foto'), { texto: 'La tuya' }), opcion('simbolo', 'inicial', sello('inicial'), { texto: 'Tu inicial' }), Object.entries(CARAS).map(([k, t]) => opcion('simbolo', k, sello(k), { texto: t }))),
@@ -140,23 +151,44 @@ export function createVestidor({ net, me }) {
 
   /* ---------- Foto y dibujo propios ---------- */
   let imagen = null;
-  function usa(lienzo) {
-    const datos = aJpeg(lienzo);
+  function usa() {
+    if (taller.vacio()) return di('Dibuja algo primero.');
+    const datos = aJpeg(taller.c);
     if (!datos) return di('Esa imagen no se puede usar. Prueba con otra.');
-    tocado = 0; net.send({ t: 'foto', datos }); modo = null; imagen = null; pinta();
+    pendiente = { datos, antes: yo.aspecto.foto, enviada: 0 };
+    l = { ...l, simbolo: 'foto', foto: `data:image/jpeg;base64,${datos}` }; // se ve al momento
+    modo = imagen = null; pestana = 'cara';
+    pinta(); panel.scrollTop = 0; envia();
+  }
+  // Insiste hasta que el servidor confirma que la tiene.
+  function envia() {
+    clearTimeout(reintento);
+    if (!pendiente) return;
+    if (Date.now() - pendiente.enviada > 3000) {
+      if (net.send({ t: 'foto', datos: pendiente.datos })) pendiente.enviada = Date.now();
+      else if (!pendiente.avisado) { pendiente.avisado = true; di('Se ha cortado la conexión. En cuanto vuelva, se pone sola.'); }
+    }
+    reintento = setTimeout(envia, 2000);
   }
   async function eligeFoto(archivo) {
     if (!archivo) return;
     const url = URL.createObjectURL(archivo);
-    const img = new Image(); img.src = url;
-    try { await img.decode(); } catch { URL.revokeObjectURL(url); return di('No he podido abrir esa foto. Prueba con otra.'); }
-    imagen = img; modo = 'foto'; pinta();
+    const img = new Image();
+    const abierta = await new Promise((r) => { img.onload = () => r(img.naturalWidth > 0); img.onerror = () => r(false); img.src = url; });
+    // Se reduce una vez: las fotos de los móviles son enormes y al moverlas iría a tirones.
+    if (abierta) {
+      const k = Math.min(1, 1200 / Math.min(img.naturalWidth, img.naturalHeight));
+      imagen = h('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+      imagen.getContext('2d').drawImage(img, 0, 0, imagen.width, imagen.height);
+    }
+    URL.revokeObjectURL(url);
+    if (!abierta) return di('No he podido abrir esa foto. Prueba con otra.');
+    if (ventana) { modo = 'foto'; pinta(); panel.scrollTop = 0; }
   }
-  const volver = () => h('button', { class: 'quiet', onclick: () => { modo = null; imagen = null; pinta(); } }, 'Cancelar');
   // Colocar la cara dentro del círculo: se arrastra y se acerca.
   function encuadre() {
     const N = 480; const c = h('canvas', { width: N, height: N, class: 'v-lienzo' }); const x = c.getContext('2d');
-    const w = imagen.naturalWidth, t = imagen.naturalHeight; const base = N / Math.min(w, t);
+    const w = imagen.width, t = imagen.height; const base = N / Math.min(w, t);
     let z = 1, cx = w / 2, cy = t * (t > w ? 0.44 : 0.5), antes = null;
     const dibuja = () => {
       const e = base * z; const m = N / 2 / e;
@@ -167,10 +199,10 @@ export function createVestidor({ net, me }) {
     c.onpointermove = (e) => { if (!antes) return; const k = N / c.clientWidth / (base * z); cx -= (e.clientX - antes[0]) * k; cy -= (e.clientY - antes[1]) * k; antes = [e.clientX, e.clientY]; dibuja(); };
     c.onpointerup = c.onpointercancel = () => { antes = null; };
     dibuja();
+    taller = { c, vacio: () => false };
     return h('div', { class: 'v-taller' }, h('p', {}, 'Mueve la foto hasta que tu cara quede dentro.'), c,
       h('input', { type: 'range', min: 1, max: 4, step: 0.02, value: 1, 'aria-label': 'Acercar', oninput: (e) => { z = Number(e.target.value); dibuja(); } }),
-      h('p', { class: 'muted' }, 'La foto se queda en el PC de Marc y se borra cuando sales.'),
-      h('div', { class: 'row' }, volver(), h('button', { class: 'primary', onclick: () => usa(c) }, 'Ponérmela')));
+      h('p', { class: 'muted' }, 'La foto se queda en el PC de Marc y se borra cuando sales.'));
   }
   function pizarra() {
     const N = 480; const c = h('canvas', { width: N, height: N, class: 'v-lienzo' }); const x = c.getContext('2d');
@@ -184,10 +216,10 @@ export function createVestidor({ net, me }) {
     c.onpointermove = (e) => { if (raya?.id !== e.pointerId) return; const varios = e.getCoalescedEvents?.() ?? []; for (const q of varios.length ? varios : [e]) raya.p.push(punto(q)); dibuja(); };
     c.onpointerup = c.onpointercancel = (e) => { if (raya?.id === e.pointerId) raya = null; };
     dibuja();
+    taller = { c, vacio: () => !rayas.length };
     const pinceles = h('div', { class: 'v-colores' }, PINTURAS.map((p) => h('button', { style: `--c:${p}`, 'aria-label': `Pintar con ${p}`, 'aria-pressed': String(p === tinta), onclick: (e) => { tinta = p; for (const b of pinceles.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } })));
     return h('div', { class: 'v-taller' }, h('p', {}, 'Dibuja con el dedo dentro del círculo.'), c, pinceles,
-      h('div', { class: 'row' }, h('input', { type: 'range', min: 6, max: 60, value: grueso, 'aria-label': 'Grosor del pincel', oninput: (e) => { grueso = Number(e.target.value); } }), h('button', { onclick: () => { rayas.pop(); dibuja(); } }, 'Deshacer')),
-      h('div', { class: 'row' }, volver(), h('button', { class: 'primary', onclick: () => usa(c) }, 'Ponérmelo')));
+      h('div', { class: 'row' }, h('input', { type: 'range', min: 6, max: 60, value: grueso, 'aria-label': 'Grosor del pincel', oninput: (e) => { grueso = Number(e.target.value); } }), h('button', { onclick: () => { rayas.pop(); dibuja(); } }, 'Deshacer')));
   }
 
   function di(texto) {
@@ -195,7 +227,7 @@ export function createVestidor({ net, me }) {
     clearTimeout(avisoFin); avisoFin = setTimeout(() => { nota.hidden = true; }, 3800);
   }
   function sincroniza() {
-    if (!yo?.aspecto || Date.now() - tocado < 800) return;
+    if (!yo?.aspecto || pendiente || sucios || Date.now() - tocado < 800) return;
     if (JSON.stringify(yo.aspecto) !== JSON.stringify(l)) { l = yo.aspecto; pinta(); }
   }
 
@@ -207,22 +239,25 @@ export function createVestidor({ net, me }) {
       ventana = h('dialog', { class: 'vestidor', 'aria-label': 'Vestidor', onclose: () => { ventana.remove(); ventana = null; modo = null; clearTimeout(espera); } },
         h('header', { class: 'v-escena' }, h('span', { class: 'v-foco' }), nombre, maniqui,
           h('button', { class: 'v-azar', 'aria-label': 'Sorpréndeme', onclick: () => { const s = alAzar({ cogidos: usados() }); delete s.foto; delete s.grito; modo = null; pon(s); actua(); } }, '🎲')),
-        barra, panel, nota,
-        h('footer', { class: 'v-pie' }, h('button', { class: 'primary', onclick: () => ventana.close() }, 'Listo')));
+        barra, panel, nota, selector, pie);
       document.body.append(ventana);
       ventana.showModal();
       pinta();
       panel.scrollTop = 0;
     },
-    cierra() { ventana?.close(); },
+    // Si empieza la partida a medio dibujo, se queda puesto lo que haya.
+    cierra() { if (ventana && modo && !taller.vacio()) usa(); ventana?.close(); },
     update(mio, resto) {
       const otroNombre = yo && mio && yo.name !== mio.name;
       yo = mio; otros = resto;
+      if (sucios && net.send({ t: 'vestir', aspecto: sucios })) { sucios = null; tocado = Date.now(); setTimeout(sincroniza, 900); }
+      if (pendiente && mio?.aspecto?.foto && mio.aspecto.foto !== pendiente.antes) { pendiente = null; tocado = 0; clearTimeout(reintento); }
+      else if (pendiente) envia();
       if (!ventana) return;
       sincroniza();
       if (otroNombre) pinta(); else if (!modo) pinta();
     },
     // Devuelve true si el aviso se ha enseñado aquí dentro.
-    avisa(texto) { if (!ventana) return false; tocado = 0; sincroniza(); di(texto); return true; },
+    avisa(texto) { if (/imagen/.test(texto)) pendiente = null; if (!ventana) return false; tocado = 0; sincroniza(); di(texto); return true; },
   };
 }
