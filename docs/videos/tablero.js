@@ -2,7 +2,7 @@
 import { CASILLAS, JUEGOS_TXT, ZONAS } from '../games/tablero-datos.js';
 import { btn, creditos, ficha, h, pulsa, retrato } from './piezas.js';
 
-const PARADAS = [[150, 500], [430, 300], [700, 470], [950, 240], [1210, 430], [1450, 190]];
+const PARADAS = [[120, 500], [320, 290], [520, 480], [720, 260], [920, 470], [1110, 240], [1300, 440], [1480, 200]];
 const deCasilla = (k) => { const c = CASILLAS[k]; return ficha(c.icono, c.nombre, c.color, { mala: c.mala, t: c.claro ? '#26060c' : '#fff' }); };
 
 export default {
@@ -28,7 +28,7 @@ export default {
       const camino = h('div', { class: 'vd-camino' });
       camino.innerHTML = `<svg viewBox="0 0 1600 620"><path d="${d}" fill="none" stroke="#26060c" stroke-width="34" stroke-linecap="round" opacity=".55"/><path class="traza" pathLength="1" d="${d}" fill="none" stroke="#f6c453" stroke-width="20" stroke-linecap="round"/></svg>`;
       e.cosa(camino, { x: 800, y: 400 });
-      ZONAS.forEach((z, i) => e.cosa(h('div', { class: 'vd-parada' }, h('span', { class: 'vd-emoji' }, z.icono), h('b', {}, z.nombre)), { x: PARADAS[i][0], y: PARADAS[i][1] + 90 - 20, entra: 'pop', tarda: 400 + i * 560 }));
+      ZONAS.forEach((z, i) => e.cosa(h('div', { class: 'vd-parada' }, h('span', { class: 'vd-emoji' }, z.icono), h('b', {}, z.nombre)), { x: PARADAS[i][0], y: PARADAS[i][1] + 90 - 20, s: 0.86, entra: 'pop', tarda: 400 + i * 420 }));
       return [
         ['Del pueblo a Barcelona, a tiempo para las campanadas.'],
         ['Pasando por la Costa Brava, el museo de internet y el Pirineo. Ese atajo lo ha puesto Rodalies.', { pausa: 500 }],
@@ -80,7 +80,7 @@ export default {
       const fuera = () => cartas.forEach((c) => c.quita());
       return [
         ['Hay casillas buenas: uvas, dados especiales, trenes que llegan…', null, { pausa: 400 }],
-        ['Y luego están las que llevan |rayas de peligro.', null, () => { fuera(); f.style.cssText = '--r1:#5c0a18;--r2:#30060e'; e.sound.golpazo(); e.sacude(); cartas = pon(['carbon', 'emosido', 'peatge', 'rodalies', 'caganer'], 380, 110); }, { pausa: 700 }],
+        ['Y luego están las que llevan |rayas de peligro.', null, () => { fuera(); f.style.cssText = '--r1:#5c0a18;--r2:#30060e'; e.sound.golpazo(); e.sacude(); cartas = pon(['carbon', 'chupito', 'peatge', 'control', 'grua'], 380, 110); }, { pausa: 700 }],
         ['Te quitan uvas…', () => { fuera(); const A = e.actor(d, { x: 800, y: 520, alto: 430, cara: 'susto' }).baila('tiembla'); w = A; for (let i = 0; i < 5; i++) e.emoji('🍇', 90, { x: 800, y: 500 }).mueve({ x: i % 2 ? 1500 + i * 60 : 100 - i * 60, y: 60 + i * 110, r: 400 }, 1000, { tarda: i * 90 }); e.sound.lose(); }, { min: 900, pausa: 100 }],
         ['te mandan para atrás…', () => { e.sound.whoosh(); w.mueve({ x: 260, r: -18 }, 800); }, { min: 900, pausa: 100 }],
         ['o te cambian el sitio con otro.', () => { const B = e.actor(a, { x: 1330, y: 520, alto: 430, cara: 'chulo', entra: 'der' }); e.luego(700, () => { e.sound.whoosh(); w.mueve({ x: 1330, r: 0 }, 700); B.mueve({ x: 260 }, 700); }); e.luego(1500, () => B.dice('Emosido engañado')); }, { min: 2600 }],
@@ -93,9 +93,9 @@ export default {
       const puntos = h('span', { class: 'monedas' }, '🍇 0'); let n = 0; const suma = () => { n += 7; puntos.textContent = `🍇 ${n}`; e.luego(300, suma); }; suma();
       const casas = '🏠🏡🌳🏪🌲⛪🌳🏢🌳🏠🌴🏨';
       e.cosa(h('div', { class: 'vd-corredor' }, h('div', { class: 'casas' }, casas + casas), h('i', { class: 'via' }), estorbo, h('div', { class: 'quien' }, retrato(b, { entero: true })), puntos), { x: 800, y: 680, entra: 'abajo' });
-      let t; let i = 0; const js = ['cava', 'abuela', 'petardo', 'luces', 'cuerda', 'rifa', 'brindis', 'contar', 'uvas'];
-      const dib = { cava: '🍾', abuela: '👵', petardo: '🧨', luces: '🦀', cuerda: '🧅', rifa: '🎰', brindis: '🥂', contar: '🦆', uvas: '🍇' };
-      const pasa = () => { t?.quita(); const k = js[i++ % js.length]; t = e.cosa(h('div', { style: 'display:flex;align-items:center;gap:34px;width:max-content' }, h('span', { class: 'vd-emoji', style: 'font-size:170px' }, dib[k]), h('b', { style: 'font:400 78px/1.05 var(--show);color:#b3122a;max-width:900px;text-align:left' }, JUEGOS_TXT[k].nombre)), { x: 800, y: 215, entra: 'golpe' }); e.luego(1050, pasa); }; pasa();
+      let t; let i = 0; const js = ['cava', 'abuela', 'petardo', 'luces', 'cuerda', 'rifa', 'brindis', 'contar', 'cana', 'patata', 'trola', 'votos', 'topos', 'uvas'];
+      const dib = { cava: '🍾', abuela: '👵', petardo: '🧨', luces: '🦀', cuerda: '🧅', rifa: '🎰', brindis: '🥂', contar: '🦆', cana: '🍺', patata: '🍫', trola: '🤥', votos: '🫵', topos: '🌟', uvas: '🍇' };
+      const pasa = () => { t?.quita(); const k = js[i++ % js.length]; t = e.cosa(h('div', { style: 'display:flex;align-items:center;gap:34px;width:max-content' }, h('span', { class: 'vd-emoji', style: 'font-size:170px' }, dib[k]), h('b', { style: 'font:400 78px/1.05 var(--show);color:#b3122a;max-width:900px;text-align:left' }, JUEGOS_TXT[k].nombre)), { x: 800, y: 215, entra: 'golpe' }); e.luego(850, pasa); }; pasa();
       return [
         ['Después de cada ronda, un minijuego para todos.'],
         ['Cada uno se explica antes de empezar.'],

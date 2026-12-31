@@ -6,8 +6,11 @@
 //   tele()         lo que se ve en el PC (lo ve todo el mundo: nada secreto)
 //   movil(id)      lo que ve ese móvil
 //   puntos()       Map id -> número; más es mejor, null si no ha participado
+//   tragos()       (si hace falta) Map id -> tragos; si no está, bebe quien queda último
 // `t0` es cuándo empieza de verdad, tras la cuenta atrás. `luego(ms, fn)` programa algo,
 // `acabar()` lo termina antes de tiempo y `dentro()` son los que siguen conectados.
+
+import { PROBABLES, TROLAS } from './tablero-preguntas.js';
 
 const entre = (azar, a, b) => a + azar() * (b - a);
 const barajar = (azar, lista) => {
@@ -331,4 +334,216 @@ const brindis = {
   },
 };
 
-export const MINIJUEGOS = new Map([uvas, cava, contar, petardo, luces, abuela, cuerda, rifa, brindis].map((m) => [m.id, m]));
+/* Tirar la caña: mantener para servir y soltar justo en la raya. */
+const cana = {
+  id: 'cana', ms: 36_000, min: 1,
+  crear({ ids, ahora, azar, acabar, dentro, luego }) {
+    const RONDAS = 3;
+    let ronda = 0;
+    let abierto = false;
+    let linea = 0;
+    let llena = 3000; // ms que tarda en llenarse el vaso
+    let desde = new Map(); // id -> cuándo ha empezado a servir
+    let nivel = new Map(); // id -> hasta dónde ha llegado; más de 1 es que se ha derramado
+    const suma = new Map(ids.map((id) => [id, null]));
+    const vale = (n) => (n > 1 ? 0 : Math.max(0, Math.round(100 - Math.abs(n - linea) * 300)));
+    const sirve = (id, n) => { nivel.set(id, +n.toFixed(3)); suma.set(id, (suma.get(id) ?? 0) + vale(n)); };
+    function empezar() {
+      ronda += 1; desde = new Map(); nivel = new Map(); abierto = true;
+      linea = +entre(azar, 0.5, 0.93).toFixed(2);
+      llena = Math.round(entre(azar, 2100, 4300));
+      const esta = ronda;
+      luego(8000, () => { if (ronda === esta && abierto) cerrar(); });
+    }
+    function cerrar() {
+      abierto = false;
+      for (const id of desde.keys()) if (!nivel.has(id)) sirve(id, 1.1);
+      if (ronda >= RONDAS) return acabar(2200);
+      luego(2400, empezar);
+    }
+    luego(0, empezar);
+    return {
+      accion(id, a) {
+        if (!abierto || a.k !== ronda || nivel.has(id)) return;
+        if (a.coge === true) { if (!desde.has(id)) desde.set(id, ahora()); return; }
+        if (!desde.has(id) || !Number.isFinite(a.ms)) return;
+        // El móvil mide lo que ha apretado; el servidor solo vigila que no sea imposible.
+        const pasado = ahora() - desde.get(id);
+        sirve(id, Math.min(1.1, Math.min(pasado + 350, Math.max(0, a.ms)) / llena));
+        if (dentro().every((x) => nivel.has(x))) cerrar();
+      },
+      tele: () => ({ ronda, rondas: RONDAS, abierto, linea, llena, desde: objeto(desde), nivel: objeto(nivel), vale: Object.fromEntries([...nivel].map(([id, n]) => [id, vale(n)])), suma: objeto(suma) }),
+      // En la última ronda el vaso solo se ve en la tele.
+      movil: (id) => ({ ronda, rondas: RONDAS, abierto, linea, llena, ciega: ronda === RONDAS, nivel: nivel.get(id) ?? null, vale: nivel.has(id) ? vale(nivel.get(id)) : null }),
+      puntos: () => suma,
+    };
+  },
+};
+
+/* El turrón caliente: pasarlo antes de que explote. Quien se lo queda, fuera. */
+const patata = {
+  id: 'patata', ms: 110_000, min: 3,
+  crear({ ids, ahora, azar, acabar, dentro, luego }) {
+    const vivos = [...ids];
+    const fuera = []; // por orden: el primero que cae es el último
+    let quien = null;
+    let desde = 0;
+    let vuelta = 0;
+    let pases = 0;
+    let pum = null;
+    const da = (id) => {
+      quien = id; desde = ahora();
+      const esta = pases; const v = vuelta;
+      // Si quien lo tiene se ha desconectado, sigue solo.
+      luego(1500, () => { if (quien === id && v === vuelta && esta === pases && !dentro().includes(id)) pasa(); });
+    };
+    const pasa = (a) => { const otros = vivos.filter((x) => x !== quien); const id = otros.includes(a) ? a : otros[Math.floor(azar() * otros.length)]; if (!id) return; pases += 1; da(id); };
+    function empezar() {
+      vuelta += 1; pum = null;
+      da(vivos[Math.floor(azar() * vivos.length)]);
+      // La mecha es secreta: no sale en ninguna vista. Cuanta menos gente, más corta.
+      const k = Math.min(1, (vivos.length - 2) / 6);
+      luego(entre(azar, 3200 + k * 1400, 7200 + k * 3000), () => {
+        pum = quien; quien = null;
+        vivos.splice(vivos.indexOf(pum), 1); fuera.push(pum);
+        if (vivos.length < 2) return acabar(2600);
+        luego(2200, empezar);
+      });
+    }
+    luego(0, empezar);
+    return {
+      accion(id, a) { if (id === quien && ahora() - desde > 250 && vivos.includes(a.a) && a.a !== id) pasa(a.a); },
+      tele: () => ({ quien, desde, pases, vivos: [...vivos], fuera: [...fuera], pum }),
+      movil: (id) => ({ tengo: quien === id, quien, pases, vivos: vivos.filter((x) => x !== id), fuera: fuera.includes(id), pum }),
+      puntos: () => new Map(ids.map((id) => [id, !pases ? null : fuera.includes(id) ? fuera.indexOf(id) : 100])),
+      tragos: () => new Map(pases ? fuera.map((id) => [id, 1]) : []),
+    };
+  },
+};
+
+// Baraja que no repite hasta que ha salido todo, ni siquiera entre partidas.
+const mazos = new Map();
+function saca(azar, lista, n) {
+  let mazo = mazos.get(lista) ?? [];
+  if (mazo.length < n) mazo = [...barajar(azar, lista.filter((x) => !mazo.includes(x))), ...mazo];
+  const fuera = mazo.splice(-n);
+  mazos.set(lista, mazo);
+  return fuera;
+}
+
+/* ¿Quién es más probable que…? Puntúa quien vota lo mismo que la mayoría; bebe la persona elegida. */
+const votos = {
+  id: 'votos', ms: 70_000, min: 3,
+  crear({ ids, azar, acabar, dentro, luego }) {
+    const frases = saca(azar, PROBABLES, 4);
+    let ronda = 0;
+    let abierto = false;
+    let voto = new Map();
+    let gana = null;
+    const suma = new Map(ids.map((id) => [id, null]));
+    const bebe = new Map();
+    function empezar() {
+      ronda += 1; voto = new Map(); gana = null; abierto = true;
+      const esta = ronda;
+      luego(11_000, () => { if (ronda === esta && abierto) cerrar(); });
+    }
+    function cerrar() {
+      abierto = false;
+      const n = new Map(); for (const a of voto.values()) n.set(a, (n.get(a) ?? 0) + 1);
+      const max = Math.max(0, ...n.values());
+      gana = max ? [...n].filter(([, x]) => x === max).map(([id]) => id) : [];
+      for (const [id, a] of voto) suma.set(id, (suma.get(id) ?? 0) + (gana.includes(a) ? 1 : 0));
+      for (const id of gana) bebe.set(id, (bebe.get(id) ?? 0) + 1);
+      if (ronda >= frases.length) return acabar(4000);
+      luego(4000, empezar);
+    }
+    luego(0, empezar);
+    return {
+      accion(id, a) {
+        if (!abierto || a.k !== ronda || voto.has(id) || !ids.includes(a.a)) return;
+        voto.set(id, a.a);
+        if (dentro().every((x) => voto.has(x))) cerrar();
+      },
+      // Los votos no se enseñan hasta que están todos.
+      tele: () => ({ ronda, rondas: frases.length, frase: frases[ronda - 1] ?? null, abierto, han: [...voto.keys()], votos: abierto ? null : objeto(voto), gana, suma: objeto(suma) }),
+      movil: (id) => ({ ronda, rondas: frases.length, frase: frases[ronda - 1] ?? null, abierto, ids, voto: voto.get(id) ?? null, gana, suma: suma.get(id) ?? 0 }),
+      puntos: () => suma,
+      tragos: () => bebe,
+    };
+  },
+};
+
+/* Verdad o trola: acertar, y cuanto antes mejor. */
+const trola = {
+  id: 'trola', ms: 80_000, min: 1,
+  crear({ ids, ahora, azar, acabar, dentro, luego }) {
+    const frases = barajar(azar, [...saca(azar, TROLAS, 6)]);
+    const TIEMPO = 9000;
+    let ronda = 0;
+    let abierto = false;
+    let desde = 0;
+    let dicho = new Map(); // id -> { v, ms }
+    const suma = new Map(ids.map((id) => [id, null]));
+    function empezar() {
+      ronda += 1; dicho = new Map(); abierto = true; desde = ahora();
+      const esta = ronda;
+      luego(TIEMPO, () => { if (ronda === esta && abierto) cerrar(); });
+    }
+    function cerrar() {
+      abierto = false;
+      const { v } = frases[ronda - 1];
+      for (const [id, d] of dicho) suma.set(id, (suma.get(id) ?? 0) + (d.v === v ? 1000 - Math.round((d.ms / TIEMPO) * 500) : 0));
+      if (ronda >= frases.length) return acabar(3600);
+      luego(3600, empezar);
+    }
+    luego(0, empezar);
+    // La solución solo sale cuando ya no se puede contestar.
+    const ve = () => { const f = frases[ronda - 1]; return { ronda, rondas: frases.length, frase: f?.t ?? null, abierto, desde, tiempo: TIEMPO, verdad: f && !abierto ? f.v : null, x: f && !abierto ? f.x : null }; };
+    return {
+      accion(id, a) {
+        if (!abierto || a.k !== ronda || dicho.has(id) || typeof a.v !== 'boolean') return;
+        dicho.set(id, { v: a.v, ms: Math.min(TIEMPO, Math.max(0, ahora() - desde)) });
+        if (dentro().every((x) => dicho.has(x))) cerrar();
+      },
+      tele: () => ({ ...ve(), han: [...dicho.keys()], dicho: abierto ? null : Object.fromEntries([...dicho].map(([id, d]) => [id, d.v])), suma: objeto(suma) }),
+      movil: (id) => ({ ...ve(), dicho: dicho.get(id)?.v ?? null }),
+      puntos: () => suma,
+    };
+  },
+};
+
+/* Caza uvas: tocar las uvas que asoman y dejar en paz el carbón. */
+const VALE = { uva: 1, oro: 3, carbon: -2 };
+const topos = {
+  id: 'topos', ms: 24_500, min: 1,
+  crear({ ids, t0, ahora, azar }) {
+    const cosas = []; const libre = Array(12).fill(0);
+    for (let t = 500; t < 22_000;) {
+      const k = t / 22_000; const dura = Math.round(1500 - k * 650);
+      const huecos = libre.map((h, i) => (h < t ? i : -1)).filter((i) => i >= 0);
+      const en = huecos[Math.floor(azar() * huecos.length)];
+      const r = azar();
+      if (en !== undefined) { cosas.push({ t: Math.round(t), dura, en, que: r < 0.1 ? 'oro' : r < 0.38 ? 'carbon' : 'uva' }); libre[en] = t + dura + 250; }
+      t += entre(azar, 260, 620) * (1.15 - k * 0.4);
+    }
+    const suma = new Map(ids.map((id) => [id, null]));
+    const hechas = new Map(ids.map((id) => [id, new Set()]));
+    const ultima = new Map();
+    return {
+      accion(id, a) {
+        const c = Number.isInteger(a.k) ? cosas[a.k] : null;
+        if (!c || hechas.get(id).has(a.k)) return;
+        const t = ahora() - t0;
+        if (t < c.t - 300 || t > c.t + c.dura + 900) return;
+        hechas.get(id).add(a.k);
+        suma.set(id, (suma.get(id) ?? 0) + VALE[c.que]);
+        ultima.set(id, { k: a.k, que: c.que });
+      },
+      tele: () => ({ cosas, suma: objeto(suma), ultima: objeto(ultima) }),
+      movil: (id) => ({ cosas, hechas: [...hechas.get(id)], suma: suma.get(id) ?? 0 }),
+      puntos: () => suma,
+    };
+  },
+};
+
+export const MINIJUEGOS = new Map([uvas, cava, contar, petardo, luces, abuela, cuerda, rifa, brindis, cana, patata, votos, trola, topos].map((m) => [m.id, m]));

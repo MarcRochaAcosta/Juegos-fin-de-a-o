@@ -2,19 +2,21 @@
 // Todos lanzan a la vez, las fichas se mueven una tras otra en la tele y después
 // juegan todos al minijuego. Cuando alguien llega a la meta queda una última ronda,
 // que vale doble. Gana quien reúna más campanas; las uvas desempatan.
-import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, SALIDAS } from './tablero-mapa.js';
+import { DADOS, ESPECIALES, LOCAS, MAPA, MEMES, META, PARADAS, RETOS, RULETA, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
 
 const PRECIO = 10; // uvas que cuesta una campana en una puerta
 const MAX_COMPRA = 2; // campanas por puerta
 const CAMBIO = 15; // al acabar, cada tantas uvas son otra campana
 const LLEGADA = [3, 2, 1]; // campanas por llegar a la meta; del 3.º en adelante, 1
-const MAX_RONDAS = 24; // por si nadie llega nunca
+const MAX_RONDAS = 34; // por si nadie llega nunca
 const UVAS_INICIO = 10;
 const MAX_DADOS = 3;
 const PREMIOS = [10, 7, 5, 4, 3, 2]; // uvas por puesto en el minijuego; del 6.º en adelante, 2
+const RACHA = 3; // uvas de más por ganar minijuegos seguidos, por cada uno
+const RETO = { uvas: 8, tragos: 2 }; // lo que se gana por hacerlo y lo que se bebe por no hacerlo
 const PUNTOS_FINAL = [5, 3, 2]; // puntos para la clasificación general
-export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200 };
+export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200, retoElige: 14_000, retoVota: 8000, retoFin: 4200 };
 
 const elige = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const barajar = (lista) => {
@@ -30,7 +32,7 @@ export default {
 
   create({ players, addPoints, after }) {
     let g = null; // partida en marcha; null mientras se espera
-    let fase = 'espera'; // espera | intro | dados | turno | explica | mini | resultado | premios | fin
+    let fase = 'espera'; // espera | intro | dados | turno | reto | explica | mini | resultado | premios | fin
     let hasta = null; // cuándo se pasa solo a lo siguiente
     let reloj = null;
     let siguiente = null;
@@ -39,6 +41,8 @@ export default {
     let resultado = null;
     let bolsa = []; // minijuegos por salir, para no repetir
     let serie = 0;
+    let retos = []; // por salir: no se repite ninguno hasta que hayan salido todos
+    let locas = [];
 
     const gente = () => players();
     const enLinea = () => gente().filter((p) => p.online).map((p) => p.id);
@@ -54,19 +58,29 @@ export default {
     }
 
     /* ---------- Partida ---------- */
-    const nuevo = (uvas, pos) => ({ uvas, campanas: 0, pos, llegada: 0, dados: [elige(ESPECIALES)], tirada: null, minis: 0, carbon: 0, atras: 0, memes: 0 });
+    const nuevo = (uvas, pos) => ({ uvas, campanas: 0, pos, llegada: 0, dados: [elige(ESPECIALES)], tirada: null, minis: 0, carbon: 0, atras: 0, memes: 0, tragos: 0, agua: 0, media: false, racha: 0 });
 
     function empezar(desde) {
       const ids = gente().map((p) => p.id);
       if (ids.length < 2) return;
-      g = { ronda: 0, final: 0, desde, llegados: 0, zonas: new Set([Math.floor(desde / 10)]), empuje: [], j: new Map(ids.map((id) => [id, nuevo(UVAS_INICIO, desde)])), orden: barajar(ids), turno: null, cola: [], mazo: [], fin: null };
+      g = { ronda: 0, final: 0, desde, llegados: 0, zonas: new Set([Math.floor(desde / 10)]), empuje: [], j: new Map(ids.map((id) => [id, nuevo(UVAS_INICIO, desde)])), orden: barajar(ids), turno: null, cola: [], mazo: [], fin: null, loca: null, reto: null };
       publicar();
       pasar('intro', T.intro, ronda); // la cámara recorre el camino
     }
 
     // La tele enseña los marcadores de antes del turno hasta que la ficha llega.
     function publicar() {
-      g.visto = new Map([...g.j].map(([id, x]) => [id, { uvas: x.uvas, campanas: x.campanas, pos: x.pos, llegada: x.llegada, dados: [...x.dados] }]));
+      g.visto = new Map([...g.j].map(([id, x]) => [id, { uvas: x.uvas, campanas: x.campanas, pos: x.pos, llegada: x.llegada, dados: [...x.dados], tragos: x.tragos, agua: x.agua, media: x.media, racha: x.racha }]));
+    }
+
+    // Un castigo de beber. El vaso de agua te libra de uno; con barra lliure van dobles.
+    // Devuelve cuántos tragos tocan de verdad.
+    function beber(id, n) {
+      const x = g.j.get(id);
+      if (x.agua) { x.agua -= 1; return 0; }
+      const real = g.loca === 'barra' ? n * 2 : n;
+      x.tragos += real;
+      return real;
     }
 
     const ultima = () => g.final > 0 && g.ronda === g.final;
@@ -83,8 +97,15 @@ export default {
         const delante = Math.max(...[...g.j.values()].map((x) => x.pos));
         for (const [id, x] of cola.slice(0, g.j.size > 5 ? 2 : 1)) if (x.dados.length < MAX_DADOS && x.pos < delante) { x.dados.push(elige(ESPECIALES)); g.empuje.push(id); }
       }
+      // Cada tres rondas, una con reglas propias.
+      g.loca = null;
+      if (g.ronda % 3 === 2 && !ultima()) {
+        if (!locas.length) locas = barajar(LOCAS);
+        g.loca = locas.pop();
+        if (g.loca === 'lluvia') for (const x of g.j.values()) x.uvas += 5;
+      }
       publicar();
-      pasar('dados', pausa ? null : T.dados, aMover);
+      pasar('dados', pausa ? null : T.dados + (g.loca ? 3500 : 0), aMover);
     }
 
     function tirar(id, dado, numero) {
@@ -98,7 +119,10 @@ export default {
         caras = [numero];
       } else caras = Array.from({ length: d.veces ?? 1 }, () => elige(d.caras));
       if (dado !== 'normal') x.dados.splice(x.dados.indexOf(dado), 1);
-      x.tirada = { dado, caras, total: caras.reduce((a, b) => a + b, 0) };
+      const suma = caras.reduce((a, b) => a + b, 0);
+      const mas = g.loca === 'turbo' ? 3 : 0;
+      x.tirada = { dado, caras, total: (x.media ? Math.ceil(suma / 2) : suma) + mas, ...(x.media && { media: true }), ...(mas && { mas }) };
+      x.media = false;
       publicar();
       if (!pausa) revisarDados();
     }
@@ -163,7 +187,7 @@ export default {
           x.pos += 1;
           t += salto;
           pasos.push({ t: Math.round(t), a: x.pos });
-          if (tipo === 'ladron') {
+          if (tipo === 'ladron' || g.loca === 'ladrones') {
             const pillados = [...g.j].filter(([otro, y]) => otro !== id && y.pos === x.pos && x.pos < META && y.uvas > 0);
             if (pillados.length) {
               const uvas = {};
@@ -186,13 +210,15 @@ export default {
           const otra = MAPA.indexOf('tren', x.pos + 1);
           if (otra > 0) { const sigue = viaja(otra - x.pos); avisa('tren', 2600, { a: x.pos }); sigue(); } else avisa('retraso', 1900, { uvas: { [id]: cambia(id, 5) } });
         }
-        if (casilla === 'meme' || Object.hasOwn(PARADAS, casilla)) {
+        if (casilla === 'reto') { avisa('reto', 1500); g.reto = { id }; }
+        if (casilla === 'meme' || casilla === 'ruleta' || Object.hasOwn(PARADAS, casilla)) {
           x.memes += 1;
           const uvas = {};
           const suma = (quien, n) => { const real = cambia(quien, n); uvas[quien] = (uvas[quien] ?? 0) + real; return real; };
           const mas = {};
           let sigue = null;
           const otros = () => [...g.j.keys()].filter((o) => o !== id);
+          const bebe = (quien, n) => { const k = beber(quien, n); if (k) { mas.tragos ??= {}; mas.tragos[quien] = (mas.tragos[quien] ?? 0) + k; } else (mas.salvados ??= []).push(quien); };
           const j = {
             uvas: () => x.uvas,
             dar: (n) => suma(id, n),
@@ -236,6 +262,22 @@ export default {
             },
             dado: () => { if (x.dados.length < MAX_DADOS) { mas.dado = elige(ESPECIALES); x.dados.push(mas.dado); } else suma(id, 4); },
             campana: () => { x.campanas += 1; mas.gratis = true; },
+            // Bebe quien ha caído, todo el mundo, todo el mundo menos tú o quien va primero.
+            bebe: (n) => bebe(id, n),
+            beben: (n) => { for (const o of g.j.keys()) bebe(o, n); },
+            bebenOtros: (n) => { for (const o of otros()) bebe(o, n); },
+            bebeLider: (n) => { const [o] = [...g.j].sort(([, a], [, b]) => b.campanas - a.campanas || b.uvas - a.uvas)[0]; bebe(o, n); return o === id ? null : nombre(o); },
+            tragos: () => x.tragos,
+            agua: () => { x.agua = Math.min(2, x.agua + 1); },
+            resaca: () => { x.media = true; },
+            // Coche de choque: quien esté más cerca sale despedido hacia atrás.
+            choca: (n) => {
+              const [o, y] = [...g.j].filter(([o2, y2]) => o2 !== id && y2.pos > g.desde && y2.pos < META).sort((a, b) => Math.abs(a[1].pos - x.pos) - Math.abs(b[1].pos - x.pos))[0] ?? [];
+              if (!o) return null;
+              const antes = y.pos; y.pos = Math.max(g.desde, antes - n); y.atras += antes - y.pos;
+              mas.otros = { [o]: y.pos }; bebe(o, 1);
+              return nombre(o);
+            },
           };
           let titulo;
           let texto;
@@ -243,13 +285,49 @@ export default {
             if (!g.mazo.length) g.mazo = barajar(MEMES.flatMap((s) => Array(s.veces).fill(s)));
             const carta = g.mazo.pop();
             titulo = carta.t; texto = carta.hace(j);
+          } else if (casilla === 'ruleta') {
+            const k = Math.floor(Math.random() * RULETA.length);
+            avisa('ruleta', 5200, { k });
+            texto = RULETA[k].hace(j);
           } else texto = PARADAS[casilla](j);
+          if (g.loca === 'barra' && mas.tragos) texto += ' Y con barra lliure va doble.';
           avisa('meme', 4200, { en: casilla, titulo, texto, uvas, ...mas });
           sigue?.();
         }
       }
       g.turno = { n: ++serie, id, tirada: x.tirada, desde, t0: Date.now(), pasos, avisos, quedan: g.cola.length };
-      pasar('turno', Math.round(t + 250), turno);
+      pasar('turno', Math.round(t + 250), g.reto ? retar : turno);
+    }
+
+    /* ---------- Retos ---------- */
+    // Quien ha caído elige: hacerlo o beber. Mientras lo hace, el resto vota si vale.
+    function retar() {
+      if (!g.reto || !g.j.has(g.reto.id)) { g.reto = null; return turno(); }
+      publicar();
+      g.turno = null;
+      if (!retos.length) retos = barajar(RETOS);
+      const { t, s } = retos.pop();
+      g.reto = { id: g.reto.id, n: ++serie, texto: t, s, estado: 'elige', votos: new Map(), ...RETO };
+      pasar('reto', T.retoElige, () => cierraReto('pasa'));
+    }
+    function hazReto() {
+      g.reto.estado = 'hace';
+      g.reto.t0 = Date.now();
+      pasar('reto', g.reto.s * 1000 + T.retoVota, () => cierraReto());
+    }
+    const jurado = () => enLinea().filter((id) => g.j.has(id) && id !== g.reto.id);
+    function cierraReto(como) {
+      const r = g.reto; const x = g.j.get(r.id);
+      if (!x) { g.reto = null; return turno(); }
+      const si = [...r.votos.values()].filter(Boolean).length;
+      // En caso de empate, o si nadie vota, vale: que es fin de año.
+      r.estado = como ?? (si * 2 >= r.votos.size ? 'bien' : 'mal');
+      if (r.estado === 'bien') {
+        x.uvas += RETO.uvas;
+        if (x.dados.length < MAX_DADOS) { r.dado = elige(ESPECIALES); x.dados.push(r.dado); }
+      } else r.beben = beber(r.id, RETO.tragos);
+      publicar();
+      pasar('reto', T.retoFin, () => { g.reto = null; turno(); });
     }
 
     /* ---------- Minijuegos ---------- */
@@ -300,15 +378,21 @@ export default {
         if (n === null) return { id, puesto: null, uvas: 0 };
         const puesto = jugaron.findIndex(([, m]) => m === n) + 1; // los empatados comparten puesto
         const uvas = mini.def.equipos ? (puesto === 1 ? 6 : 2) : PREMIOS[puesto - 1] ?? 2;
-        return { id, puesto, uvas: uvas * doble };
+        return { id, puesto, uvas: uvas * doble * (g?.loca === 'barra' && !mini.ensayo ? 2 : 1) };
       }).sort((a, b) => (a.puesto ?? 99) - (b.puesto ?? 99));
       if (g && !mini.ensayo) {
         for (const r of lista) {
           const x = g.j.get(r.id);
           if (!x) continue;
           x.uvas += r.uvas;
-          if (r.puesto === 1) x.minis += 1;
+          // Ganar varios seguidos da premio de más.
+          if (r.puesto === 1) { x.minis += 1; x.racha += 1; if (x.racha > 1) { r.racha = x.racha; r.uvas += RACHA * (x.racha - 1); x.uvas += RACHA * (x.racha - 1); } } else if (r.puesto) x.racha = 0;
         }
+        // Bebe quien diga el minijuego o, si no dice nada, quien ha quedado último.
+        const peor = Math.max(...lista.map((r) => r.puesto ?? 0));
+        const colista = lista.filter((r) => r.puesto === peor && peor > 1);
+        const beben = mini.juego.tragos?.() ?? new Map(mini.def.equipos || colista.length < 4 ? colista.map((r) => [r.id, 1]) : []);
+        for (const r of lista) if (beben.get(r.id) && g.j.has(r.id)) { const k = beber(r.id, beben.get(r.id)); if (k) r.tragos = k; else r.agua = true; }
         // El orden del minijuego decide quién mueve antes en la ronda siguiente.
         g.orden = [...lista.map((r) => r.id), ...g.orden.filter((id) => !lista.some((r) => r.id === id))];
         publicar();
@@ -334,7 +418,8 @@ export default {
         { tipo: 'carbon', ids: mejor('carbon') },
         { tipo: 'atras', ids: mejor('atras') },
         { tipo: 'memes', ids: mejor('memes') },
-      ].filter((p) => p.ids.length)).slice(0, 2);
+        { tipo: 'tragos', ids: mejor('tragos') },
+      ].filter((p) => p.ids.length)).slice(0, 3);
       // Lo primero, cambiar las uvas que han sobrado.
       const cambios = [...g.j].map(([id, x]) => [id, Math.floor(x.uvas / CAMBIO)]).filter(([, n]) => n > 0);
       if (cambios.length) g.premios.unshift({ tipo: 'cambio', ids: cambios.map(([id]) => id), n: Object.fromEntries(cambios) });
@@ -380,7 +465,7 @@ export default {
         if (!g) return;
         g.j.delete(id);
         g.visto.delete(id);
-        if (g.j.size < 2) { clearTimeout(reloj); volver(); } else if (!pausa) revisarDados();
+        if (g.j.size < 2) { clearTimeout(reloj); volver(); } else if (fase === 'reto' && g.reto?.id === id) { clearTimeout(reloj); g.reto = null; turno(); } else if (!pausa) revisarDados();
       },
       onEnd() { clearTimeout(reloj); },
 
@@ -397,6 +482,16 @@ export default {
           return;
         }
         if (a.type === 'tirar') tirar(who.id, a.dado, a.numero);
+        if (a.type === 'reto' && fase === 'reto' && g.j.has(who.id)) {
+          const r = g.reto;
+          if (who.id === r.id) {
+            if (r.estado === 'elige' && a.hago === true) hazReto();
+            else if (r.estado === 'elige' && a.hago === false) cierraReto('pasa');
+          } else if (r.estado === 'hace' && typeof a.vale === 'boolean') {
+            r.votos.set(who.id, a.vale); // se puede cambiar de opinión
+            if (jurado().every((id) => r.votos.has(id))) cierraReto();
+          }
+        }
         if (a.type === 'listo' && fase === 'explica' && !mini.listos.has(who.id)) {
           mini.listos.add(who.id);
           if (enLinea().every((id) => mini.listos.has(id))) pasar('explica', 500, jugar);
@@ -407,7 +502,8 @@ export default {
       view(viewer) {
         const base = {
           fase, hasta,
-          ...(g && { ronda: g.ronda, ultima: ultima(), precio: PRECIO, meta: META }),
+          ...(g && { ronda: g.ronda, ultima: ultima(), precio: PRECIO, meta: META, loca: g.loca }),
+          ...(g?.reto && fase === 'reto' && { reto: { id: g.reto.id, n: g.reto.n, texto: g.reto.texto, s: g.reto.s, t0: g.reto.t0 ?? null, estado: g.reto.estado, uvas: RETO.uvas, tragos: RETO.tragos, beben: g.reto.beben ?? null, dado: g.reto.dado ?? null } }),
           ...(mini && { mini: miniBase() }),
           ...(resultado && fase === 'resultado' && { resultado }),
           ...(g?.fin && { fin: g.fin }),
@@ -416,14 +512,14 @@ export default {
         if (viewer === null) {
           return {
             ...base, wide: fase !== 'espera', pausa, mapa: MAPA, opciones: SALIDAS, minijuegos: [...MINIJUEGOS.values()].map(({ id, min }) => ({ id, min })),
-            ...(g && { j: Object.fromEntries([...g.j.keys()].map((id) => [id, datos(id)])), orden: g.orden, desde: g.desde, empuje: g.empuje, cambio: CAMBIO, turno: fase === 'turno' ? g.turno : null }),
+            ...(g && { j: Object.fromEntries([...g.j.keys()].map((id) => [id, datos(id)])), orden: g.orden, desde: g.desde, empuje: g.empuje, cambio: CAMBIO, turno: fase === 'turno' ? g.turno : null, ...(fase === 'reto' && g.reto && { votos: Object.fromEntries(g.reto.votos) }) }),
             ...(mini && { listos: [...mini.listos], juego: fase === 'mini' || fase === 'resultado' ? mini.juego.tele() : null }),
             ...(g?.premios && (fase === 'premios' || fase === 'fin') && { premios: g.premios.slice(0, g.visibles) }),
           };
         }
         return {
           ...base,
-          ...(g && { yo: datos(viewer) ?? null, caras: DADOS, turno: fase === 'turno' ? { n: g.turno.n, id: g.turno.id, faltan: g.cola.indexOf(viewer) + 1 } : null }),
+          ...(g && { yo: datos(viewer) ?? null, caras: DADOS, turno: fase === 'turno' ? { n: g.turno.n, id: g.turno.id, faltan: g.cola.indexOf(viewer) + 1, bebe: g.turno.avisos.filter((a) => a.tragos?.[viewer]).map((a) => ({ t: g.turno.t0 + a.t, n: a.tragos[viewer] }))[0] ?? null } : null, ...(fase === 'reto' && g.reto && { voto: g.reto.votos.get(viewer) ?? null }) }),
           ...(mini && { listo: mini.listos.has(viewer), juego: fase === 'mini' && mini.ids.includes(viewer) ? mini.juego.movil(viewer) : null }),
           ...(g?.premios && fase === 'premios' && { premios: g.premios.slice(0, g.visibles) }),
         };

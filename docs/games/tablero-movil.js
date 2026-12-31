@@ -2,7 +2,7 @@
 import { dot, h, painter } from '../dom.js';
 import { party } from '../fiesta.js';
 import { retrato } from '../retrato.js';
-import { DADOS_TXT, JUEGOS_TXT, ZONAS, juntar, uvasTxt } from './tablero-datos.js';
+import { DADOS_TXT, JUEGOS_TXT, LOCAS_TXT, ZONAS, juntar, tragosTxt, uvasTxt } from './tablero-datos.js';
 
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 const vibra = (ms) => navigator.vibrate?.(ms);
@@ -43,7 +43,77 @@ function aporrear(texto, clase) {
     return { el: b, num, b, fuera: () => clearInterval(reloj) };
   };
 }
+// Botones con la gente de la sala, para señalar a alguien.
+const personas = (gente, ids, alTocar, clase = () => '') => h('div', { class: 'tm-gente' }, ids.map((id) => gente.find((p) => p.id === id)).filter(Boolean).map((p) => tecla({ class: clase(p.id), 'aria-label': p.name }, () => alTocar(p.id), null, dot(p), h('span', {}, p.name))));
+const VALE = { uva: 1, oro: 3, carbon: -2 };
+const COSA = { uva: '🍇', oro: '🌟', carbon: '🪨' };
 const MANDOS = {
+  cana({ manda }) {
+    const liq = h('i', { class: 'liq' }); const raya = h('i', { class: 'raya' });
+    const vaso = h('span', { class: 'tm-vaso' }, liq, raya); const t = h('span', {}); const nota = h('p', { class: 'tm-nota' });
+    let j = null; let desde = 0; let sirve = false; let vivo = true; let k = 0;
+    const acaba = () => { if (!sirve) return; sirve = false; const ms = Math.round(performance.now() - desde); manda({ k, ms }); vibra(ms / j.llena > 1 ? 200 : 25); };
+    const b = tecla({ class: 'tm-grande cana' }, () => { if (!j?.abierto || j.nivel !== null || k === j.ronda) return; k = j.ronda; sirve = true; desde = performance.now(); vibra(15); manda({ k, coge: true }); }, acaba, vaso, t);
+    (function llena() {
+      if (!vivo) return; requestAnimationFrame(llena); if (!j) return;
+      const n = sirve ? (performance.now() - desde) / j.llena : j.nivel ?? (k === j.ronda ? Number(liq.dataset.n ?? 0) : 0);
+      liq.dataset.n = n; liq.style.transform = `scaleY(${Math.min(1, n)})`; vaso.classList.toggle('derrama', n > 1); vaso.classList.toggle('ciega', j.ciega && j.nivel === null);
+      if (sirve && n > 1.12) acaba();
+    })();
+    return { el: h('div', { class: 'tm-pila' }, b, nota), pinta(x) {
+      j = x; raya.style.bottom = `${x.linea * 100}%`; b.disabled = x.nivel !== null || !x.abierto;
+      t.textContent = x.nivel !== null ? (x.nivel > 1 ? '¡Se ha derramado!' : `${x.vale} de 100`) : sirve ? '¡Suelta en la raya!' : x.ciega ? 'A ciegas: mira la tele' : `Caña ${Math.max(1, x.ronda)} de ${x.rondas}: mantén`;
+      nota.textContent = x.nivel === null ? '' : x.nivel > 1 ? 'Eso lo friegas tú' : x.vale > 93 ? '¡De profesional!' : x.vale > 70 ? 'Muy digna' : x.vale > 35 ? 'Bueno, se bebe' : 'Eso es un charco';
+      nota.className = `tm-nota ${x.vale > 35 ? 'bien' : 'mal'}`;
+    }, fuera: () => { vivo = false; } };
+  },
+  patata({ manda, gente }) {
+    const caja = h('div', { class: 'tm-pila centro' }); let paso = '';
+    return { el: caja, pinta(j) {
+      const p = JSON.stringify([j.tengo, j.fuera, j.pum, !j.tengo && j.quien, j.vivos.length, j.tengo && j.pases]); if (p === paso) return; paso = p;
+      const nombre = (id) => gente().find((x) => x.id === id)?.name ?? '';
+      caja.classList.toggle('quema', j.tengo);
+      if (j.tengo) { vibra([90, 40, 90]); caja.replaceChildren(h('h2', { class: 'letters' }, '¡Quema! ¡Pásalo!'), personas(gente(), j.vivos, (a) => { vibra(20); manda({ a }); })); return; }
+      if (j.pum === me() ) vibra(500);
+      caja.replaceChildren(h('span', { class: 'tm-ojos' }, j.pum ? '💥' : j.fuera ? '🫠' : '🍫'), h('h3', {}, j.pum ? (j.fuera && j.pum === me() ? '¡Te ha explotado!' : `¡Le ha explotado a ${nombre(j.pum)}!`) : j.fuera ? 'Ya estás fuera. A reírte.' : 'Atención, que vuelve…'), h('p', { class: 'tm-orden' }, j.quien ? `Lo tiene ${nombre(j.quien)}` : j.pum === me() ? 'Un trago, y a mirar.' : ''));
+    } };
+    function me() { return gente.yo; }
+  },
+  votos({ manda, gente }) {
+    const caja = h('div', { class: 'tm-pila' }); let paso = '';
+    return { el: caja, pinta(j) {
+      const p = JSON.stringify([j.ronda, j.voto, j.abierto, j.gana]); if (p === paso || !j.frase) return; paso = p;
+      const nombre = (id) => gente().find((x) => x.id === id)?.name ?? '';
+      const mio = j.gana?.includes(gente.yo);
+      if (mio) vibra([200, 80, 200]);
+      caja.replaceChildren(h('p', { class: 'muted' }, `Pregunta ${j.ronda} de ${j.rondas}`), h('p', { class: 'tm-frase' }, `¿Quién es más probable que ${j.frase}?`),
+        j.gana ? h('h2', { class: 'letters' }, mio ? '¡Te ha tocado! Bebe' : j.gana.length ? `Bebe ${juntar(j.gana.map(nombre))}` : 'No ha votado nadie') : personas(gente(), j.ids, (a) => { if (!j.voto) { vibra(18); manda({ k: j.ronda, a }); } }, (id) => (j.voto === id ? 'gold' : j.voto ? 'apagado' : '')),
+        h('p', { class: 'tm-orden' }, j.gana ? (j.voto && j.gana.includes(j.voto) ? '+1: piensas como la mayoría' : '') : j.voto ? 'Votado. Esperando a los demás…' : ''));
+    } };
+  },
+  trola({ manda }) {
+    const caja = h('div', { class: 'tm-pila' }); let paso = '';
+    return { el: caja, pinta(j) {
+      const p = JSON.stringify([j.ronda, j.dicho, j.abierto]); if (p === paso || !j.frase) return; paso = p;
+      const bien = j.verdad !== null && j.dicho === j.verdad;
+      if (j.verdad !== null && j.dicho !== null) vibra(bien ? 40 : [150, 60, 150]);
+      const boton = (v, icono, texto) => tecla({ class: `tm-si ${v ? 'verdad' : 'trola'}${j.dicho === v ? ' elegido' : ''}`, disabled: j.dicho !== null || !j.abierto }, () => { vibra(20); manda({ k: j.ronda, v }); }, null, h('b', {}, icono), h('span', {}, texto));
+      caja.replaceChildren(h('p', { class: 'muted' }, `Frase ${j.ronda} de ${j.rondas}`), h('p', { class: 'tm-frase' }, j.frase),
+        j.verdad === null ? h('div', { class: 'tm-dos' }, boton(true, '👍', 'Verdad'), boton(false, '🤥', 'Trola')) : h('h2', { class: 'letters' }, j.dicho === null ? 'Se te ha pasado' : bien ? '¡Acertaste!' : '¡Te la han colado!'),
+        h('p', { class: 'tm-orden' }, j.verdad === null ? (j.dicho === null ? '' : 'Dicho queda. Mira la tele.') : `Era ${j.verdad ? 'verdad' : 'trola'}. ${j.x}`));
+    } };
+  },
+  topos({ manda, serverNow }) {
+    let j = null; let t0 = 0; const mias = new Set(); let vivo = true;
+    const cuantas = h('b', { class: 'tm-orden' }, '0');
+    const huecos = Array.from({ length: 12 }, (_, en) => { const c = h('span', {}); const b = tecla({ class: 'tm-hueco', 'aria-label': 'Hueco' }, () => {
+      const k = busca(en); if (k < 0) return; mias.add(k); const { que } = j.cosas[k]; const n = VALE[que]; vibra(n > 0 ? 14 : 180); manda({ k });
+      const f = h('i', { class: n > 0 ? 'bien' : 'mal' }, n > 0 ? `+${n}` : `−${-n}`); b.append(f); setTimeout(() => f.remove(), 600);
+    }, null, c); return { b, c, k: -1 }; });
+    const busca = (en) => { const t = serverNow() - t0; return j ? j.cosas.findIndex((c, k) => c.en === en && t >= c.t && t < c.t + c.dura && !mias.has(k)) : -1; };
+    (function mira() { if (!vivo) return; requestAnimationFrame(mira); huecos.forEach((o, en) => { const k = busca(en); if (k === o.k) return; o.k = k; o.b.dataset.que = k < 0 ? '' : j.cosas[k].que; if (k >= 0) o.c.textContent = COSA[j.cosas[k].que]; }); })();
+    return { el: h('div', { class: 'tm-pila' }, cuantas, h('div', { class: 'tm-huecos' }, huecos.map((o) => o.b))), pinta(x, mini) { j = x; t0 = mini.t0; for (const k of x.hechas) mias.add(k); cuantas.textContent = `Llevas ${x.suma}`; }, fuera: () => { vivo = false; } };
+  },
   uvas({ manda, serverNow }) {
     const aro = h('i', { class: 'aro' });
     const nota = h('p', { class: 'tm-nota' });
@@ -165,19 +235,38 @@ export function montar(root, { me, send, serverNow, vestidor }) {
   function dados(st) {
     const { yo } = st;
     if (yo.tirada) {
-      const { dado, caras, total } = yo.tirada;
+      const { dado, caras, total, media, mas } = yo.tirada;
       return h('div', { class: 'tm-pila' }, h('div', { class: 'tm-dados' }, caras.map((c) => cubo(dado, st.caras[dado].caras, c))),
-        h('h2', { class: 'letters tarde' }, dado === 'todo' && total === 10 ? '¡Un 10!' : `¡${total}!`), h('p', { class: 'tm-orden' }, dado === 'oro' ? `Y ganas ${uvasTxt(total)}. Mira la tele.` : 'Mira la tele para ver tu ficha.'));
+        h('h2', { class: 'letters tarde' }, dado === 'todo' && total === 10 && !mas ? '¡Un 10!' : `¡${total}!`), (media || mas) && h('p', { class: 'tm-orden' }, [media && 'Con resaca, la mitad.', mas && `Modo turbo: ${mas} más.`].filter(Boolean).join(' ')), h('p', { class: 'tm-orden' }, dado === 'oro' ? `Y ganas ${uvasTxt(total)}. Mira la tele.` : 'Mira la tele para ver tu ficha.'));
     }
     const lista = ['normal', ...yo.dados];
     if (!lista.includes(elegido)) elegido = 'normal';
     const libre = st.caras[elegido].elegir;
     const otra = () => pintaZona(st);
+    const loca = LOCAS_TXT[st.loca];
     return h('div', { class: 'tm-pila' },
+      loca && h('p', { class: 'tm-loca' }, h('b', {}, `${loca.icono} ${loca.nombre}`), loca.que),
+      yo.media && h('p', { class: 'tm-loca resaca' }, h('b', {}, '😵 Resaca'), 'Este dado te vale la mitad.'),
       h('div', { class: 'tm-elige' }, lista.map((d) => h('button', { class: d === elegido ? 'tm-dado si' : 'tm-dado', 'aria-pressed': String(d === elegido), onclick: () => { elegido = d; otra(); } }, cubo(d, d === 'todo' ? [10, 1, 10, 1, 10, 1] : d === 'carta' ? ['?'] : [5, 2, 6, 1, 3, 4]), h('span', {}, DADOS_TXT[d].nombre)))),
       h('p', { class: 'tm-orden' }, DADOS_TXT[elegido].que),
       libre && h('div', { class: 'tm-numeros', style: '--n:3' }, st.caras[elegido].caras.map((n) => h('button', { class: n === numero ? 'gold' : '', onclick: () => { numero = n; otra(); } }, String(n)))),
       h('button', { class: 'primary alto', disabled: Boolean(libre && !numero), onclick: () => { vibra(30); send({ type: 'tirar', dado: elegido, numero }); } }, libre ? (numero ? `Avanzar ${numero}` : 'Elige un número') : '¡Lanzar!'));
+  }
+
+  // Te toca beber: ocupa la pantalla entera para que no haya excusa.
+  const bebida = (n, porque) => h('div', { class: 'tm-pila centro tm-bebe' }, h('span', { class: 'tm-ojos' }, '🍷'), h('h2', { class: 'letters enorme' }, '¡A beber!'), h('p', { class: 'tm-gana' }, tragosTxt(n)), h('p', { class: 'tm-orden' }, porque ?? 'Vale todo: cava, mosto o agua del grifo.'));
+  let aviso = null;
+  let bebido = null;
+
+  function reto(st, nombre) {
+    const { reto: r } = st; const mio = r.id === me.id; const frase = h('p', { class: 'tm-frase' }, r.texto);
+    if (r.estado === 'elige') return mio ? h('div', { class: 'tm-pila' }, h('h2', { class: 'letters' }, '¡Te toca un reto!'), frase, h('button', { class: 'primary alto', onclick: () => { vibra(30); send({ type: 'reto', hago: true }); } }, '¡Lo hago!'), h('button', { class: 'alto menos', onclick: () => send({ type: 'reto', hago: false }) }, `Bebo ${tragosTxt(r.tragos)} y paso`), h('p', { class: 'tm-orden' }, `Si sale bien, ${uvasTxt(r.uvas)} y un dado especial.`))
+      : h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, `Reto para ${nombre(r.id)}`), frase, h('p', { class: 'tm-orden' }, '¿Se atreverá? Tú vas a ser el jurado.'));
+    if (r.estado === 'hace') return mio ? h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, '¡Dale!'), frase, h('p', { class: 'tm-orden' }, 'Todo el mundo te está mirando. Sin presión.'))
+      : h('div', { class: 'tm-pila' }, h('h3', {}, `¿Le vale a ${nombre(r.id)}?`), frase, h('div', { class: 'tm-dos' }, [[true, '👍', 'Vale'], [false, '👎', 'Que beba']].map(([v, i, t]) => h('button', { class: `tm-si ${v ? 'verdad' : 'trola'}${st.voto === v ? ' elegido' : ''}`, 'aria-pressed': String(st.voto === v), onclick: () => { vibra(18); send({ type: 'reto', vale: v }); } }, h('b', {}, i), h('span', {}, t)))), h('p', { class: 'tm-orden' }, st.voto === null ? 'Vota cuando acabe.' : 'Votado. Puedes cambiarlo.'));
+    if (r.estado === 'bien') return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters enorme' }, mio ? '¡Bravo!' : '¡Superado!'), mio && h('p', { class: 'tm-gana' }, `+${r.uvas}`, uva()), mio && r.dado && h('p', { class: 'tm-orden' }, `Y un dado: ${DADOS_TXT[r.dado].nombre}`));
+    if (mio && r.beben) return bebida(r.beben, r.estado === 'pasa' ? 'Has elegido la salida fácil. Vale cualquier bebida.' : 'El jurado ha hablado. Vale cualquier bebida.');
+    return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, r.beben ? (mio ? '' : `Bebe ${nombre(r.id)}`) : '💧 Salvado por el agua'));
   }
 
   function pintaZona(st, jugadores = pintaZona.gente) {
@@ -186,7 +275,7 @@ export function montar(root, { me, send, serverNow, vestidor }) {
     if (st.fase === 'mini' && st.juego) {
       if (mando?.t0 !== st.mini.t0) {
         quitaMando();
-        mando = { t0: st.mini.t0, ...MANDOS[st.mini.id]({ manda: (a) => send({ type: 'mini', ...a }), serverNow }) };
+        mando = { t0: st.mini.t0, ...MANDOS[st.mini.id]({ manda: (a) => send({ type: 'mini', ...a }), serverNow, gente: Object.assign(() => pintaZona.gente, { yo: me.id }) }) };
         const cuenta = h('b', { class: 'tm-cuenta letters' });
         pinta(zona, ['mini', st.mini.t0], () => [h('h3', { class: 'tm-titulo' }, JUEGOS_TXT[st.mini.id].nombre), mando.el, cuenta]);
         const tic = () => { const n = Math.ceil((st.mini.t0 - serverNow()) / 1000); cuenta.hidden = n <= 0 || n > 3; if (cuenta.textContent !== String(n)) cuenta.textContent = n; mando?.pinta(mando.j, st.mini, serverNow()); };
@@ -197,8 +286,14 @@ export function montar(root, { me, send, serverNow, vestidor }) {
       return;
     }
     quitaMando();
-    const yo = st.yo && [st.yo.tirada, st.yo.dados];
-    pinta(zona, [st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
+    // El aviso de beber sale justo cuando la tele lo cuenta.
+    clearTimeout(aviso);
+    const b = st.fase === 'turno' ? st.turno.bebe : null; const espera = b ? b.t - serverNow() : 0;
+    if (b && espera > 0) aviso = setTimeout(() => pintaZona(st), espera + 20);
+    const toca = b && espera <= 0 ? b.n : 0;
+    if (toca && bebido !== st.turno.n) { bebido = st.turno.n; vibra([220, 90, 220, 90, 320]); }
+    const yo = st.yo && [st.yo.tirada, st.yo.dados, st.yo.media, st.loca];
+    pinta(zona, [toca, st.reto, st.voto, st.fase, yo, elegido, numero, st.turno, st.mini?.id, st.listo, st.resultado, st.premios, st.fin, st.fase === 'espera' && jugadores.find((p) => p.id === me.id)?.aspecto, jugadores.length], () => {
       switch (st.fase) {
         case 'espera': {
           const yo = jugadores.find((p) => p.id === me.id);
@@ -210,16 +305,19 @@ export function montar(root, { me, send, serverNow, vestidor }) {
         case 'dados': return st.yo ? dados(st) : h('p', { class: 'tm-orden' }, 'Entras en un momento…');
         case 'turno': {
           const { id, faltan } = st.turno;
+          if (toca) return bebida(toca);
           return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, id === me.id ? '¡Te mueves tú!' : `Mueve ${nombre(id)}`),
             h('p', { class: 'tm-orden' }, id === me.id ? 'Mira la tele' : faltan === 1 ? 'Después vas tú' : faltan > 1 ? `Te faltan ${faltan} turnos` : 'Tú ya has movido. Ahora viene un minijuego.'));
         }
+        case 'reto': return reto(st, nombre);
         case 'explica': return h('div', { class: 'ticket-wrap' }, h('div', { class: 'ticket tm-explica' }, h('p', { class: 'tb-antetitulo' }, 'Minijuego'), h('h2', {}, JUEGOS_TXT[st.mini.id].nombre), h('p', {}, JUEGOS_TXT[st.mini.id].como),
           h('button', { class: 'primary alto', disabled: st.listo, onclick: () => { vibra(20); send({ type: 'listo' }); } }, st.listo ? 'Esperando a los demás…' : '¡Listo!')));
         case 'mini': return h('p', { class: 'tm-orden' }, 'Han empezado sin ti. En el siguiente juegas.');
         case 'resultado': {
           const r = st.resultado.lista.find((x) => x.id === me.id);
           if (!r?.puesto) return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, 'Sin premio'), h('p', { class: 'tm-orden' }, 'Esta vez no has jugado.'));
-          return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters enorme' }, r.puesto === 1 ? '¡Has ganado!' : `${r.puesto}.º`), !st.resultado.ensayo && h('p', { class: 'tm-gana' }, `+${r.uvas}`, uva()));
+          return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters enorme' }, r.puesto === 1 ? '¡Has ganado!' : `${r.puesto}.º`), !st.resultado.ensayo && h('p', { class: 'tm-gana' }, `+${r.uvas}`, uva()),
+            r.racha && h('p', { class: 'tm-orden' }, `🔥 ${r.racha} seguidos: uvas de más`), r.tragos && h('p', { class: 'tm-trago' }, `🍷 Te bebes ${tragosTxt(r.tragos)}`), r.agua && h('p', { class: 'tm-trago agua' }, '💧 El agua te libra del trago'), r.puesto === 1 && !st.resultado.ensayo && h('p', { class: 'tm-orden' }, 'Y repartes un trago a quien quieras.'));
         }
         case 'premios': return h('div', { class: 'tm-pila centro' }, h('h2', { class: 'letters' }, st.premios?.at(-1)?.ids.includes(me.id) ? '¡Campanas para ti!' : 'El recuento final…'), h('p', { class: 'tm-orden' }, 'Mira la tele'));
         case 'fin': {
@@ -237,12 +335,14 @@ export function montar(root, { me, send, serverNow, vestidor }) {
       const yo = jugadores.find((p) => p.id === me.id);
       caja.style.setProperty('--c', yo?.color ?? '#c6e85a');
       cabecera.hidden = !st.yo;
-      if (st.yo) pinta(cabecera, [st.yo.uvas, st.yo.campanas, yo?.aspecto, st.yo.pos, st.ultima], () => [
+      if (st.yo) pinta(cabecera, [st.yo.uvas, st.yo.campanas, st.yo.tragos, st.yo.agua, yo?.aspecto, st.yo.pos, st.ultima], () => [
         yo && dot(yo),
-        h('span', { class: 'tm-donde' }, h('b', {}, `${ZONAS[Math.min(5, Math.floor(st.yo.pos / 10))].icono} ${st.yo.pos === st.meta ? 'Las campanadas' : ZONAS[Math.floor(st.yo.pos / 10)].nombre}`), h('small', {}, st.ultima ? '¡Última ronda!' : st.yo.pos === st.meta ? '¡Has llegado!' : st.meta - st.yo.pos === 1 ? 'Te falta 1 casilla' : `Te faltan ${st.meta - st.yo.pos} casillas`)),
+        h('span', { class: 'tm-donde' }, h('b', {}, `${ZONAS[Math.floor(st.yo.pos / 10)].icono} ${st.yo.pos === st.meta ? 'Las campanadas' : ZONAS[Math.floor(st.yo.pos / 10)].nombre}`), h('small', {}, st.ultima ? '¡Última ronda!' : st.yo.pos === st.meta ? '¡Has llegado!' : st.meta - st.yo.pos === 1 ? 'Te falta 1 casilla' : `Te faltan ${st.meta - st.yo.pos} casillas`, st.yo.tragos > 0 && ` · 🍷 ${st.yo.tragos}`, st.yo.agua > 0 && ` · 💧 ${st.yo.agua}`)),
         h('span', { class: 'v' }, '🔔 ', String(st.yo.campanas)), h('span', { class: 'v' }, uva(), String(st.yo.uvas))]);
       if (fase !== st.fase) {
         if (fase && st.fase === 'dados') vibra([40, 60, 40]);
+        if (fase && st.fase === 'reto' && st.reto.id === me.id) vibra([60, 40, 60, 40, 200]);
+        if (fase && st.fase === 'resultado' && st.resultado.lista.find((r) => r.id === me.id)?.tragos) vibra([220, 90, 220]);
         if (fase && st.fase === 'resultado' && st.resultado.lista.find((r) => r.id === me.id)?.puesto === 1) party(0.6);
         if (fase && st.fase === 'fin' && st.fin.find((r) => r.id === me.id)?.puesto === 1) party(1.2);
         if (st.fase === 'dados') { numero = null; elegido = 'normal'; }
@@ -250,6 +350,6 @@ export function montar(root, { me, send, serverNow, vestidor }) {
       }
       pintaZona(st, jugadores);
     },
-    unmount: quitaMando,
+    unmount() { clearTimeout(aviso); quitaMando(); },
   };
 }

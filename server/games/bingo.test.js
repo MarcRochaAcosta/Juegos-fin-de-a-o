@@ -31,6 +31,7 @@ test('las bolas no se repiten y caben en la casilla', () => {
 });
 
 test('los retos no se repiten y todos llevan trago', () => {
+  assert.ok(retos.length >= 16);
   assert.equal(new Set(retos).size, retos.length);
   for (const r of retos) assert.ok(/trago|bebe/.test(r) && r.length <= 100, r);
 });

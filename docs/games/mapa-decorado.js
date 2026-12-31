@@ -5,8 +5,9 @@ import { letra } from '../piezas.js';
 import { azar, MAR } from './mapa-terreno.js';
 import * as C from './mapa-catalunya.js';
 import * as F from './mapa-figuras.js';
+import * as M from './mapa-festa.js';
 import { ARTE, escaneado } from './mapa-material.js';
-import { ZONAS } from './tablero-datos.js';
+import { RULETA, ZONAS } from './tablero-datos.js';
 
 // Lleva a un vídeo musical muy conocido. Si alguien lo escanea, es culpa suya.
 const QR = ['11111110001011001101101111111', '10000010100010111101101000001', '10111010001001101001001011101', '10111010001011110111101011101', '10111010110010100001001011101', '10000010010101000011001000001', '11111110101010101010101111111', '00000000010001101111100000000', '10101010000100110100000010010', '00000100011100110100001001001', '01010011101001000100011010111', '01100100000100010110100000010', '00010011100010001000001101011', '11101100011001011010111001001', '11001110111000111010010111011', '00001001010101101101011001010', '00001010110010110100011101011', '01111101110010110101111001101', '10011010001011000110101100011', '01000000101010010111111011010', '10011111111100001000111110000', '00000000101101011111100010111', '11111110001100111011101011011', '10000010010111101110100011010', '10111010101110110010111110010', '10111010000111110000100110100', '10111010100011000101000111001', '10000010001100010001100000010', '11111110100100001000111001011'];
@@ -63,23 +64,23 @@ export function crearDecorado(T, camino, mapa) {
 
   /* ---------- 2. La Costa Brava de las tentaciones ---------- */
   fijo((b) => {
-    for (const [x, z, s, i] of [[6.2, 9.0, 0.95, 0.12], [1.2, 9.7, 0.95, 0.24], [12.7, 9.5, 1.05, 0.2]]) en(b, F.palmera, x, z, s, i);
-    for (const [x, z, s, i] of [[2.5, 5.3, 1.05, 0.3], [7.0, 4.75, 1.15, 0.24], [14.75, 3.4, 1, 0.3], [15.6, 5.2, 0.85, -0.2]]) en(b, F.pinonero, x, z, s, i);
+    for (const [x, z, s, i] of [[6.2, 9.0, 0.95, 0.12], [1.2, 9.7, 0.95, 0.24], [15.2, 10.1, 1.05, 0.2]]) en(b, F.palmera, x, z, s, i);
+    for (const [x, z, s, i] of [[2.5, 5.3, 1.05, 0.3], [7.0, 4.75, 1.15, 0.24], [13.4, 4.0, 1, 0.3]]) en(b, F.pinonero, x, z, s, i);
     en(b, C.casaCosta, 5.55, 4.7, { giro: 0.05 }); en(b, C.casaCosta, 9.95, 4.6, { giro: 0.06, h: 1.45, w: 1.0 }); en(b, C.casaCosta, 11.05, 4.7, { giro: -0.06, hoja: '#2f7f8f' }); en(b, C.casaCosta, 12.0, 4.4, { giro: -0.12, h: 1.35, w: 0.85, hoja: '#b3523a', color: '#ecd9b8' });
     en(b, F.sombrilla, 7.0, 10.1, '#c4453a', '#f4ead2', 0.86); en(b, F.sombrilla, 10.3, 10.0, '#2f7fa8', '#f4ead2', 0.86); en(b, F.sombrilla, 2.3, 10.0, '#d99a2a', '#f4ead2', 0.84);
     en(b, F.toalla, 7.9, 9.6, '#2f9a90', 0.15); en(b, F.toalla, 8.55, 9.65, '#d9709a', 0.05); en(b, F.toalla, 9.2, 9.65, '#d99a2a', -0.05); en(b, F.toalla, 10.95, 9.45, '#6a4fa0', -0.2);
     en(b, C.barca, 13.9, 9.7, 0.7, '#2f6fa8', 1.05); en(b, C.barca, 3.2, 10.55, 0.25, '#a83a2a', 0.95);
     b.en([5.3, S(5.3, 9.9), 9.9], {}, () => b.con('arena', () => { b.caja('#d8b67c', [0, 0, 0], [0.6, 0.22, 0.5]); for (const x of [-0.26, 0.26]) for (const z of [-0.2, 0.2]) { b.cil('#d8b67c', [x, 0, z], [0.1, 0.12, 0.36]); b.cono('#cda76a', [x, 0.36, z], [0.12, 0.16]); } }));
     F.flotador(b, 5.4, MAR + 0.02, 12.6, 0.5);
-    b.en([14.55, S(14.55, 7.7), 7.7], { giro: 0.35, escala: 1.1 }, () => F.excavadora(b));
+    b.en([10.7, S(10.7, 9.75), 9.75], { giro: 0.35, escala: 0.95 }, () => F.excavadora(b));
     for (const x of [3.1, 5.0]) { const y = S(x, 5.95); b.cil('#7a5230', [x, y, 5.95], [0.035, 0.045, 0.75]); b.esf('#ff9a2e', [x, y + 0.86, 5.95], [0.08, 0.14, 0.08], null, true); b.esf('#ffe14d', [x, y + 0.82, 5.97], [0.05, 0.08, 0.06], null, true); }
   });
-  parada('montoya', pon(F.presentadora(T), 4.1, 5.9, 0, 1.05)); pon(F.corredor(T), 4.3, 9.35, 0, 0.9); parada('sardana', pon(C.sardana(T), 15.75, 0.55, 0, 0.86));
+  parada('montoya', pon(F.presentadora(T), 4.1, 5.9, 0, 1.05)); pon(F.corredor(T), 4.3, 9.35, 0, 0.9); parada('sardana', pon(C.sardana(T), 15.2, 5.25, 0, 0.82));
   real('rubber_duck_toy', 1.5, 9.3, 12.9, -0.5, { y: MAR - 0.12 }); real('ocean_buoy', 1.9, 1.6, 13.1, 0.4, { y: MAR - 0.5 }); real('lifebuoy', 0.62, 6.55, 5.6, 0.2);
   // Rocas de la costa
-  for (const [n, t, x, z, g] of [['namaqualand_boulder_03', 2.6, 17.1, 5.0, 0.4], ['namaqualand_boulder_02', 2.1, 0.3, 11.9, 1.2], ['namaqualand_boulder_05', 1.5, -2.2, 12.5, 2.4], ['namaqualand_boulder_03', 2.4, -17.9, 9.6, 2.0], ['namaqualand_boulder_02', 1.7, -9.3, 12.7, 0.2], ['namaqualand_boulder_05', 1.2, 15.6, 11.6, 0.9], ['namaqualand_boulder_05', 1.6, -18.1, 2.0, 1.9], ['namaqualand_boulder_02', 1.9, 17.9, -2.2, 1.0]]) real(n, t, x, z, g, { y: MAR - 0.35, tinte: '#c9b6a2' });
+  for (const [n, t, x, z, g] of [['namaqualand_boulder_03', 2.6, 17.3, 12.9, 0.4], ['namaqualand_boulder_02', 2.1, 0.3, 11.9, 1.2], ['namaqualand_boulder_05', 1.5, -2.2, 12.5, 2.4], ['namaqualand_boulder_03', 2.4, -17.9, 9.6, 2.0], ['namaqualand_boulder_02', 1.7, -9.3, 12.7, 0.2], ['namaqualand_boulder_05', 1.2, 15.6, 11.6, 0.9], ['namaqualand_boulder_05', 1.6, -18.1, 2.0, 1.9], ['namaqualand_boulder_02', 1.9, 19.6, -4.9, 1.0], ['namaqualand_boulder_03', 2.5, 32.4, 1.0, 2.6], ['namaqualand_boulder_02', 2.2, 31.8, 9.6, 0.6], ['namaqualand_boulder_05', 1.6, 24.4, 13.3, 1.9], ['namaqualand_boulder_03', 2.2, 27.6, -5.0, 0.2]]) real(n, t, x, z, g, { y: MAR - 0.35, tinte: '#c9b6a2' });
   parada('capibara', pon(F.capibaras(T), 8.55, 5.35, 0, 0.95));
-  parada('barco', pon(F.barco(T), 17.3, 8.2, 1.0, 1, MAR + 0.1));
+  parada('barco', pon(F.barco(T), 14.2, 13.2, 0.12, 1, MAR + 0.1));
   pon(cartelito(['Reservado', ['desde las 6:00', 0.8, '#b3122a']], 1.25), 9.3, 10.35, -0.1);
 
   /* ---------- 3. El barrio del súper ---------- */
@@ -88,11 +89,11 @@ export function crearDecorado(T, camino, mapa) {
     en(b, F.patinete, 6.9, 2.4, 0.5, true); en(b, F.patinete, 7.35, 2.75, -0.4); en(b, F.patinete, 2.7, 2.5, 1.9, true);
     // Torre de la luz con velas por si acaso
     b.en([4.5, S(4.5, -1.6), -1.6], {}, () => { for (const s of [-1, 1]) for (const k of [-1, 1]) b.cil('#8f8fa8', [s * 0.38, -0.1, k * 0.38], [0.025, 0.035, 2.5], [-k * 0.13, 0, s * 0.13], false, 6); for (const [y, w] of [[0.7, 0.62], [1.35, 0.46], [2.0, 0.3]]) { b.caja('#8f8fa8', [0, y, 0], [w, 0.04, w]); } b.caja('#8f8fa8', [0, 2.05, 0], [1.6, 0.05, 0.06]); b.caja('#8f8fa8', [0, 1.6, 0], [1.2, 0.05, 0.06]); for (const x of [-0.75, 0.75, -0.55, 0.55]) b.cil('#6fe0ff', [x, Math.abs(x) > 0.6 ? 1.88 : 1.43, 0], [0.04, 0.04, 0.18], null, true); for (let i = 0; i < 5; i++) { const x = -0.6 + i * 0.3; b.cil('#fff6e1', [x, 0, 0.75], [0.055, 0.06, 0.2 + (i % 2) * 0.1]); b.esf('#ffb03a', [x, 0.29 + (i % 2) * 0.1, 0.75], [0.03, 0.06, 0.03], null, true); } });
-    for (const [x, z] of [[8.3, 2.75], [12.0, 2.95], [3.9, 2.9]]) { b.con('sillar', () => b.caja('#c4bbab', [x, S(x, z) - 0.05, z], [0.5, 0.2, 0.5])); en(b, F.arbol, x, z, 0.72); }
+    for (const [x, z] of [[8.3, 2.75], [3.9, 2.9]]) { b.con('sillar', () => b.caja('#c4bbab', [x, S(x, z) - 0.05, z], [0.5, 0.2, 0.5])); en(b, F.arbol, x, z, 0.72); }
   });
   fijo((b) => { [[14.75, -2.2, 1.25, 4, '#d9b48c', 0.8], [9.75, -2.65, 1.25, 4, '#c98f74', 0.76], [7.65, -2.7, 1.25, 5, '#d8c4a0', 0.76], [3.2, -2.7, 1.25, 4, '#b9a88a', 0.76], [-0.3, -2.7, 1.25, 4, '#d6a889', 0.76]].forEach(([x, z, w, pisos, color, s], i) => en(b, C.eixample, x, z, { w, pisos, color, s, semilla: i * 4 + 2, tienda: ['#7a1f2a', '#2f5f4a', '#3a4a7a'][i % 3] })); });
   pon(F.supermercado(T), 12.2, -1.75, -0.05, 0.92); parada('pina', pon(F.carros(T), 10.1, 2.25, 0, 0.9));
-  pon(F.papelHigienico(T), 15.6, 0.1, -0.25, 0.9); pon(F.puestoTurron(T), 16.2, 2.0, -0.35, 0.82);
+  pon(F.papelHigienico(T), 14.4, 2.85, -0.15, 0.78); pon(F.puestoTurron(T), 12.3, 2.75, 0, 0.78);
   parada('calcots', pon(C.calcotada(T), 8.35, -1.35, 0, 0.92)); parada('peatge', pon(C.peatge(T), 5.15, 3.1, -0.12, 0.56)); real('metal_trash_can', 0.8, 2.2, 2.6, 0.3); real('boombox', 0.42, 3.05, 2.35, -0.3); pon(F.kissCam(T), 6.2, -1.95, 0.05, 0.86);
   parada('apagon', pon(F.bocadillo(T, ['¿A ti también se', 'te ha ido la luz?'], 1.7), 4.75, -1.5, 0, 0.95, S(4.5, -1.6) + 2.75));
   parada('premio', pon(F.vallaQR(T, QR), 1.45, -1.55, 0.02, 0.95)); pon(F.seisSiete(T), 2.95, -1.3, 0, 0.8);
@@ -110,6 +111,33 @@ export function crearDecorado(T, camino, mapa) {
     for (const x of [-1.6, -7.2, -10.6]) en(b, F.farola, x, x < -10 ? 1.4 : 2.0, 0.6, '#6a2fc0');
   });
   pon(cartelito('No tocar (ya está roto)', 1.75), -9.0, 2.55, 0);
+
+  /* ---------- La Festa Major, en la península ---------- */
+  fijo((b) => {
+    for (const [x, z, s] of [[19.6, 4.75, 0.95], [24.2, 4.6, 0.85], [31.0, 3.4, 0.9], [30.9, 8.9, 0.95], [16.3, 10.9, 0.8]]) en(b, F.arbol, x, z, s);
+    for (const [x, z, l, g] of [[18.2, 9.35, 2.7, 0.03]]) M.taula(b, x, S(x, z), z, l, g);
+    for (const [x, z] of [[17.0, 6.15], [22.0, 6.5], [26.4, 5.5], [30.0, 6.6]]) en(b, F.farola, x, z, 1.05);
+    en(b, C.masia, 26.4, 4.35, { giro: -0.1, s: 0.86, w: 1.5, muro: 'yeso', color: '#e0c49a', hoja: '#a83a3a' });
+    // Gente cenando y banderitas de lado a lado
+    for (const [x, z, g, c] of [[17.5, 9.95, Math.PI, '#c4182a'], [18.4, 9.98, Math.PI, '#2f7fa8'], [19.3, 9.95, 2.9, '#e0a020'], [17.9, 8.72, 0, '#48b06a'], [18.9, 8.72, 0.2, '#8a3fd6']]) b.en([x, S(x, z), z], { giro: g, escala: 0.85 }, () => F.persona(b, { ropa: c, brazos: 'frente', basto: true, melena: z < 9.5 }));
+    const tira = (a, c, n) => { const p = []; for (let i = 0; i <= n; i++) { const k = i / n; p.push([a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k - Math.sin(k * Math.PI) * 0.45, a[2] + (c[2] - a[2]) * k]); } b.tubo('#3a2430', p, 0.012, 0.012, { n: 4 }); p.forEach((q, i) => { if (i && i < n) b.cono(['#c4182a', '#f0c04a', '#2f7fa8', '#48b06a', '#ff5fb7'][i % 5], [q[0], q[1], q[2]], [0.09, 0.2], [Math.PI, 0, 0], false, 3); }); };
+    for (const [x0, x1] of [[16.9, 20.6], [21.9, 27.4]]) { for (const [x, z] of [[x0, 6.35], [x1, 9.4]]) b.cil('#8a4a26', [x, S(x, z) - 0.1, z], [0.035, 0.05, 2.75]); tira([x0, S(x0, 6.35) + 2.6, 6.35], [x1, S(x1, 9.4) + 2.6, 9.4], 18); }
+  });
+  parada('barra', pon(M.barra(T), 18.0, 5.15, 0.05, 0.95)); parada('gegants', pon(M.gegants(T), 20.75, 5.75, 0, 0.92)); pon(M.escenario(T), 22.75, 5.15, -0.05, 0.86); parada('xinxin', pon(M.xinxin(T), 23.9, 9.35, 0, 0.98)); pon(M.foguera(T), 21.3, 10.5, 0, 0.95);
+  parada('aigua', pon(M.aigua(T), 26.5, 9.0, 0, 0.98)); parada('ruleta', pon(M.ruleta(T, RULETA), 29.35, 7.75, -0.5, 0.98)); parada('resaca', pon(M.resaca(T), 30.35, 5.35, -0.5, 0.95)); pon(F.publico(T, 14, 2.3, 0.8), 22.7, 6.55, 3.14, 0.9);
+  pon(cartelito('Aparcament festa: ple', 1.75), 16.2, 9.3, 0.1);
+
+  /* ---------- La Fira ---------- */
+  parada('russa', pon(M.russa(T), 26.3, -1.95, 0, 0.9)); parada('cotxes', pon(M.cotxes(T), 24.95, 3.2, 0, 0.62)); parada('tunel', pon(M.tunel(T), 22.0, -1.55, 0.05, 0.98)); parada('noria', pon(M.noria(T), 18.9, -2.35, 0.1, 0.98)); parada('grua', pon(M.grua(T), 16.3, 2.25, 0.1, 0.78));
+  fijo((b) => {
+    for (const [x, z] of [[29.8, 2.2], [20.5, -0.75], [17.1, -1.1]]) en(b, F.farola, x, z, 1.05, '#7a2fc4');
+    // Puestos de tiro y de algodón de azúcar
+    for (const [x, z, c, g] of [[19.75, 3.1, '#ff5fb7', 0], [18.45, 3.1, '#3f8fd6', 0], [30.2, 0.4, '#48b06a', -0.7]]) b.en([x, S(x, z), z], { giro: g, escala: 0.7 }, () => { b.con('madera', () => { b.caja('#a8683a', [0, 0, 0.1], [1.4, 0.55, 0.45]); for (const s of [-1, 1]) b.cil('#8a4a26', [s * 0.66, 0, 0.3], [0.03, 0.04, 1.35]); }); b.con('tela', () => { for (let i = 0; i < 7; i++) b.caja(i % 2 ? '#f4efe2' : c, [-0.63 + i * 0.21, 1.3, 0.05], [0.21, 0.05, 0.95], [0.25, 0, 0]); }); for (let i = 0; i < 6; i++) { b.cil('#ffffff', [-0.5 + i * 0.2, 0.55, 0.1], [0.01, 0.01, 0.18]); b.esf(i % 2 ? '#ffb3d9' : '#b3e4ff', [-0.5 + i * 0.2, 0.8, 0.1], [0.085, 0.11, 0.085]); } b.en([0, 0.05, -0.25], { escala: 0.95 }, () => F.persona(b, { ropa: '#ffffff', brazos: 'frente', basto: true })); });
+  });
+  pon(F.publico(T, 9, 2.4, 0.5), 27.3, -0.35, 0, 0.9); pon(cartelito(['Mínimo', ['12 uvas de altura', 0.75, '#b3122a']], 1.5), 28.9, 0.7, -0.4);
+  parada('control', pon(M.control(T), 6.05, -4.75, 0, 0.92));
+  // En cada casilla de reto, un micro; en cada ratafia, su barril. El que mira a la gente es el de delante.
+  mapa.forEach((tipo, i) => { if (tipo !== 'reto' && tipo !== 'chupito') return; const [x, , z] = camino.punto(i), [dx, dz] = camino.rumbo(i); const l = (dx > 0 ? 1 : -1) * (i === 43 ? -1 : 1); const px = x - dz * l * 1.32, pz = z + dx * l * 1.32; pon(tipo === 'reto' ? M.microReto(T) : M.chupitos(T), px, pz, 0, 0.82); });
 
   /* ---------- 5. La gran nevada ---------- */
   fijo((b) => {
@@ -132,7 +160,7 @@ export function crearDecorado(T, camino, mapa) {
   });
   parada('rodalies', pon(C.rodalies(T), 0.95, -8.75, 0.12, 0.8)); parada('metro', pon(C.metro(T), 2.95, -8.5, 0.05, 0.86)); parada('nassos', pon(C.nassos(T), 4.35, -8.15, 0.05, 1.05)); parada('grossa', pon(C.grossa(T), 6.05, -8.75, 0, 0.8)); parada('correfoc', pon(C.diable(T), 7.6, -8.2, 0, 1.0)); parada('atragantado', pon(F.atragantado(T), 8.75, -8.15, 0.05, 0.98));
   pon(F.neon(T, 'Apa, adéu!', '#ff7ab0', 1.6), 2.0, -10.1, 0, 0.9, S(2, -10.8) + 2.35); pon(F.neon(T, 'Xurreria', '#ffe14d', 1.4), 7.6, -10.45, 0, 0.9, S(7.6, -10.8) + 2.1);
-  pon(F.arbolLuces(T), 16.2, -7.3, 0, 0.72); pon(C.drac(T), 5.0, -4.55, -0.2, 0.85); pon(C.font(T), 7.9, -4.45, 0, 0.72);
+  pon(F.arbolLuces(T), 16.2, -7.3, 0, 0.72); pon(C.drac(T), 3.9, -4.5, -0.1, 0.8); pon(C.font(T), 7.9, -4.45, 0, 0.72);
   const casa = C.palau(T, 'Feliç Any Nou!'); casa.scale.setScalar(1.12); casa.position.set(12.15, S(11.9, -10) + 0.3, -11.0); g.add(casa);
   const delante = pon(F.publico(T, 22, 4.6, 1.1), 11.6, -4.3, 0, 1); pon(F.publico(T, 8, 1.3, 1.2), 14.4, -7.9, -0.5, 1); pon(F.publico(T, 10, 2.8, 0.7), 11.9, -8.35, 0, 1);
   pon(F.baileCaja(T), 15.2, -5.3, -0.3, 0.9);
@@ -149,14 +177,14 @@ export function crearDecorado(T, camino, mapa) {
     const giro = Math.abs(dx) > 0.8 ? -Math.sign(dx) * 0.62 : 0.3;
     const a = pon(F.arco(T, z.nombre, z.c1, z.c2), x, zz, giro, 1.12, y); puertas[i] = { arco: a, sitio: [x, y + 3.95, zz] };
   });
-  let arcoMeta; { const s = 58.45; const [x, y, zz] = camino.punto(s); arcoMeta = pon(F.arco(T, '¡META!', '#f0b23e', '#b3122a'), x, zz, -0.62, 0.86, y); }
+  let arcoMeta; { const s = 78.45; const [x, y, zz] = camino.punto(s); arcoMeta = pon(F.arco(T, '¡META!', '#f0b23e', '#b3122a'), x, zz, -0.62, 0.86, y); }
   // La salida, con su pancarta
-  pon(cartelito(['Barcelona', ['a 59 casillas', 0.7, '#b3122a']], 1.5), -15.55, 6.7, 0.25, 1);
+  pon(cartelito(['Barcelona', ['a 79 casillas', 0.7, '#b3122a']], 1.5), -15.55, 6.7, 0.25, 1);
 
   /* ---------- Guirnaldas de bombillas por todo el camino ---------- */
   const juegos = [0, 1, 2].map(() => ({ p: [] }));
   let k = 0;
-  for (let s = 0.4; s < 58.5; s += 0.42) { const [x, y, z] = camino.punto(s), [dx, dz] = camino.rumbo(s); for (const l of [-1, 1]) juegos[k++ % 3].p.push([x - dz * l * 0.86, y + 0.07, z + dx * l * 0.86]); }
+  for (let s = 0.4; s < 78.5; s += 0.42) { const [x, y, z] = camino.punto(s), [dx, dz] = camino.rumbo(s); for (const l of [-1, 1]) juegos[k++ % 3].p.push([x - dz * l * 0.86, y + 0.07, z + dx * l * 0.86]); }
   const bola = new T.SphereGeometry(0.045, 8, 6); const m4 = new T.Matrix4();
   for (const j of juegos) {
     j.m = new T.MeshBasicMaterial({ color: '#ffe2a0' }); const im = new T.InstancedMesh(bola, j.m, j.p.length); j.p.forEach((p, i) => im.setMatrixAt(i, m4.makeTranslation(...p))); im.frustumCulled = false; g.add(im);
@@ -164,7 +192,7 @@ export function crearDecorado(T, camino, mapa) {
   }
   // Halo de las farolas y de la gran avenida: se encienden según cae la noche
   const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(faros.flat(), 3)); const halos = new T.PointsMaterial({ map: glowTexture(T), size: 2.6, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }); g.add(new T.Points(fg, halos));
-  const calidas = [[4.4, 6.4, -6.2], [11.6, 6.6, -6.6], [-6, 6, -6.4], [6, 4.4, 0.4], [-6, 4.4, 0.6]].map((p) => { const l = new T.PointLight('#ffb35c', 0, 8.5, 1.6); l.position.set(...p); g.add(l); return l; });
+  const calidas = [[4.4, 6.4, -6.2], [11.6, 6.6, -6.6], [-6, 6, -6.4], [6, 4.4, 0.4], [-6, 4.4, 0.6], [20.6, 3.4, 7.2], [22.5, 4.6, 0.6]].map((p) => { const l = new T.PointLight('#ffb35c', 0, 8.5, 1.6); l.position.set(...p); g.add(l); return l; });
   // Nieve que cae sobre la nevada
   const N = 420; const copos = new Float32Array(N * 3); for (let i = 0; i < N; i++) copos.set([-17 + azar(i) * 15.5, 0, -12 + azar(i + 900) * 9.5], i * 3);
   const ng = new T.BufferGeometry(); ng.setAttribute('position', new T.BufferAttribute(copos, 3));
@@ -184,8 +212,8 @@ export function crearDecorado(T, camino, mapa) {
       for (const f of vivos) f(t);
       juegos.forEach((j, i) => { const on = brillo * (0.4 + 0.6 * Math.max(0, Math.sin(t * 2.4 - (i * Math.PI * 2) / 3)) ** 0.6); j.m.color.setRGB(1.5 * on, 1.1 * on, 0.55 * on); j.s.opacity = on * 0.75; });
       for (let i = 0; i < N; i++) { copos[i * 3 + 1] = 8.5 - ((t * (0.5 + azar(i + 50) * 0.4) + azar(i + 7) * 6) % 6); copos[i * 3] += Math.sin(t + i) * 0.002; } ng.attributes.position.needsUpdate = true;
-      const a = (t * 0.05) % 1; polvoron.position.set(-17 + a * 38, 7.4 + Math.sin(t * 1.6) * 0.35, -6);
-      const v = 1 - ((t * 0.028 + 0.4) % 1); avion.position.set(20 - (1 - v) * 44 + 0, 8.6 + Math.sin(t * 0.7) * 0.3, -9.5); avion.rotation.y = 0; avion.position.x = -26 + (1 - v) * 54;
+      const a = (t * 0.05) % 1; polvoron.position.set(-17 + a * 52, 7.4 + Math.sin(t * 1.6) * 0.35, -6);
+      const v = 1 - ((t * 0.028 + 0.4) % 1); avion.position.set(20 - (1 - v) * 44 + 0, 8.6 + Math.sin(t * 0.7) * 0.3, -9.5); avion.rotation.y = 0; avion.position.x = -26 + (1 - v) * 70;
       for (const [tipo, o] of Object.entries(paradas)) { if (tipo === 'pinguino') continue; const base = o.userData.base; const quiere = base * (tipo === salta ? 1.12 + Math.sin(t * 9) * 0.07 : 1); o.scale.setScalar(o.scale.x + (quiere - o.scale.x) * Math.min(1, dt * 9)); }
       rayo = t;
     },

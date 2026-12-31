@@ -31,7 +31,7 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 
 ## Los juegos
 
-- **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos.
+- **La Ruta de las Uvas** (2 a 10): un viaje de 80 casillas del pueblo de la abuela a las campanadas de Barcelona, por ocho zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas, cambiar el sitio con otra persona o beber), retos que juzgan los demás, una ruleta, rondas locas, dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda (hay 14). Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde la Festa Major o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos.
 - **Headbanz**: el móvil en la frente y a adivinar qué famoso eres.
 - **Bingo cañí**: sin números, con memes y famosos.
 - **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
@@ -61,8 +61,9 @@ Los puntos, el tiempo entre bolas y la frecuencia de las bolas locas están al p
 
 - `server/games/tablero-mapa.js`: las casillas en orden, los dados especiales, lo que pasa en cada parada con meme (`PARADAS`) y las cartas de «¿Meme?» (`MEMES`).
 - `server/games/tablero.js`: los precios y los premios, al principio.
+- `server/games/tablero-preguntas.js`: las preguntas de «¿Quién es más probable?» y las frases de «¿Verdad o trola?». Los retos están en `server/games/tablero-mapa.js`.
 - `docs/games/tablero-datos.js`: los nombres, iconos y colores de zonas y casillas.
-- `docs/games/mapa-decorado.js`: qué hay en cada sitio del mapa. `docs/games/mapa-figuras.js`: cómo es cada muñeco u objeto. `docs/games/mapa-catalunya.js`: lo catalán. `docs/games/mapa-terreno.js`: el camino, la isla, el mar y el cielo.
+- `docs/games/mapa-decorado.js`: qué hay en cada sitio del mapa. `docs/games/mapa-figuras.js`: cómo es cada muñeco u objeto. `docs/games/mapa-catalunya.js`: lo catalán. `docs/games/mapa-festa.js`: la Festa Major y la Fira. `docs/games/mapa-terreno.js`: el camino, la isla, el mar y el cielo.
 - `docs/games/tablero-escenarios.js`: el decorado de cada minijuego.
 - `docs/games/arte/`: texturas, modelos escaneados y cielo, empaquetados para que carguen rápido.
 - `server/games/tablero-minijuegos.js`: las reglas de cada minijuego. Para añadir uno hacen falta también su texto (`docs/games/tablero-datos.js`), su escenario en el PC (`docs/games/tablero-juegos-3d.js`) y su mando en el móvil (`docs/games/tablero-movil.js`).

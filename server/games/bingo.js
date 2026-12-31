@@ -41,6 +41,7 @@ export default {
     let nextTimer = null;
     let spinTimer = null;
     let serial = 0; // identifica cartones y novedades
+    let mazo = []; // retos por salir: no se repite ninguno hasta que hayan salido todos
     const cards = new Map(); // idJugador -> { key, cells, marks, wrong, blockedUntil }
 
     const nameOf = (id) => players().find((p) => p.id === id)?.name ?? 'Alguien';
@@ -105,7 +106,8 @@ export default {
         ids.forEach((id, i) => cards.set(id, { ...old[(i + 1) % ids.length], key: ++serial, wrong: null, blockedUntil: 0 }));
         announce('crazy', { emoji: '🔄', text: '¡Cambiazo!', joke: 'Vuestro cartón ahora lo tiene otro. Mirad el nuevo.' });
       } else {
-        announce('crazy', { emoji: '🤪', text: '¡Reto!', joke: shuffle(retos)[0] });
+        if (!mazo.length) mazo = shuffle(retos);
+        announce('crazy', { emoji: '🤪', text: '¡Reto!', joke: mazo.pop() });
       }
     }
 

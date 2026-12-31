@@ -2,6 +2,8 @@
 export const ZONAS = [
   { nombre: 'El poble', icono: '🏡', que: 'Aquí empezó todo: en casa de la abuela y sin cobertura.', c1: '#b3122a', c2: '#fff6e1' },
   { nombre: 'Costa Brava', icono: '🏖️', que: 'Se vienen tentaciones, calas y gente corriendo por la playa.', c1: '#ff7a5a', c2: '#ffe14d' },
+  { nombre: 'Festa Major', icono: '🍻', que: 'Gigantes, orquesta y una barra que no cierra. Aquí se avanza en zigzag.', c1: '#c4182a', c2: '#f0c04a' },
+  { nombre: 'La Fira', icono: '🎡', que: 'Autos de choque, vagonetas y una grúa con muy mala leche.', c1: '#7a2fc4', c2: '#ffe14d' },
   { nombre: 'El barri', icono: '🍍', que: 'De 19 a 20 h, ojo con las piñas del revés. Y con el peaje.', c1: '#1f9a55', c2: '#fff6e1' },
   { nombre: "Museu d'internet", icono: '🐈', que: 'Todo lo que has visto a las tres de la mañana, en un solo edificio.', c1: '#ff5fb7', c2: '#6a2fc0' },
   { nombre: 'El Pirineu', icono: '🐧', que: 'Abrigaos. Y si veis un pingüino, no lo sigáis.', c1: '#3fa8ff', c2: '#ffffff' },
@@ -17,6 +19,19 @@ export const CASILLAS = {
   carbon: { icono: '−3', nombre: 'Carbón', que: 'Pierdes 3 uvas.', color: '#33262b', mala: true },
   dado: { icono: '🎲', nombre: 'Dado', que: 'Te llevas un dado especial.', color: '#2f7fe0' },
   meme: { icono: '¿?', nombre: '¿Meme?', que: 'Sale una carta. Puede pasar cualquier cosa.', color: '#8a3fd6' },
+  reto: { icono: '🎤', nombre: '¡Reto!', que: 'O lo haces, o te bebes 2 tragos. El resto vota si vale.', color: '#e0308a' },
+  ruleta: { icono: '🎯', nombre: 'La ruleta', que: 'Gira y reza: hay uvas, tragos, viajes y una campana.', color: '#b8892a' },
+  chupito: { icono: '🥃', nombre: 'Ratafia de l’àvia', que: 'Un trago y 2 uvas menos.', color: '#8a3a1a', mala: true },
+  barra: { icono: '🍺', nombre: 'La última y nos vamos', color: '#a8681a', mala: true },
+  gegants: { icono: '🤴', nombre: 'Baile de gigantes', color: '#7a1f3a', mala: true },
+  xinxin: { icono: '🥂', nombre: 'Xin-xin!', color: '#d9861f' },
+  aigua: { icono: '🚰', nombre: 'La font del seny', color: '#2f8fd6' },
+  resaca: { icono: '😵', nombre: 'La resaca', color: '#4a5a4a', mala: true },
+  russa: { icono: '🎢', nombre: 'La vagoneta', color: '#ff5a3a' },
+  cotxes: { icono: '🚗', nombre: 'Autos de choque', color: '#d2282f' },
+  tunel: { icono: '👻', nombre: 'El túnel del terror', color: '#3a1f56', mala: true },
+  grua: { icono: '🏗️', nombre: 'La grúa', color: '#a87a10', mala: true },
+  control: { icono: '🚔', nombre: 'Control de alcoholemia', color: '#1f3f7a', mala: true },
   tren: { icono: '🚆', nombre: 'Rodalies', que: 'Milagro: llega a la hora. Te lleva a la siguiente estación.', color: '#fff3dc', claro: true },
   llama: { icono: '🦙', nombre: 'Ola k ase', color: '#d23a7a' },
   emosido: { icono: '🤡', nombre: 'Emosido engañado', color: '#ef7f2a', mala: true },
@@ -70,6 +85,29 @@ export const JUEGOS_TXT = {
   cuerda: { nombre: '¿Con cebolla o sin cebolla?', que: 'El debate de siempre, resuelto como toca: tirando de una cuerda. Gana el equipo que se lleve la tortilla.', como: 'Toca sin parar para tirar de la cuerda.' },
   rifa: { nombre: 'La Grossa', que: 'Lo importante es la salud, pero gana el número más alto que no haya elegido nadie más. Si dos coinciden, los dos fuera.', como: 'Elige un número en secreto.' },
   brindis: { nombre: '¡Brindis!', que: 'Cena en la azotea, y hay gato. Levantad la copa en cuanto salga la palabra «¡Brindis!». Ojo, que hay otras que se le parecen.', como: 'Toca solo cuando ponga «¡Brindis!».' },
+  cana: { nombre: 'La caña perfecta', que: 'Tres cañas, una raya en el vaso y un pulso que ya no es el de las ocho. Servid justo hasta la raya. Si se derrama, cero.', como: 'Mantén para servir y suelta en la raya. La última, mirando la tele.' },
+  patata: { nombre: 'El turrón caliente', que: 'Recién sacado del horno y con la mecha encendida. Pasadlo rápido: a quien le explote en las manos queda fuera y bebe.', como: 'Si te llega, toca a quién se lo pasas. ¡Corre!' },
+  votos: { nombre: '¿Quién es más probable?', que: 'Se lee una frase y cada persona vota a alguien. Puntúa quien piensa como la mayoría, y bebe la persona señalada.', como: 'Vota a la persona más probable. Tú también vales.' },
+  trola: { nombre: '¿Verdad o trola?', que: 'Seis frases que suenan a grupo de WhatsApp de la familia. ¿Es verdad o te la están colando? Cuanto antes, más puntos.', como: 'Decide si es verdad o trola. Acertar rápido vale más.' },
+  topos: { nombre: 'Caza uvas', que: 'Las uvas asoman y se esconden. La dorada vale 3. El carbón resta 2, así que mirad dónde ponéis el dedo.', como: 'Toca las uvas en cuanto salgan. El carbón, ni tocarlo.' },
+};
+
+// Los ocho sectores de la ruleta, en el mismo orden que en el servidor.
+export const RULETA = [
+  { id: 'uvas', icono: '🍇', color: '#6f9a24' },
+  { id: 'bebe', icono: '🍷', color: '#8f1326' },
+  { id: 'avanza', icono: '🚀', color: '#2f7fe0' },
+  { id: 'todos', icono: '🍻', color: '#d9861f' },
+  { id: 'campana', icono: '🔔', color: '#e8b52c' },
+  { id: 'atras', icono: '💩', color: '#4a3040' },
+  { id: 'dado', icono: '🎲', color: '#8a3fd6' },
+  { id: 'otros', icono: '😈', color: '#e0308a' },
+];
+export const LOCAS_TXT = {
+  lluvia: { icono: '🌧️', nombre: 'Lluvia de uvas', que: '5 uvas para todo el mundo, así, por la cara.' },
+  turbo: { icono: '🚀', nombre: 'Modo turbo', que: 'Esta ronda, todos los dados suman 3 más.' },
+  barra: { icono: '🍻', nombre: 'Barra lliure', que: 'Los tragos van dobles. Y las uvas del minijuego, también.' },
+  ladrones: { icono: '🥷', nombre: 'Noche de carteristas', que: 'Al adelantar a alguien, le quitas 2 uvas.' },
 };
 
 export const PREMIOS_TXT = {
@@ -77,7 +115,9 @@ export const PREMIOS_TXT = {
   carbon: 'Quien más veces ha pisado carbón',
   atras: 'Quien más casillas ha andado hacia atrás',
   memes: 'Quien más memes ha vivido en sus carnes',
+  tragos: 'Quien más ha bebido. Un aplauso y un vaso de agua',
   cambio: 'Cada 15 uvas que sobran, una campana',
 };
 export const juntar = (nombres) => (nombres.length < 2 ? nombres[0] ?? '' : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`);
+export const tragosTxt = (n) => `${n} ${n === 1 ? 'trago' : 'tragos'}`;
 export const uvasTxt = (n) => `${n} ${Math.abs(n) === 1 ? 'uva' : 'uvas'}`;

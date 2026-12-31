@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
 import tablero from './tablero.js';
-import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, SALIDAS } from './tablero-mapa.js';
+import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, RETOS, RULETA, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
+import { PROBABLES, TROLAS } from './tablero-preguntas.js';
+import { CASILLAS, JUEGOS_TXT, RULETA as RULETA_TXT, ZONAS } from '../../docs/games/tablero-datos.js';
 
 function setup(t, cuantos) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
@@ -43,22 +45,35 @@ function juega({ ve, hace }, p, i) {
     cuerda() { manda({ n: 1 }); },
     rifa() { if (juego.dicho === null) manda({ n: 1 + (i % juego.hasta) }); },
     brindis() { if (juego.palabra && juego.toque === null) manda({ k: juego.k, ms: 250 + i * 30 }); },
+    cana() { if (juego.abierto && juego.nivel === null) { manda({ k: juego.ronda, coge: true }); if (pasado % 1000 < 100) manda({ k: juego.ronda, ms: 1500 + i * 40 }); } },
+    patata() { if (juego.tengo && Math.random() < 0.5) manda({ a: juego.vivos[i % juego.vivos.length] }); },
+    votos() { if (juego.abierto && !juego.voto) manda({ k: juego.ronda, a: juego.ids[i % 3] }); },
+    trola() { if (juego.abierto && juego.dicho === null) manda({ k: juego.ronda, v: i % 2 === 0 }); },
+    topos() { juego.cosas.forEach((c, k) => { if (pasado >= c.t && pasado < c.t + c.dura && !juego.hechas.includes(k) && (c.que !== 'carbon' || i === 9)) manda({ k }); }); },
   })[s.mini.id]();
 }
 
 test('el camino, los dados y los memes están bien montados', () => {
-  assert.equal(MAPA.length, 60);
-  assert.equal(MAPA.filter((c) => c === 'tren').length, 2);
+  assert.equal(MAPA.length, 80);
+  assert.equal(ZONAS.length, MAPA.length / 10);
+  assert.equal(MAPA.filter((c) => c === 'tren').length, 4);
+  for (const c of MAPA) assert.ok(CASILLAS[c]?.nombre && CASILLAS[c].icono, `falta el dibujo de ${c}`);
+  for (const id of MINIJUEGOS.keys()) assert.ok(JUEGOS_TXT[id]?.como, id);
+  assert.deepEqual(RULETA_TXT.map((s) => s.id), RULETA.map((s) => s.id));
+  assert.equal(new Set(RETOS.map((r) => r.t)).size, RETOS.length);
+  assert.ok(RETOS.length >= 16 && RETOS.every((r) => r.s >= 10 && r.s <= 40 && r.t.length <= 100));
+  assert.equal(new Set(PROBABLES).size, PROBABLES.length);
+  assert.ok(TROLAS.filter((x) => !x.v).length >= 12 && TROLAS.every((x) => typeof x.v === 'boolean' && x.t && x.x));
   assert.deepEqual([MAPA[0], MAPA[META]], ['salida', 'meta']);
   for (let i = 10; i < META; i += 10) assert.equal(MAPA[i], 'puerta');
-  const comunes = ['salida', 'meta', 'puerta', 'uva', 'carbon', 'dado', 'tren', 'meme'];
+  const comunes = ['salida', 'meta', 'puerta', 'uva', 'carbon', 'dado', 'tren', 'meme', 'reto', 'ruleta'];
   for (const c of MAPA) assert.ok(comunes.includes(c) || Object.hasOwn(PARADAS, c), c);
   for (const c of Object.keys(PARADAS)) assert.ok(MAPA.includes(c), c);
   assert.equal(ESPECIALES.length, 5);
   assert.ok(MEMES.every((s) => s.veces > 0 && s.t));
 });
 
-for (const [cuantos, desde] of [[2, 30], [3, 20], [10, 0]]) {
+for (const [cuantos, desde] of [[2, 50], [3, 20], [10, 0]]) {
   test(`partida entera de ${cuantos} personas desde la casilla ${desde}`, (t) => {
     const s = setup(t, cuantos);
     const { gente, ve, tele, hace, marc, pasa, room } = s;
@@ -67,11 +82,16 @@ for (const [cuantos, desde] of [[2, 30], [3, 20], [10, 0]]) {
     assert.equal(tele().fase, 'intro');
     let ultimas = 0;
     const vistos = new Set();
+    const locas = new Set();
+    let retos = 0;
     let vueltas = 0;
     while (tele().fase !== 'fin') {
       assert.ok(++vueltas < 60_000, `atascado en ${tele().fase}`);
       const v = tele();
       if (v.mini) vistos.add(v.mini.id);
+      if (v.loca) locas.add(v.loca);
+      if (v.reto?.estado === 'elige') { retos += 1; const p = gente.find((x) => x.id === v.reto.id); hace(p, { type: 'reto', hago: retos % 3 !== 0 }); }
+      if (tele().reto?.estado === 'hace') for (const p of gente) hace(p, { type: 'reto', vale: Math.random() < 0.6 });
       if (v.ultima && v.fase === 'mini') { ultimas += 1; assert.equal(v.mini.id, 'uvas'); }
       if (v.turno) {
         // La ficha acaba donde dice el guion y nunca vuelve antes de la salida.
@@ -88,7 +108,10 @@ for (const [cuantos, desde] of [[2, 30], [3, 20], [10, 0]]) {
       });
       pasa(100);
     }
+    if (process.env.MIDE) console.log(cuantos, desde, 'rondas', tele().ronda, 'min', ((Date.now() - 1_000_000) / 60_000).toFixed(1), 'retos', retos, 'tragos', Object.values(tele().j).map((x) => x.tragos).join(' '));
     const { fin, j } = tele();
+    assert.ok(locas.size > 0);
+    assert.ok(Object.values(j).some((x) => x.tragos > 0));
     assert.ok(ultimas > 0);
     assert.ok(Object.values(j).some((x) => x.pos === META && x.llegada === 1));
     assert.equal(fin.length, cuantos);
@@ -97,7 +120,7 @@ for (const [cuantos, desde] of [[2, 30], [3, 20], [10, 0]]) {
       assert.ok(a.campanas > b.campanas || (a.campanas === b.campanas && a.uvas >= b.uvas));
     }
     assert.equal(room.players.get(fin[0].id).score, 5);
-    if (cuantos === 10) assert.ok(vistos.size >= 7);
+    if (cuantos === 10) assert.ok(vistos.size >= 10 && retos > 3);
     marc({ type: 'volver' });
     assert.equal(tele().fase, 'espera');
   });
@@ -125,6 +148,46 @@ for (const id of MINIJUEGOS.keys()) {
     assert.equal(JSON.stringify(s.gente.map((p) => p.score)), antes);
   });
 }
+
+test('ni el turrón ni la trola se chivan antes de tiempo', (t) => {
+  const s = setup(t, 4);
+  s.marc({ type: 'ensayo', mini: 'patata' });
+  s.gente.forEach((p) => s.hace(p, { type: 'listo' }));
+  s.pasa(500); s.pasa(3600);
+  assert.deepEqual(Object.keys(s.tele().juego).sort(), ['desde', 'fuera', 'pases', 'pum', 'quien', 'vivos']);
+  s.pasa(200_000); s.marc({ type: 'saltar' });
+  while (s.tele().fase !== 'espera') { s.pasa(1000); }
+  s.marc({ type: 'ensayo', mini: 'trola' });
+  s.gente.forEach((p) => s.hace(p, { type: 'listo' }));
+  s.pasa(500); s.pasa(3600);
+  assert.ok(s.tele().juego.abierto && s.tele().juego.frase);
+  assert.equal(s.tele().juego.verdad, null); assert.equal(s.tele().juego.x, null); assert.equal(s.tele().juego.dicho, null);
+  assert.equal(s.ve(s.gente[0]).juego.verdad, null);
+});
+
+test('en un reto solo decide quien ha caído y votan los demás', (t) => {
+  const s = setup(t, 4);
+  s.marc({ type: 'empezar', desde: 0 });
+  let n = 0;
+  for (; n < 30_000 && s.tele().fase !== 'reto'; n++) {
+    if (s.tele().fase === 'dados') for (const p of s.gente) s.hace(p, { type: 'tirar', dado: 'normal' });
+    if (s.tele().fase === 'fin') { s.marc({ type: 'volver' }); s.marc({ type: 'empezar', desde: 0 }); }
+    s.pasa(500);
+  }
+  const { reto, j } = s.tele();
+  const quien = s.gente.find((p) => p.id === reto.id); const resto = s.gente.filter((p) => p !== quien);
+  s.hace(resto[0], { type: 'reto', hago: true });
+  assert.equal(s.tele().reto.estado, 'elige');
+  s.hace(quien, { type: 'reto', hago: true });
+  assert.equal(s.tele().reto.estado, 'hace');
+  s.hace(quien, { type: 'reto', vale: true });
+  assert.deepEqual(s.tele().votos, {});
+  resto.forEach((p, i) => s.hace(p, { type: 'reto', vale: i > 0 }));
+  assert.equal(s.tele().reto.estado, 'bien');
+  assert.equal(s.tele().j[quien.id].uvas, j[quien.id].uvas + 8);
+  s.pasa(4300);
+  assert.notEqual(s.tele().fase, 'reto');
+});
 
 test('el petardo no chiva cuándo explota', (t) => {
   const s = setup(t, 2);
@@ -172,7 +235,7 @@ test('se puede llegar tarde, irse a medias y pausar', (t) => {
   assert.equal(tele().fase, 'turno');
   room.leaveGame(gente[0].id);
   room.setOnline(gente[1].id, false);
-  for (let i = 0; i < 400 && tele().fase !== 'mini'; i++) pasa(100);
+  for (let i = 0; i < 1500 && tele().fase !== 'mini'; i++) pasa(100);
   assert.equal(tele().fase, 'mini');
   room.leaveGame(gente[1].id);
   room.leaveGame(gente[2].id);
@@ -181,7 +244,7 @@ test('se puede llegar tarde, irse a medias y pausar', (t) => {
 
 test('las paradas que castigan hacen lo que dicen', () => {
   // Herramientas de mentira que apuntan lo que se les pide.
-  const apunta = (mas = {}) => { const hecho = []; const h = (n, r) => (...a) => { hecho.push([n, ...a]); return typeof r === 'function' ? r(...a) : r; }; return { hecho, uvas: () => mas.uvas ?? 10, dar: h('dar', (n) => Math.max(n, -(mas.uvas ?? 10))), mover: h('mover'), todos: h('todos'), pedir: h('pedir'), girar: h('girar', mas.girar ?? true), volver: h('volver', mas.volver ?? 4), asusta: h('asusta', mas.asusta ?? 3), cambiar: h('cambiar', mas.cambiar === undefined ? 'Noa' : mas.cambiar), campana: h('campana'), dado: h('dado'), robar: h('robar', null), pareja: h('pareja', null) }; };
+  const apunta = (mas = {}) => { const hecho = []; const h = (n, r) => (...a) => { hecho.push([n, ...a]); return typeof r === 'function' ? r(...a) : r; }; return { hecho, uvas: () => mas.uvas ?? 10, dar: h('dar', (n) => Math.max(n, -(mas.uvas ?? 10))), mover: h('mover'), todos: h('todos'), pedir: h('pedir'), girar: h('girar', mas.girar ?? true), volver: h('volver', mas.volver ?? 4), asusta: h('asusta', mas.asusta ?? 3), cambiar: h('cambiar', mas.cambiar === undefined ? 'Noa' : mas.cambiar), campana: h('campana'), dado: h('dado'), robar: h('robar', null), pareja: h('pareja', null), bebe: h('bebe'), beben: h('beben'), bebenOtros: h('bebenOtros'), bebeLider: h('bebeLider', mas.cambiar === undefined ? 'Noa' : mas.cambiar), tragos: () => mas.tragos ?? 3, agua: h('agua'), resaca: h('resaca'), choca: h('choca', mas.cambiar === undefined ? 'Noa' : mas.cambiar) }; };
   const prueba = (tipo, mas) => { const j = apunta(mas); const texto = PARADAS[tipo](j); assert.ok(texto.length > 10); assert.ok(!/undefined|null|NaN/.test(texto), texto); return j.hecho; };
   assert.deepEqual(prueba('caganer'), [['dar', -3], ['mover', -1]]);
   assert.deepEqual(prueba('peatge', { uvas: 9 }), [['dar', -4]]);
@@ -191,7 +254,13 @@ test('las paradas que castigan hacen lo que dicen', () => {
   assert.deepEqual(prueba('sardana'), [['girar']]);
   assert.deepEqual(prueba('correfoc'), [['asusta', 3, 4]]);
   assert.deepEqual(prueba('nassos'), [['cambiar']]);
-  for (const mas of [{ girar: false }, { volver: 0 }, { asusta: 1 }, { asusta: 2 }, { cambiar: null }, { uvas: 0 }]) for (const tipo of Object.keys(PARADAS)) prueba(tipo, mas);
+  assert.deepEqual(prueba('barra'), [['mover', -2], ['bebe', 2]]);
+  assert.deepEqual(prueba('grua'), [['mover', -7]]);
+  assert.deepEqual(prueba('cotxes'), [['choca', 4]]);
+  assert.deepEqual(prueba('control', { tragos: 9 }), [['mover', -6]]);
+  assert.deepEqual(prueba('control', { tragos: 0 }), [['dar', 5]]);
+  for (const mas of [{ girar: false }, { volver: 0 }, { asusta: 1 }, { asusta: 2 }, { cambiar: null }, { uvas: 0 }, { tragos: 1 }]) for (const tipo of Object.keys(PARADAS)) prueba(tipo, mas);
+  for (const s of RULETA) assert.ok(s.hace(apunta()).length > 10);
   for (const m of MEMES) for (const mas of [{}, { uvas: 0 }, { girar: false, volver: 1, cambiar: null }]) assert.ok(!/undefined|null|NaN/.test(m.hace(apunta(mas))));
 });
 
@@ -213,7 +282,7 @@ test('cuando se mueve más de una persona, el guion lo cuenta y nadie se pierde'
         if (av) {
           vistos.add(av.titulo ?? av.en);
           for (const [id, pos] of Object.entries(av.otros)) { assert.ok(id !== v.turno.id && v.j[id]); assert.ok(Number.isInteger(pos) && pos >= 0 && pos < META, `${av.en} ${pos}`); }
-          assert.ok(av.a >= 0 && av.a <= META);
+          if (av.en !== 'cotxes') assert.ok(av.a >= 0 && av.a <= META); // al embestir, quien conduce no se mueve
           // Al cambiar de sitio nadie inventa casillas nuevas.
           if (['sardana', 'nassos', 'restauracion'].includes(av.en)) {
             const mio = v.turno.pasos.at(-1).a;
@@ -222,7 +291,7 @@ test('cuando se mueve más de una persona, el guion lo cuenta y nadie se pierde'
           }
         }
       }
-      if (['turno', 'mini'].includes(v.fase)) t.mock.timers.tick(1000); else room.hostAction('tablero', { type: 'saltar' });
+      if (['turno', 'mini', 'reto'].includes(v.fase)) t.mock.timers.tick(1000); else room.hostAction('tablero', { type: 'saltar' });
     }
     room.hostAction('tablero', { type: 'volver' });
   }

@@ -92,6 +92,10 @@ export const sound = {
   whoosh() { if (on) tone(160, 0, 0.4, 0.1, 'sawtooth', 900); },
   boom() { if (on) { tone(130, 0, 0.9, 0.4, 'sawtooth', 28); tone(70, 0, 1.2, 0.45, 'sine', 24); } },
   count(last) { if (on) tone(last ? 1047 : 523, 0, last ? 0.6 : 0.16, 0.16); },
+  // Un trago, el tictac de la ruleta y la ficha que se cae por la trampilla
+  glup() { if (on) [0, 0.17, 0.34].forEach((t, i) => tone(300 - i * 30, t, 0.13, 0.24, 'sine', 620 - i * 70)); },
+  tic() { if (on) tone(1500, 0, 0.03, 0.05, 'square', 700); },
+  cae() { if (on) tone(900, 0, 0.8, 0.1, 'sine', 90); },
   // Musiquilla de los minijuegos: un compás que se repite y va subiendo.
   music(play) {
     clearInterval(tune);

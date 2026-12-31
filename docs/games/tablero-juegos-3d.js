@@ -446,4 +446,164 @@ export const ARENAS = {
       },
     };
   },
+
+  cana(k) {
+    const { T, grupo, ids, gente, etiqueta, donde } = k;
+    const sitios = filas(ids.length); const w = Math.max(9, ids.length * 1.35 + 1.2);
+    const esc = escenarios.cana({ ...k, w });
+    const chase = tarima(k, w / 2 + 0.3, 2.4, 0.3, 'tablas', '#a07a52');
+    // Mostrador corrido y, encima, un vaso de medio metro por persona.
+    const Y = 1.12, H = 1.5, R = 0.4;
+    grupo.add(pieza(T, (b) => b.con('madera', () => { b.caja('#8a4a26', [0, 0, -0.55], [w, Y - 0.07, 0.85]); b.caja('#c98a4a', [0, Y - 0.07, -0.5], [w + 0.2, 0.07, 1.1]); })));
+    const cristal = new T.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.22, roughness: 0.05, clearcoat: 1, depthWrite: false, side: T.DoubleSide });
+    const birra = new T.MeshStandardMaterial({ color: '#f0a818', roughness: 0.25, emissive: '#c47808', emissiveIntensity: 0.45 }), espuma = new T.MeshStandardMaterial({ color: '#fff8e6', roughness: 0.8, emissive: '#fff0d0', emissiveIntensity: 0.25 });
+    const marca = new T.MeshBasicMaterial({ color: '#e0202f', toneMapped: false });
+    const vaso = new T.CylinderGeometry(R, R * 0.84, H, 40, 1, true), dentro = new T.CylinderGeometry(R * 0.93, R * 0.8, 1, 36).translate(0, 0.5, 0), tapa = new T.SphereGeometry(R * 0.93, 28, 14), anillo = new T.TorusGeometry(R * 1.02, 0.026, 8, 48).rotateX(Math.PI / 2), base = new T.CylinderGeometry(R * 0.84, R * 0.86, 0.07, 36);
+    const vasos = ids.map((_, i) => {
+      const g = new T.Group(); g.position.set(sitios[i][0], Y, -0.45); const m = (geo, mat, y) => { const o = new T.Mesh(geo, mat); o.position.y = y; g.add(o); return o; };
+      const liq = m(dentro, birra, 0.05); const esp = m(tapa, espuma, 0.05); const raya = m(anillo, marca, 0.5); m(base, cristal, 0.035); m(vaso, cristal, H / 2 + 0.05).renderOrder = 3; grupo.add(g); return { g, liq, esp, raya, n: 0 };
+    });
+    const cae = trozos(k, 260, '#fff3d0', 0.06, { emissive: '#e8a020', emissiveIntensity: 0.3 });
+    return {
+      esc, vista: { mira: [0, 1.95, 0], dir: [0, 0.17, 1], w: w + 0.2, t: 5.4 },
+      pinta({ st, juego, now, t, dt }) {
+        chase(t, 4);
+        ids.forEach((id, i) => {
+          const f = gente.get(id); const [x] = sitios[i]; const o = vasos[i]; const hecho = juego?.nivel[id]; const sirve = juego?.desde[id] !== undefined && hecho === undefined && juego.abierto;
+          const meta = hecho ?? (sirve ? Math.min(1.1, (now - juego.desde[id]) / juego.llena) : juego ? 0 : 0.5 + Math.sin(t * 1.4 + i) * 0.25);
+          o.n += (meta - o.n) * (1 - Math.exp(-dt * (sirve ? 30 : 9))); const n = Math.max(0.003, Math.min(1, o.n));
+          o.liq.scale.y = n * H; o.esp.position.y = 0.05 + n * H; o.esp.scale.set(1, 0.18 + (sirve ? 0.12 : 0.04), 1); o.esp.visible = o.n > 0.02;
+          o.raya.visible = Boolean(juego?.linea); o.raya.position.y = 0.05 + (juego?.linea ?? 0) * H;
+          if (hecho > 1 && Math.random() < 0.5 && juego.abierto) cae.suelta(x, Y + H, -0.3, 3, 1.6);
+          f.g.position.set(x, 0, 1.15); f.g.scale.setScalar(0.92); f.g.rotation.set(0, 0, sirve ? Math.sin(t * 22 + i) * 0.03 : 0);
+          const v2 = juego?.vale[id];
+          etiqueta(id, `${f.nombre}${juego && juego.suma[id] !== null ? ` ${juego.suma[id]}` : ''}`, donde.set(x, Y + H + 0.22 - f.g.userData.alto * 0.92, -0.45), { color: f.color, clase: hecho > 1 ? 'mal' : v2 > 85 ? 'gana' : '' });
+          if (hecho !== undefined) etiqueta(`n${id}`, hecho > 1 ? '¡Splash!' : v2 > 93 ? '¡Clavada!' : `+${v2}`, donde.set(x, Y + H + 0.62, -0.45), { clase: v2 > 35 ? 'nota' : 'nota mal' });
+          if (st.resultado?.lista.find((r) => r.id === id)?.puesto === 1) celebra(f.g, t, i);
+        });
+        cae.mueve(dt);
+      },
+    };
+  },
+
+  patata(k) {
+    const { T, grupo, ids, gente, etiqueta, donde } = k;
+    const n = ids.length; const r = Math.max(2.3, n * 0.4); const w = (r + 1.3) * 2;
+    const esc = escenarios.patata({ ...k, w: Math.max(9, w) });
+    const chase = tarima(k, r + 1.1, r * 0.62 + 1.2, 0.2, 'terciopelo', '#4a1f6a');
+    // La tableta, con sus almendras y la mecha
+    const tur = pieza(T, (b) => { b.con('yeso', () => b.caja('#d9a860', [0, -0.12, 0], [0.8, 0.24, 0.46])); for (let i = 0; i < 14; i++) b.esf(i % 2 ? '#f6e3bd' : '#b9793a', [Math.sin(i * 2.4) * 0.34, 0.12, Math.cos(i * 3.7) * 0.17], [0.07, 0.03, 0.045], [0, i, 0]); b.con('terciopelo', () => b.caja('#b3122a', [0, -0.13, 0], [0.22, 0.26, 0.48])); b.tubo('#e8d6b0', [[0.36, 0.08, 0], [0.5, 0.25, 0], [0.46, 0.42, 0.05]], 0.022, 0.02); });
+    const chispa = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(T), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); chispa.position.set(0.46, 0.45, 0.05); tur.add(chispa); grupo.add(tur);
+    const flash = new T.PointLight('#ff8a3c', 0, 14); grupo.add(flash);
+    const chispas = trozos(k, 260, '#ffc64a', 0.05, { emissive: '#ff8a1e', emissiveIntensity: 2.2 }), humo = trozos(k, 140, '#5b4a4a', 0.17);
+    const hollin = new T.MeshStandardMaterial({ color: '#1c1517', roughness: 0.95 });
+    const sitio = (i) => { const a = n === 1 ? 0 : (i / n) * Math.PI * 2 + Math.PI; return [Math.sin(a) * r, -Math.cos(a) * r * 0.62 + 0.3]; };
+    const cae = ids.map(() => 0); let ultimo = null; let pum = null; const quieto = new T.Vector3(0, 1.9, 0);
+    return {
+      esc, vista: { mira: [0, 1.7, 0.1], dir: [0, 0.4, 1], w: Math.max(9, w), t: r * 0.75 + 4.4 },
+      pinta({ st, juego, now, t, dt }) {
+        chase(t, juego?.quien ? 9 : 3);
+        const q = juego?.quien;
+        if (q) { ultimo = q; const [x, z] = sitio(ids.indexOf(q)); const u = clamp((now - juego.desde) / 280); quieto.set(x, 1.62, z + 0.1); tur.position.lerp(quieto, 1 - Math.exp(-dt * 15)); tur.position.y = quieto.y + Math.sin(u * Math.PI) * 0.7 + Math.sin(t * 30) * 0.02; } else if (!juego) { tur.position.set(Math.sin(t) * 1.2, 1.8 + Math.sin(t * 2) * 0.15, 0.3); }
+        tur.visible = !juego?.pum && (!juego || Boolean(q)); tur.rotation.set(0.35, Math.sin(t * 3) * 0.5, Math.sin(t * 26) * 0.07); chispa.scale.setScalar(0.5 + Math.random() * 0.5);
+        if (tur.visible && Math.random() < 0.5) chispas.suelta(tur.position.x + 0.4, tur.position.y + 0.4, tur.position.z, 1, 1.4);
+        if (juego?.pum && pum !== juego.pum) { pum = juego.pum; const [x, z] = sitio(ids.indexOf(pum)); this.tiembla = 1.3; chispas.suelta(x, 1.2, z, 140, 7); humo.suelta(x, 1, z, 90, 3.6); flash.position.set(x, 2, z + 0.8); flash.intensity = 13; } if (!juego?.pum) pum = null;
+        flash.intensity = Math.max(0, flash.intensity - dt * 20); this.tiembla = Math.max(0, (this.tiembla ?? 0) - dt * 1.7);
+        ids.forEach((id, i) => {
+          const f = gente.get(id); const [x, z] = sitio(i); const fuera = juego?.fuera.includes(id); const tiene = q === id; cae[i] += ((fuera ? 1 : 0) - cae[i]) * (1 - Math.exp(-dt * 6));
+          f.g.position.set(x, tiene ? Math.abs(Math.sin(t * 16)) * 0.12 : Math.sin(clamp(cae[i]) * Math.PI) * 1.4, z); f.g.scale.setScalar(1 - cae[i] * 0.12); f.g.rotation.set(0, 0, tiene ? Math.sin(t * 40) * 0.08 : cae[i] * 1.45 * (i % 2 ? 1 : -1));
+          const { cabeza, cuerpo, piel } = f.g.userData; [cabeza.material, cuerpo.material] = fuera ? [piel[0], hollin] : piel;
+          etiqueta(id, f.nombre, donde.set(x, fuera ? 0.62 : tiene ? 2.0 : 1.42, z), { color: f.color, clase: fuera ? 'fuera' : tiene ? 'mal' : '' });
+          if (st.resultado?.lista.find((e) => e.id === id)?.puesto === 1) celebra(f.g, t, i);
+        });
+        chispas.mueve(dt); humo.mueve(dt); void ultimo;
+      },
+      quita() { for (const { g } of gente.values()) [g.userData.cabeza.material, g.userData.cuerpo.material] = g.userData.piel; },
+    };
+  },
+
+  votos(k) {
+    const { T, grupo, ids, gente, etiqueta, donde } = k;
+    const sitios = filas(ids.length); const w = Math.max(9, ids.length * 1.35 + 1.2);
+    const esc = escenarios.votos({ ...k, w }); const chase = tarima(k, w / 2 + 0.3, 2.6, 0.2, 'marmol', '#d9cfc0');
+    const pies = ids.map((_, i) => { const m = new T.Mesh(new T.CylinderGeometry(0.52, 0.58, 1, 40), lacquer(T, '#8f1326')); m.castShadow = m.receiveShadow = true; m.position.set(sitios[i][0], 0, 0.75); grupo.add(m); return m; });
+    const sube = ids.map(() => 0); const foco = new T.PointLight('#ffe08a', 0, 7); grupo.add(foco);
+    return {
+      esc, vista: { mira: [0, 2.1, 0], dir: [0, 0.16, 1], w: w + 0.2, t: 6.3 },
+      pinta({ st, juego, t, dt }) {
+        chase(t, juego?.gana ? 9 : 3);
+        const cuantos = {}; for (const a of Object.values(juego?.votos ?? {})) cuantos[a] = (cuantos[a] ?? 0) + 1;
+        const max = Math.max(1, ...Object.values(cuantos)); let luz = 0;
+        ids.forEach((id, i) => {
+          const f = gente.get(id); const [x] = sitios[i]; const n = cuantos[id] ?? 0; const gana = juego?.gana?.includes(id) && st.fase !== 'resultado';
+          sube[i] += ((juego?.gana && st.fase !== 'resultado' ? (n / max) * 1.35 : 0) - sube[i]) * (1 - Math.exp(-dt * 4)); const h = Math.max(0.02, sube[i]); pies[i].scale.y = h; pies[i].position.y = h / 2 - 0.01;
+          f.g.position.set(x, h, 0.75); f.g.scale.setScalar(1.05); f.g.rotation.set(0, 0, gana ? Math.sin(t * 18) * 0.1 : 0); if (gana) { foco.position.set(x, h + 2.6, 2.2); luz = 3; }
+          const ha = juego?.abierto && juego.han.includes(id);
+          etiqueta(id, `${f.nombre}${ha ? ' ✓' : juego && juego.suma[id] !== null && st.fase !== 'resultado' ? ` ${juego.suma[id]}` : ''}`, donde.set(x, h + 1.5, 0.75), { color: f.color, clase: gana ? 'mal' : ha ? 'gana' : '' });
+          if (n && st.fase !== 'resultado') etiqueta(`n${id}`, String(n), donde.set(x, h + 1.95, 0.75), { clase: gana ? 'numero mal' : 'numero' });
+          if (st.resultado?.lista.find((r) => r.id === id)?.puesto === 1) celebra(f.g, t, i);
+        });
+        foco.intensity += (luz - foco.intensity) * (1 - Math.exp(-dt * 6));
+      },
+    };
+  },
+
+  trola(k) {
+    const { T, grupo, ids, gente, etiqueta, donde } = k;
+    const n = ids.length; const w = Math.max(11, n * 1.2 + 2.4); const esc = escenarios.trola({ ...k, w });
+    // Dos trampillas: verdad a la izquierda, trola a la derecha. La que falla se abre.
+    const lado = w / 2 - 0.35; const COL = ['#2f9a4a', '#c4182a'];
+    grupo.add(pieza(T, (b) => { b.con('terciopelo', () => { b.caja('#3a0812', [0, -0.52, 2.45], [w + 0.4, 0.5, 0.2]); b.caja('#3a0812', [0, -0.52, 0.15], [0.3, 0.52, 4.6]); for (const s of [-1, 1]) b.caja('#3a0812', [s * (w / 2 + 0.1), -0.52, 0.15], [0.2, 0.52, 4.6]); }); b.losa('#0a0205', [0, -0.545, 0.1], [w, 0.01, 4.5]); }));
+    const suelos = [0, 1].map((i) => { const map = letra(T, 1024, 768, (x) => { x.fillStyle = COL[i]; x.fillRect(0, 0, 1024, 768); x.fillStyle = 'rgba(255,255,255,.1)'; for (let j = 0; j < 12; j += 2) x.fillRect(j * 86, 0, 86, 768); x.strokeStyle = '#ffe08a'; x.lineWidth = 26; x.strokeRect(20, 20, 984, 728); x.fillStyle = '#fff6e1'; x.font = '190px Shrikhand, serif'; x.fillText(i ? 'Trola' : 'Verdad', 512, 610, 880); }); const eje = new T.Group(); eje.position.set((i ? 1 : -1) * (lado + 0.2), -0.02, 0.15); const m = new T.Mesh(new T.BoxGeometry(lado, 0.08, 4.4), new T.MeshStandardMaterial({ map, roughness: 0.6 })); m.position.x = (i ? -1 : 1) * lado / 2; m.receiveShadow = m.castShadow = true; eje.add(m); grupo.add(eje); return { eje, m, abre: 0 }; });
+    const pos = ids.map((_, i) => ({ x: ((i - (n - 1) / 2) * Math.min(1.25, (w - 2) / n)), z: 1.3, y: 0, v: 0 })); let ronda = 0; let cerrada = 0;
+    return {
+      esc, vista: { mira: [0, 1.95, 0], dir: [0, 0.3, 1], w: w + 0.3, t: 6.3 },
+      pinta({ st, juego, t, dt }) {
+        if (juego && juego.ronda !== ronda) { ronda = juego.ronda; cerrada = 0; }
+        const sabe = juego && juego.verdad !== null && st.fase !== 'resultado'; if (sabe) cerrada += dt; const mala = sabe ? (juego.verdad ? 1 : 0) : -1;
+        suelos.forEach((s, i) => { s.abre += ((i === mala && cerrada > 1.15 && cerrada < 3 ? 1 : 0) - s.abre) * (1 - Math.exp(-dt * (i === mala ? 11 : 6))); s.eje.rotation.z = (i ? 1 : -1) * s.abre * 1.45; s.m.material.emissive ??= new T.Color(); s.m.material.emissive.set(sabe && i !== mala ? '#2f6a2a' : '#000000'); });
+        const van = [[], []]; if (sabe) for (const id of ids) if (juego.dicho?.[id] !== undefined) van[juego.dicho[id] ? 0 : 1].push(id);
+        ids.forEach((id, i) => {
+          const f = gente.get(id); const p = pos[i]; let mx = (i - (n - 1) / 2) * Math.min(1.25, (w - 2) / n), mz = 1.3; let bien = null;
+          if (sabe && juego.dicho?.[id] !== undefined) { const l = juego.dicho[id] ? 0 : 1; const g = van[l]; const k2 = g.indexOf(id); const pf = Math.ceil(g.length / 2) || 1; const fila = Math.floor(k2 / pf); const hay = fila ? g.length - pf : Math.min(pf, g.length); mx = (l ? 1 : -1) * (lado / 2 + 0.2) + (k2 % pf - (hay - 1) / 2) * Math.min(1.05, (lado - 0.6) / hay); mz = -0.6 + fila * 1.25; bien = l !== mala; }
+          p.x += (mx - p.x) * (1 - Math.exp(-dt * 7)); p.z += (mz - p.z) * (1 - Math.exp(-dt * 7));
+          if (bien === false && cerrada > 1.2 && cerrada < 3) { p.v -= dt * 14; p.y += p.v * dt; } else if (p.y < -0.05) { p.y = cerrada ? -9 : 2.4; p.v = 0; if (!sabe) p.y = 1.6; } else { p.y = Math.max(0, p.y - dt * 5); p.v = 0; }
+          f.g.visible = p.y > -4; f.g.position.set(p.x, p.y + (Math.abs(mx - p.x) > 0.15 ? Math.abs(Math.sin(t * 14)) * 0.16 : 0), p.z); f.g.scale.setScalar(1); f.g.rotation.set(0, 0, p.y < -0.1 ? Math.sin(t * 20) * 0.5 : 0);
+          const ha = juego?.abierto && juego.han.includes(id);
+          if (f.g.visible && p.y > -0.4) etiqueta(id, `${f.nombre}${ha ? ' ✓' : ''}`, donde.set(p.x, p.y + 1.42, p.z), { color: f.color, clase: bien === false ? 'mal' : bien || ha ? 'gana' : '' });
+          if (st.resultado?.lista.find((r) => r.id === id)?.puesto === 1) celebra(f.g, t, i);
+        });
+      },
+      quita() { for (const { g } of gente.values()) g.visible = true; },
+    };
+  },
+
+  topos(k) {
+    const { T, grupo, ids, gente, etiqueta, donde } = k;
+    const sitios = filas(ids.length, 1.3); const w = Math.max(9.4, ids.length * 1.3 + 1);
+    const esc = escenarios.topos({ ...k, w }); const chase = tarima(k, w / 2 + 0.3, 3.1, 0, 'tablas', '#b08a5e');
+    // Doce cubas en tres gradas; por ellas asoman las uvas.
+    const cuba = (i) => [((i % 4) - 1.5) * 1.95, 1.0 + (2 - Math.floor(i / 4)) * 0.78, -0.35 - (2 - Math.floor(i / 4)) * 0.72];
+    grupo.add(pieza(T, (b) => { b.con('madera', () => { for (let f = 0; f < 3; f++) { const [, y, z] = cuba(f * 4); b.caja('#7a4a2a', [0, 0, z], [8.2, y - 0.45, 0.86]); } for (let i = 0; i < 12; i++) { const [x, y, z] = cuba(i); b.torno('#a8683a', [x, y - 0.5, z], [[0, 0], [0.46, 0], [0.56, 0.25], [0.52, 0.5], [0.46, 0.5], [0.46, 0.36], [0, 0.36]], { n: 26 }); } }); for (let i = 0; i < 12; i++) { const [x, y, z] = cuba(i); for (const h of [-0.38, -0.12]) b.toro('#4a4248', [x, y + h, z], [0.545, 0.02], [Math.PI / 2, 0, 0]); } }));
+    const cosas = Array.from({ length: 12 }, (_, i) => { const [x, y, z] = cuba(i); const g = new T.Group(); g.position.set(x, y, z); const u = racimo(T, '#8fbf2e'), o = racimo(T, '#f2b81f'), c = pieza(T, (b) => { for (let j = 0; j < 6; j++) b.esf('#2a2226', [Math.sin(j * 2.1) * 0.14, Math.cos(j * 1.7) * 0.12, Math.cos(j * 2.1) * 0.12], [0.2, 0.17, 0.18], [j, j, 0]); }); for (const m of [u, o, c]) { m.scale.setScalar(1.5); g.add(m); } grupo.add(g); return { g, m: { uva: u, oro: o, carbon: c }, y }; });
+    const bota = ids.map(() => 0), antes = ids.map(() => null); const pulpa = trozos(k, 200, '#a6cc38', 0.06);
+    return {
+      esc, vista: { mira: [0, 1.95, -0.2], dir: [0, 0.3, 1], w: w + 0.2, t: 6 },
+      pinta({ st, juego, ms, t, dt }) {
+        chase(t, 4);
+        cosas.forEach((o, en) => {
+          const c = juego?.cosas.find((q) => q.en === en && ms > q.t - 80 && ms < q.t + q.dura + 160); const muestra2 = !juego && Math.sin(t * 2 + en * 1.9) > 0.5;
+          o.g.visible = Boolean(c) || muestra2; if (!o.g.visible) return; const que = c?.que ?? (en % 5 ? 'uva' : 'oro'); for (const [q, m] of Object.entries(o.m)) m.visible = q === que;
+          const a = c ? Math.min(clamp((ms - c.t + 80) / 160), clamp((c.t + c.dura + 160 - ms) / 160)) : clamp((Math.sin(t * 2 + en * 1.9) - 0.5) * 4); o.g.position.y = o.y - 0.5 + a * 0.85; o.g.rotation.y = t * (que === 'oro' ? 5 : 1.5) + en;
+        });
+        ids.forEach((id, i) => {
+          const f = gente.get(id); const [x] = sitios[i]; const u = juego?.ultima[id]; if (u && u.k !== antes[i]) { antes[i] = u.k; bota[i] = 1; const c = juego.cosas[u.k]; if (c.que !== 'carbon') { const [cx, cy, cz] = cuba(c.en); pulpa.suelta(cx, cy + 0.5, cz + 0.2, 6, 3); } } bota[i] = Math.max(0, bota[i] - dt * 3.4);
+          f.g.position.set(x, Math.sin(bota[i] * Math.PI) * 0.35, 1.9); f.g.scale.setScalar(0.92); f.g.rotation.set(0, 0, u?.que === 'carbon' ? Math.sin(bota[i] * 24) * 0.25 : 0);
+          etiqueta(id, `${f.nombre}${juego ? ` ${juego.suma[id] ?? 0}` : ''}`, donde.set(x, 1.3, 1.9), { color: f.color, clase: bota[i] && u?.que === 'carbon' ? 'mal' : bota[i] ? 'gana' : '' });
+          if (st.resultado?.lista.find((r) => r.id === id)?.puesto === 1) celebra(f.g, t, i);
+        });
+        pulpa.mueve(dt);
+      },
+    };
+  },
 };

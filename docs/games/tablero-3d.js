@@ -4,12 +4,14 @@ import { baila, estelas, ficha, quieta } from '../ficha-3d.js';
 import { botella, campana, copa, dado, letra, muestra, olvidarPiezas } from '../piezas.js';
 import { createRenderer, forgetSkins, glowTexture, lacquer, lights, loadThree, metal, studio } from '../tres.js';
 import { tren as crearTren } from './mapa-figuras.js';
+import { ZONAS } from './tablero-datos.js';
 import { escenarios } from './tablero-escenarios.js';
 import { ARTE, cargarArte, precargar } from './mapa-material.js';
 import { crearMundo } from './mapa-mundo.js';
 import { ARENAS } from './tablero-juegos-3d.js';
 
 const TALLA = 0.62; // de las fichas en el tablero
+const FIN = ZONAS.length * 10 - 1; // la casilla de la meta
 const clamp = (t) => Math.min(1, Math.max(0, t));
 const suave = (t) => t * t * (3 - 2 * t);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -237,8 +239,8 @@ export async function crearEscena(lienzo, capa) {
       etiqueta(id, f.nombre, donde.copy(f.g.position).setY(f.g.position.y + (n > 5 && !fila ? 1.75 : 1.4)), { color: f.color });
     });
     if (n) { mira.set(-8 + Math.sin(t * 0.12) * 0.4, 1.05, 8.6); enfoca(mira, [Math.sin(t * 0.12) * 0.16 + 0.05, 0.26, 1], porFila * 1.55 + (n > 5 ? 3.8 : 3), n > 5 ? 5.4 : 4.6, dt, panel); }
-    else { mira.set(0, 1.2, 0); enfoca(mira, [Math.sin(t * 0.1) * 0.3, 0.62, 1], 34, 19, dt, panel); }
-    return { ancho: n ? 12 : 20, noche: 0.05 };
+    else { mira.set(7, 1.2, 0.6); enfoca(mira, [Math.sin(t * 0.1) * 0.3, 0.62, 1], 48, 21, dt, panel); }
+    return { ancho: n ? 12 : 27, noche: 0.05 };
   }
 
   function pintaFinal(st, t, dt, panel, ids) {
@@ -267,12 +269,12 @@ export async function crearEscena(lienzo, capa) {
   // La avioneta que presenta el viaje: de la meta a la salida.
   function pintaIntro(st, now, t, dt, panel) {
     const total = 15_000, k = clamp(1 - (st.hasta - now) / total);
-    if (k < 0.16) { mira.set(0, 1.4, -0.5); enfoca(mira, [-0.25, 0.62, 1], 34, 19, dt, panel); return { ancho: 20, noche: 0.1 }; }
-    const s = 59 + (st.desde - 59) * suave(clamp((k - 0.18) / 0.72));
+    if (k < 0.16) { mira.set(7, 1.4, 0.4); enfoca(mira, [-0.2, 0.62, 1], 48, 21, dt, panel); return { ancho: 27, noche: 0.1 }; }
+    const s = FIN + (st.desde - FIN) * suave(clamp((k - 0.18) / 0.72));
     const [x, y, z] = mundo.camino.punto(s);
     mira.set(x, y + 1.1, z - 0.9);
     enfoca(mira, [0.22, 0.46, 1], 11.5, 6.8, dt, panel, 3.2);
-    return { ancho: 13, noche: clamp(s / 59) * 0.9 };
+    return { ancho: 13, noche: clamp(s / FIN) * 0.9 };
   }
 
   // Todo el grupo a la vista: del último al primero.
@@ -281,7 +283,7 @@ export async function crearEscena(lienzo, capa) {
     for (const p of pos.map(casilla)) { a = a.map((x, i) => Math.min(x, p[i])); b = b.map((x, i) => Math.max(x, p[i])); }
     const w = Math.max(15, b[0] - a[0] + 9), h = Math.max(8.6, (b[1] - a[1]) + (b[2] - a[2]) * 0.55 + 6.5);
     mira.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.6, (a[2] + b[2]) / 2 - 0.9);
-    enfoca(mira, [Math.sin(t * 0.16) * 0.14, 0.56, 1], w, h, dt, panel); op.ancho = Math.max(12, Math.min(20, w * 0.62));
+    enfoca(mira, [Math.sin(t * 0.16) * 0.14, 0.56, 1], w, h, dt, panel); op.ancho = Math.max(12, Math.min(27, w * 0.62));
   }
 
   function pintaMapa(st, now, dt, panel) {
@@ -293,7 +295,7 @@ export async function crearEscena(lienzo, capa) {
     if (!final) { mundo.deco.despeja(false); podio?.removeFromParent(); podio = null; }
     for (const [i, m] of colgadas.entries()) m.rotation.z = Math.sin(t * 2.6 + i) * 0.2;
     // El viaje empieza al atardecer y se hace de noche según se acerca la meta.
-    const lejos = st.j ? Math.max(0, ...Object.values(st.j).map((x) => x.pos)) / 59 : 0;
+    const lejos = st.j ? Math.max(0, ...Object.values(st.j).map((x) => x.pos)) / FIN : 0;
     mundo.deco.casa.userData.esfera.userData.pon(final ? 12 : 11 + lejos * 0.98);
     let op;
     if (!turno) { dados?.piezas.forEach((d) => d.removeFromParent()); dados = null; }
@@ -307,7 +309,7 @@ export async function crearEscena(lienzo, capa) {
       for (const id of ids) { const x = st.j[id]; if (x && id !== turno?.id) sitios.set(x.pos, [...(sitios.get(x.pos) ?? []), id]); }
       const cambio = turno?.avisos.find((a) => a.otros);
       for (const [pos, lista] of sitios) lista.forEach((id, i) => {
-        const f = gente.get(id); const [dx, dz] = hueco(i, lista.length); const [x, y, z] = casilla(pos); const r = pos === 0 || pos === 59 ? 1.15 : 0.8;
+        const f = gente.get(id); const [dx, dz] = hueco(i, lista.length); const [x, y, z] = casilla(pos); const r = pos === 0 || pos === FIN ? 1.15 : 0.8;
         if (cambio?.otros[id] !== undefined && ms > cambio.t + VIAJE.meme[0]) { f.g.position.copy(tramo(pos, cambio.otros[id], suave(clamp((ms - cambio.t - VIAJE.meme[0]) / VIAJE.meme[1])), cambio.aire ? 2.4 + i * 0.7 : 0.4, Boolean(cambio.aire))); return; }
         lleva(f, x + dx * r, y + ALTO, z + dz * r, dt);
       });
@@ -339,7 +341,7 @@ export async function crearEscena(lienzo, capa) {
         const { x, y, z } = f.g.position;
         if (av?.otros && Object.keys(av.otros).length > 1 && pasa > 1700) grupo(st, t, dt, panel, op, Object.entries(av.otros).flatMap(([o, p]) => [st.j[o]?.pos ?? p, p]).concat(turno.desde, av.a)); // se mueve mucha gente: plano general
         else if (deco) { deco.getWorldPosition(v); mira.set((x + v.x) / 2, Math.min(y, v.y) + 1.15, (Math.min(z, v.z) + z) / 2 - 0.2); enfoca(mira, [(v.x - x) * 0.05, 0.34, 1], 7.4, 4.7 + Math.abs(v.z - z) * 0.25, dt, panel, 3.4); }
-        else if (av?.tipo === 'zona' && pasa < 2300) { const [zx, zy, zz] = mundo.camino.punto(Math.min(59, sitio.a + 4)); mira.set(zx, zy + 1.3, zz - 0.8); enfoca(mira, [0, 0.42, 1], 14.5, 8.2, dt, panel, 2.8); }
+        else if (av?.tipo === 'zona' && pasa < 2300) { const [zx, zy, zz] = mundo.camino.punto(Math.min(FIN, sitio.a + 4)); mira.set(zx, zy + 1.3, zz - 0.8); enfoca(mira, [0, 0.42, 1], 14.5, 8.2, dt, panel, 2.8); }
         else if (av?.tipo === 'llega') { mira.set(x, y + 1.9, z - 1.4); enfoca(mira, [0.1, 0.24, 1], 9.6, 7, dt, panel, 2.6); op.fuegos = true; op.noche = 1; }
         else { mira.set(x + 0.3, y + 0.75, z - 0.35); enfoca(mira, [Math.sin(t * 0.3) * 0.06, 0.52, 1], 8.6, 5.3, dt, panel, 3.6); }
 
@@ -350,11 +352,17 @@ export async function crearEscena(lienzo, capa) {
         }
         op.salta = av?.tipo === 'meme' && pasa < 3000 ? av.en : null;
         op.apagon = av?.en === 'apagon' && pasa > 500 && pasa < 3000;
+      } else if (st.fase === 'reto' && gente.get(st.reto.id) && st.j[st.reto.id]) {
+        // El reto: primer plano de quien lo hace, con sitio arriba para el cartel.
+        const f = gente.get(st.reto.id); const { x, y, z } = f.g.position;
+        if (['hace', 'bien'].includes(st.reto.estado)) { baila(f.g, t); estela.suelta(f.estela, f.g.position, dt, 0.09); }
+        etiqueta('turno', f.nombre, v.copy(f.g.position).setY(y + 0.92 + f.g.userData.alto * TALLA), { color: f.color, clase: 'turno' });
+        mira.set(x, y + 1.75, z - 0.35); enfoca(mira, [Math.sin(t * 0.3) * 0.12, 0.3, 1], 7.6, 4.9, dt, panel, 3);
       } else {
         grupo(st, t, dt, panel, op, ids.map((id) => st.j[id]?.pos).filter((p) => p !== undefined));
       }
     }
-    if (!subidos) { const [x, , z] = [12.7, 0, 8.35]; tren.position.set(x, mundo.camino.suelo(x, z) + 0.02, z); tren.rotation.y = 0.35; }
+    if (!subidos) { const [x, , z] = [22.0, 0, 3.0]; tren.position.set(x, mundo.camino.suelo(x, z) + 0.02, z); tren.rotation.y = 0.04; }
     estela.mueve(dt);
     mundo.tick(t, dt, { centro: cam.mira.toArray(), ...op });
     mide('mapa'); sombras(); renderer.render(mundo.s, camara);

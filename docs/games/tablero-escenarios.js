@@ -6,6 +6,7 @@ import { pieza } from './mapa-molde.js';
 import { crearCielo } from './mapa-terreno.js';
 import * as C from './mapa-catalunya.js';
 import * as F from './mapa-figuras.js';
+import * as M from './mapa-festa.js';
 
 const { pinonero } = F;
 const SUELO = -0.55;
@@ -78,6 +79,42 @@ const huevo = (T) => pieza(T, (b) => { b.con('liso', () => { b.torno('#f0dcc0', 
 const velas = (b, x, y, z) => { b.cil('#c79a3a', [x, y, z], [0.05, 0.08, 0.05]); b.cil('#f6efe0', [x, y + 0.05, z], [0.03, 0.03, 0.32]); b.esf('#ffb84a', [x, y + 0.45, z], [0.03, 0.07, 0.03], null, true); };
 
 export const escenarios = {
+  /* La noche de barraques, con la barra abierta */
+  cana(k) {
+    const { T, w } = k; const o = taller(k); o.cielo(1); o.suelo('tierra', '#7a5c40');
+    o.fijo((b) => {
+      C.montserrat(b, 6, SUELO - 0.6, -27, 3.4); b.con('cesped', () => { for (let i = 0; i < 9; i++) b.esf(i % 2 ? '#3f5230' : '#4a5f38', [(i - 4) * 7.5, SUELO - 1.4, -17 - (i % 3) * 1.5], [7, 3.2 + (i % 3) * 0.7, 3]); });
+      C.masia(b, -w / 2 - 2.4, SUELO, -6.4, { s: 1.7, giro: 0.35, muro: 'yeso', color: '#dcc49a', hoja: '#a83a3a' }); C.masia(b, w / 2 + 2.6, SUELO, -6.6, { s: 1.7, giro: -0.35 }); for (const x of [-w / 2 - 0.4, w / 2 + 0.4]) F.farola(b, x, SUELO, -2.6, 1.5);
+      M.taula(b, -w / 2 - 1.3, SUELO, -0.4, 2.6, 1.2); M.taula(b, w / 2 + 1.3, SUELO, -0.4, 2.6, -1.2);
+    });
+    o.pon(M.escenario(T), 0, SUELO, -6.2, 0, 1.75); o.pon(M.gegants(T), -w / 2 + 0.6, SUELO, -4.3, 0.2, 1.35); o.pon(M.barra(T), w / 2 - 0.9, SUELO, -4.6, -0.25, 1.5); o.pon(F.publico(T, 16, 5.4, 1.1), 0, SUELO, -4.2, Math.PI, 1.25);
+    const col = ['#ff5a4a', '#ffd24a', '#a6f04a', '#5ac0ff']; o.ristra([-w / 2 - 2, 5, -3.4], [0, 4.9, -3.2], 24, 0.8, col); o.ristra([0, 4.9, -3.2], [w / 2 + 2, 5, -3.4], 24, 0.8, col);
+    o.foco('#ffb35c', -4.4, 3, -1.8, 1.9); o.foco('#ffb35c', 4.4, 3, -1.8, 1.9);
+    return { ...o, aire: 0.3, niebla: ['#2c1838', 18, 66], luz: ['#ffe2c0', 0.85] };
+  },
+  /* La Fira de noche */
+  patata(k) {
+    const { T, w } = k; const o = taller(k); o.cielo(1); o.suelo('panot', '#7d7388'); const q = w / 2;
+    o.pon(M.noria(T), -q - 0.2, SUELO, -6.8, 0.15, 1.75); o.pon(M.tunel(T), 0.6, SUELO, -6.4, 0, 1.75); o.pon(M.russa(T), q + 1.6, SUELO, -7.6, -0.2, 1.6); o.pon(M.cotxes(T), q + 0.6, SUELO, -3.2, -0.3, 1.0); o.pon(F.publico(T, 14, 4, 1), -2.6, SUELO, -4.6, 0.1, 1.3);
+    o.fijo((b) => { for (const x of [-q - 1.2, -1.6, 3.0]) F.farola(b, x, SUELO, -4.0, 1.6, '#7a2fc4'); });
+    const col = ['#ff5fb7', '#ffe14d', '#6fe0ff', '#a6f04a']; o.ristra([-q - 2, 5.2, -3.8], [0, 5, -3.6], 26, 0.9, col); o.ristra([0, 5, -3.6], [q + 2, 5.2, -3.8], 26, 0.9, col);
+    o.foco('#ff8ad0', -4.4, 3, -2.4, 1.8); o.foco('#8ab8ff', 4.4, 3, -2.4, 1.8);
+    return { ...o, aire: 0.28, niebla: ['#241246', 18, 66], luz: ['#ffe2f0', 0.85] };
+  },
+  /* Plató de concurso */
+  votos: (k) => escenarios.rifa({ ...k, titulo: [['¿Quién es', 0.8, '#7a1022'], ['más probable?', 1.1]] }),
+  trola: (k) => escenarios.rifa({ ...k, titulo: [['¿Verdad', 1], ['o trola?', 1, '#7a1022']] }),
+  /* La viña, en plena verema */
+  topos(k) {
+    const { T, w } = k; const o = taller(k); o.cielo(0.18); o.suelo('tierra', '#86623f', 36);
+    o.fijo((b) => {
+      C.montserrat(b, -7, SUELO - 0.6, -28, 3.6); b.con('cesped', () => { for (let i = 0; i < 9; i++) b.esf(i % 2 ? '#6f8c3c' : '#5f7a36', [(i - 4) * 7.5, SUELO - 1.5, -18 - (i % 3) * 1.5], [7, 3.0 + (i % 3) * 0.7, 3]); });
+      C.masia(b, w / 2 + 2.0, SUELO, -7.2, { s: 1.9, giro: -0.3 }); F.arbol(b, -w / 2 - 2.2, SUELO, -6.4, 1.9); F.olivo(b, w / 2 + 1.0, SUELO, -3.2, 1.7);
+      for (let f = 0; f < 6; f++) for (let i = 0; i < 30; i++) b.hojas('arbol', [(i - 14.5) * 1.05 + (f % 2) * 0.4, SUELO + 0.4, -5.2 - f * 1.6], [1.05, 0.85], [0, Math.sin(i * 7 + f) * 0.4, 0], { color: i % 3 ? '#b9d268' : '#d8c25a' });
+    });
+    o.pon(F.abuela(T, ['Aquestes', 'per mi!']), -w / 2 - 0.2, SUELO, -2.4, 0.3, 1.6);
+    return { ...o, aire: 0.5, niebla: ['#c98a8a', 40, 120], luz: ['#ffe0b4', 1.25] };
+  },
   /* La plaza de las campanadas */
   uvas(k) {
     const { T, w } = k; const o = taller(k); o.cielo(1); o.suelo('panot', '#8b8072');
@@ -182,8 +219,8 @@ export const escenarios = {
       // Billetes por el suelo: todo a reinvertir
       for (let i = 0; i < 26; i++) { const a = i * 2.4; b.losa(['#cfe0b4', '#e9d9a8', '#e8c4b4'][i % 3], [Math.cos(a) * (w / 2 + 0.7 + (i % 4) * 0.4), SUELO + 0.01, 0.3 + Math.sin(a) * 2.2], [0.46, 0.008, 0.24], [0, a, 0]); }
     });
-    o.pon(F.cartel(T, 5.0, 1.15, [['LA GROSSA', 1.15], ["de Cap d'Any", 0.75, '#7a1022']], { fondo: '#ffe9a8', tinta: '#b3122a', borde: '#c79a3a', brilla: 0.2 }), 0, 4.3, -3.2);
-    o.alzado(F.presentadora(T), -w / 2 + 0.2, -3.0, 0.3, 1.6, 1.1); o.alzado(F.estoncs(T), w / 2 - 0.35, -3.2, -0.1, 1.3, 1.0, 4.4);
+    o.pon(F.cartel(T, 5.0, 1.15, k.titulo ?? [['LA GROSSA', 1.15], ["de Cap d'Any", 0.75, '#7a1022']], { fondo: '#ffe9a8', tinta: '#b3122a', borde: '#c79a3a', brilla: 0.2 }), 0, 4.3, -3.2);
+    o.alzado(F.presentadora(T), -w / 2 + 0.2, -3.0, 0.3, 1.6, 1.1); if (k.titulo) o.alzado(F.cunado(T), w / 2 - 0.3, -3.0, -0.3, 1.5, 1.1); else o.alzado(F.estoncs(T), w / 2 - 0.35, -3.2, -0.1, 1.3, 1.0, 4.4);
     o.foco('#ffd08a', -4, 4, 0.5, 2, 14); o.foco('#ffd08a', 4, 4, 0.5, 2, 14);
     return { ...o, aire: 0.4, interior: true, niebla: ['#2a070e', 20, 46], luz: ['#fff0d0', 0.8] };
   },

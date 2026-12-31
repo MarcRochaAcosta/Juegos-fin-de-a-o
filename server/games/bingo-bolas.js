@@ -157,4 +157,12 @@ export const retos = [
   'Diez segundos de «Paquito el Chocolatero». Con los brazos. Quien no baile, bebe.',
   'Quien lleve algo rojo a la vista elige a alguien: o baila, o bebe.',
   'Quien peor cante bebe un trago para afinar y canta en voz alta la siguiente bola.',
+  'Yo nunca he llorado en el lavabo de una discoteca. Quien sí, un trago y cero explicaciones.',
+  'Todo el mundo a contar hasta doce, uno por número. Si dos hablan a la vez, beben los dos.',
+  'Duelo de miradas entre las dos personas que más han marcado. Quien se ría, dos tragos.',
+  'Brindis cruzado: bebe con el brazo enganchado al de quien tengas a la derecha. Un trago.',
+  'La última persona en tocarse la nariz bebe. Sí, ya. Venga. Demasiado tarde.',
+  'Di «Setze jutges d’un jutjat mengen fetge». Quien se trabe, un trago. Empieza quien reparte.',
+  'Quien haya mirado el móvil para algo que no sea el bingo, un trago. Que os hemos visto.',
+  'Cadena de memes: cada persona dice uno sin repetir. Quien se quede en blanco, dos tragos.',
 ];
