@@ -52,6 +52,10 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 
 Edita `server/games/headbanz-personajes.js`: una línea por personaje, `['Nombre', 'Quién es']`.
 
+### Cambiar las preguntas de salseo
+
+Las de «¿Quién es más probable?» están en `server/games/tablero-preguntas.js` y los retos de La Ruta en `RETOS`, en `server/games/tablero-mapa.js`. `{A}` se cambia por el nombre de alguien de la sala.
+
 ### Cambiar las bolas del bingo
 
 Edita `server/games/bingo-bolas.js`: una línea por bola, `['emoji', 'Texto', 'Chascarrillo']`. Hay dos listas (personajes y memes), las bolas especiales (`veces`: cuántas hay de cada una) y los retos. El efecto de cada especial está en `EFECTOS`, en `server/games/bingo.js`, y el sonido de cada emoji en `docs/sonido-bolas.js`.

@@ -178,3 +178,17 @@ test('cantar línea con el bombo girando lo para, y la bola no sale', (t) => {
   assert.equal(view(a).drawn.length, before);
   assert.equal(view(a).news.kind, 'line');
 });
+
+test('nadie se queda congelado para siempre, aunque haya un cambiazo por medio', (t) => {
+  const { guests, view, draw, screen, act, host } = setup(t, 'Ana', 'Bea', 'Pol');
+  let juntos = 0; let hielo = false;
+  for (let k = 0; k < 3000 && juntos < 3; k++) {
+    if (!screen().left) host({ type: 'newGame' });
+    draw();
+    const { news } = screen();
+    if (news.cual === 'hielo') hielo = guests.some((p) => view(p).card.helado);
+    if (news.cual === 'cambiazo' && hielo) juntos += 1;
+    for (const p of guests) view(p).card.cells.forEach((x, q) => { if (view(p).card.marks.length < 6 && screen().drawn.some((d) => d.text === x.text)) act(p, { type: 'mark', cell: q }); });
+    if (k % 12 === 0) { t.mock.timers.tick(HIELO_MS); hielo = false; assert.ok(guests.every((p) => !view(p).card.helado)); }
+  }
+});

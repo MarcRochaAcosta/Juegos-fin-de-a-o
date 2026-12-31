@@ -4,7 +4,7 @@ import { Room } from '../room.js';
 import tablero, { RITMOS, T } from './tablero.js';
 import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, RETOS, RULETA, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
-import { PROBABLES, TROLAS } from './tablero-preguntas.js';
+import { PROBABLES, PROBABLES_DE, TROLAS } from './tablero-preguntas.js';
 import { CASILLAS, JUEGOS_TXT, RULETA as RULETA_TXT, ZONAS } from '../../docs/games/tablero-datos.js';
 
 function setup(t, cuantos) {
@@ -63,6 +63,8 @@ test('el camino, los dados y los memes están bien montados', () => {
   for (const id of MINIJUEGOS.keys()) assert.ok(JUEGOS_TXT[id]?.como, id);
   assert.deepEqual(RULETA_TXT.map((s) => s.id), RULETA.map((s) => s.id));
   assert.equal(new Set(RETOS.map((r) => r.t)).size, RETOS.length);
+  for (const l of [PROBABLES, PROBABLES_DE]) { assert.equal(new Set(l).size, l.length); assert.ok(l.length >= 20 && l.every((q) => /^¿.+\?$/.test(q) && q.length <= 80)); }
+  assert.ok(PROBABLES_DE.every((q) => q.includes('{A}')) && PROBABLES.every((q) => !q.includes('{')));
   assert.ok(RETOS.length >= 16 && RETOS.every((r) => r.s >= 10 && r.s <= 40 && r.t.length <= 100));
   assert.equal(new Set(PROBABLES).size, PROBABLES.length);
   assert.ok(TROLAS.filter((x) => !x.v).length >= 12 && TROLAS.every((x) => typeof x.v === 'boolean' && x.t && x.x));
@@ -335,4 +337,23 @@ test('cuando se mueve más de una persona, el guion lo cuenta y nadie se pierde'
     room.hostAction('tablero', { type: 'volver' });
   }
   assert.ok(vistos.size >= 3, [...vistos].join());
+});
+
+test('las preguntas de salseo llevan nombres de la sala, y a esa persona no se la puede votar', () => {
+  const ids = ['a', 'b', 'c', 'd']; const nombres = { a: 'Ana', b: 'Bea', c: 'Carla', d: 'Dani' };
+  for (let k = 0; k < 40; k++) {
+    const cola = []; let fin = false; let conNombre = 0;
+    const j = MINIJUEGOS.get('votos').crear({ ids, azar: Math.random, nombre: (id) => nombres[id], dentro: () => ids, luego: (_, f) => cola.push(f), acabar: () => { fin = true; } });
+    for (let n = 0; !fin && n < 40; n++) {
+      cola.shift()();
+      const v = j.movil('a'); if (!v.abierto) continue;
+      assert.ok(!v.frase.includes('{'), v.frase);
+      const de = ids.filter((id) => !v.ids.includes(id)); assert.ok(de.length <= 1);
+      if (de.length) { conNombre += 1; assert.ok(v.frase.includes(nombres[de[0]])); j.accion('a', { k: v.ronda, a: de[0] }); assert.equal(j.movil('a').voto, null); }
+      for (const id of ids) j.accion(id, { k: v.ronda, a: v.ids[0] });
+      assert.deepEqual(j.tele().gana, [v.ids[0]]);
+      assert.equal(Object.keys(j.tele().votos).length, 4);
+    }
+    assert.ok(fin); assert.equal(conNombre, 3);
+  }
 });

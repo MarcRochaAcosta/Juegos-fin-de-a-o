@@ -86,7 +86,7 @@ const MANDOS = {
       const nombre = (id) => gente().find((x) => x.id === id)?.name ?? '';
       const mio = j.gana?.includes(gente.yo);
       if (mio) vibra([200, 80, 200]);
-      caja.replaceChildren(h('p', { class: 'muted' }, `Pregunta ${j.ronda} de ${j.rondas}`), h('p', { class: 'tm-frase' }, `¿Quién es más probable que ${j.frase}?`),
+      caja.replaceChildren(h('p', { class: 'muted' }, `Pregunta ${j.ronda} de ${j.rondas}`), h('p', { class: 'tm-frase' }, j.frase),
         j.gana ? h('h2', { class: 'letters' }, mio ? '¡Te ha tocado! Bebe' : j.gana.length ? `Bebe ${juntar(j.gana.map(nombre))}` : 'No ha votado nadie') : personas(gente(), j.ids, (a) => { if (!j.voto) { vibra(18); manda({ k: j.ronda, a }); } }, (id) => (j.voto === id ? 'gold' : j.voto ? 'apagado' : '')),
         h('p', { class: 'tm-orden' }, j.gana ? (j.voto && j.gana.includes(j.voto) ? '+1: piensas como la mayoría' : '') : j.voto ? 'Votado. Esperando a los demás…' : ''));
     } };

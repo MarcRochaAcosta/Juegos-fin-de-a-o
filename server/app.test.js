@@ -204,7 +204,7 @@ test('el vestidor: se guarda lo válido, se ignora lo demás y lo ven todos', as
   const [c, otro] = [await guest('Modas'), await guest('Mirón')];
   await traje(c, (l) => l.cuerpo === 'peon');
   c.send({ t: 'vestir', aspecto: { color: '#FF0000', gorro: 'corona', gafas: '<script>', cuerpo: 'constructor', simbolo: '💣', grito: '  ¡A   tope!  ', foto: 'x', puntos: 9 } });
-  const l = await traje(c, (x) => x.gorro === 'corona');
+  const l = await traje(c, (x) => x.gorro === 'corona' && x.grito === '¡A tope!'); // la corona puede tocar de salida
   assert.equal(l.grito, '¡A tope!');
   assert.deepEqual([l.gafas, l.cuerpo, l.foto, l.puntos], ['nada', 'peon', null, undefined]);
   assert.ok(EMOJIS.includes(l.simbolo));

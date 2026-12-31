@@ -131,8 +131,9 @@ export default {
       },
       hielo() {
         const id = primero(); if (!id || cards.size < 2) return null;
-        const c = cards.get(id); const game = g; c.helado = true;
-        after(HIELO_MS, () => { if (g === game) c.helado = false; });
+        // Va por marca y no por cartón: un cambiazo se lo puede haber llevado otra persona.
+        const hielo = cards.get(id).helado = ++serial;
+        after(HIELO_MS, () => { for (const c of cards.values()) if (c.helado === hielo) c.helado = false; });
         return `${nameOf(id)} no puede marcar ni cantar durante 25 segundos. Por ir ganando.`;
       },
       robin() {
@@ -149,7 +150,15 @@ export default {
       ronda: () => 'Brinda todo el mundo y un trago cada uno. Hasta Marc. Sobre todo Marc.',
       dedo() { const id = alAzar([...cards.keys()]); return `${nameOf(id)} señala a quien quiera y esa persona se bebe dos tragos.`; },
       zurda: () => 'Hasta la próxima bola especial se bebe con la mano mala. Quien falle, trago extra.',
-      reto() { if (!mazo.length) mazo = shuffle(retos); return mazo.pop(); },
+      reto() {
+        const [a, b] = shuffle([...cards.keys()]);
+        for (;;) {
+          if (!mazo.length) mazo = shuffle(retos);
+          const r = mazo.pop();
+          if ((r.includes('{A}') && !a) || (r.includes('{B}') && !b)) continue; // no hay gente para ese
+          return r.replaceAll('{A}', nameOf(a)).replaceAll('{B}', nameOf(b));
+        }
+      },
     };
     function crazy() {
       for (let i = 0; i < 12; i++) {
@@ -226,7 +235,7 @@ export default {
         const c = cards.get(viewer);
         return {
           ...base,
-          card: c && { key: c.key, cells: c.cells.map(({ emoji, text }) => ({ emoji, text })), marks: [...c.marks], wrong: c.wrong, comodin: c.comodin, helado: c.helado },
+          card: c && { key: c.key, cells: c.cells.map(({ emoji, text }) => ({ emoji, text })), marks: [...c.marks], wrong: c.wrong, comodin: c.comodin, helado: Boolean(c.helado) },
         };
       },
     };

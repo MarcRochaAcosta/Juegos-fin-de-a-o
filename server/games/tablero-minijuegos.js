@@ -1,7 +1,7 @@
 // Los minijuegos. Juegan todos a la vez, hasta 10 personas.
 //
 // Cada uno tiene `id`, `ms` (lo que dura como mucho), `min` (jugadores que necesita)
-// y `crear({ ids, t0, ahora, luego, azar, acabar, dentro })`, que devuelve:
+// y `crear({ ids, t0, ahora, luego, azar, acabar, dentro, nombre })`, que devuelve:
 //   accion(id, a)  lo que manda un móvil
 //   tele()         lo que se ve en el PC (lo ve todo el mundo: nada secreto)
 //   movil(id)      lo que ve ese móvil
@@ -10,7 +10,7 @@
 // `t0` es cuándo empieza de verdad, tras la cuenta atrás. `luego(ms, fn)` programa algo,
 // `acabar()` lo termina antes de tiempo y `dentro()` son los que siguen conectados.
 
-import { PROBABLES, TROLAS } from './tablero-preguntas.js';
+import { PROBABLES, PROBABLES_DE, TROLAS } from './tablero-preguntas.js';
 
 const entre = (azar, a, b) => a + azar() * (b - a);
 const barajar = (azar, lista) => {
@@ -540,9 +540,15 @@ function saca(azar, lista, n) {
 
 /* ¿Quién es más probable que…? Puntúa quien vota lo mismo que la mayoría; bebe la persona elegida. */
 const votos = {
-  id: 'votos', ms: 128_000, min: 3,
-  crear({ ids, azar, acabar, dentro, luego }) {
-    const frases = saca(azar, PROBABLES, 6);
+  id: 'votos', ms: 172_000, min: 3,
+  crear({ ids, azar, acabar, dentro, luego, nombre }) {
+    // La mitad llevan dentro a alguien de la sala, y cada vez a una persona distinta.
+    const de = barajar(azar, ids);
+    const frases = barajar(azar, [
+      ...saca(azar, PROBABLES, 3).map((texto) => ({ texto, ids })),
+      ...saca(azar, PROBABLES_DE, 3).map((texto, i) => { const a = de[i % de.length]; return { texto: texto.replaceAll('{A}', nombre(a)), ids: ids.filter((id) => id !== a) }; }),
+    ]);
+    const una = () => frases[ronda - 1];
     let ronda = 0;
     let abierto = false;
     let voto = new Map();
@@ -552,7 +558,7 @@ const votos = {
     function empezar() {
       ronda += 1; voto = new Map(); gana = null; abierto = true;
       const esta = ronda;
-      luego(14_000, () => { if (ronda === esta && abierto) cerrar(); });
+      luego(16_000, () => { if (ronda === esta && abierto) cerrar(); });
     }
     function cerrar() {
       abierto = false;
@@ -561,19 +567,20 @@ const votos = {
       gana = max ? [...n].filter(([, x]) => x === max).map(([id]) => id) : [];
       for (const [id, a] of voto) suma.set(id, (suma.get(id) ?? 0) + (gana.includes(a) ? 1 : 0));
       for (const id of gana) bebe.set(id, (bebe.get(id) ?? 0) + 1);
-      if (ronda >= frases.length) return acabar(6000);
-      luego(6000, empezar);
+      // Tiempo para ver quién ha votado a quién y para que la persona señalada se defienda.
+      if (ronda >= frases.length) return acabar(10_000);
+      luego(10_000, empezar);
     }
     luego(0, empezar);
     return {
       accion(id, a) {
-        if (!abierto || a.k !== ronda || voto.has(id) || !ids.includes(a.a)) return;
+        if (!abierto || a.k !== ronda || voto.has(id) || !una().ids.includes(a.a)) return;
         voto.set(id, a.a);
         if (dentro().every((x) => voto.has(x))) cerrar();
       },
       // Los votos no se enseñan hasta que están todos.
-      tele: () => ({ ronda, rondas: frases.length, frase: frases[ronda - 1] ?? null, abierto, han: [...voto.keys()], votos: abierto ? null : objeto(voto), gana, suma: objeto(suma) }),
-      movil: (id) => ({ ronda, rondas: frases.length, frase: frases[ronda - 1] ?? null, abierto, ids, voto: voto.get(id) ?? null, gana, suma: suma.get(id) ?? 0 }),
+      tele: () => ({ ronda, rondas: frases.length, frase: una()?.texto ?? null, abierto, han: [...voto.keys()], votos: abierto ? null : objeto(voto), gana, suma: objeto(suma) }),
+      movil: (id) => ({ ronda, rondas: frases.length, frase: una()?.texto ?? null, abierto, ids: una()?.ids ?? ids, voto: voto.get(id) ?? null, gana, suma: suma.get(id) ?? 0 }),
       puntos: () => suma,
       tragos: () => bebe,
     };

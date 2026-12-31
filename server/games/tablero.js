@@ -320,7 +320,9 @@ export default {
       g.turno = null;
       if (!retos.length) retos = barajar(RETOS);
       const { t, s } = retos.pop();
-      g.reto = { id: g.reto.id, n: ++serie, texto: t, s, estado: 'elige', votos: new Map(), ...RETO };
+      // {A} es otra persona de la partida, al azar.
+      const otra = elige(jurado()) ?? elige([...g.j.keys()].filter((id) => id !== g.reto.id));
+      g.reto = { id: g.reto.id, n: ++serie, texto: t.replaceAll('{A}', otra ? nombre(otra) : 'alguien'), s, estado: 'elige', votos: new Map(), ...RETO };
       pasar('reto', lento(T.retoElige), () => cierraReto('pasa'));
     }
     function hazReto() {
@@ -381,7 +383,7 @@ export default {
       let acabando = false;
       const vivo = (fn) => () => { if (mini === este && fase === 'mini') fn(); };
       este.juego = este.def.crear({
-        ids: este.ids, t0: este.t0, ahora: () => Date.now(), azar: Math.random,
+        ids: este.ids, t0: este.t0, ahora: () => Date.now(), azar: Math.random, nombre,
         dentro: () => { const on = new Set(enLinea()); return este.ids.filter((id) => on.has(id)); },
         // Durante la cuenta atrás los plazos se cuentan desde t0.
         luego: (ms, fn) => after(Math.max(0, este.t0 - Date.now()) + ms, vivo(fn)),
