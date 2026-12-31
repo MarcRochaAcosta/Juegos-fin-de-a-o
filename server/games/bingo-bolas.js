@@ -45,7 +45,7 @@ export const personajes = [
   ['🍥', 'Anna Córcoles', 'Friki otaku que se ducha (creemos).'],
   ['🐺', 'Shakira', 'Las bolas ya no lloran, las bolas facturan.'],
   ['⌚', 'Gerard Piqué', 'Cambió un Ferrari por un Twingo. Y tan contento.'],
-  ['💃', 'Rosalía', 'Tra, tra. Y otra bola.'],
+  ['💅', 'Rosalía', 'Tra, tra. Y otra bola.'],
   ['🌀', 'David Bisbal', '¡Ave María! Tres vueltas y no se ha despeinado.'],
   ['🏝️', 'Quevedo', 'Quédate. Que aún falta el bingo.'],
   ['🐰', 'Bad Bunny', 'Nadie sabe la letra, pero todos la cantamos.'],
