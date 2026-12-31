@@ -16,6 +16,8 @@ const PREMIOS = [10, 7, 5, 4, 3, 2]; // uvas por puesto en el minijuego; del 6.�
 const RACHA = 3; // uvas de más por ganar minijuegos seguidos, por cada uno
 const RETO = { uvas: 8, tragos: 2 }; // lo que se gana por hacerlo y lo que se bebe por no hacerlo
 const PUNTOS_FINAL = [5, 3, 2]; // puntos para la clasificación general
+// Cuánto se alarga todo lo que hay que leer o entender.
+export const RITMOS = { tranquilo: 1.5, rapido: 1 };
 export const T = { intro: 15_000, dados: 25_000, trasDados: 1600, explica: 14_000, cuenta: 3500, resultado: 7000, premio: 4200, retoElige: 14_000, retoVota: 8000, retoFin: 4200 };
 
 const elige = (lista) => lista[Math.floor(Math.random() * lista.length)];
@@ -37,6 +39,10 @@ export default {
     let reloj = null;
     let siguiente = null;
     let pausa = false;
+    let parado = null; // lo que viene ahora, si la pausa lo ha dejado esperando
+    let dura = null; // lo que dura la fase entera, para los relojes de la tele
+    let ritmoId = 'tranquilo';
+    const lento = (ms) => Math.round(ms * RITMOS[ritmoId]);
     let mini = null; // { def, juego, t0, listos, ensayo }
     let resultado = null;
     let bolsa = []; // minijuegos por salir, para no repetir
@@ -53,8 +59,11 @@ export default {
       clearTimeout(reloj);
       fase = nueva;
       siguiente = fn ?? null;
-      hasta = ms && fn ? Date.now() + ms : null;
-      if (hasta) reloj = after(ms, fn);
+      parado = null;
+      dura = ms && fn ? ms : null;
+      hasta = dura && Date.now() + ms;
+      // Con la pausa puesta se acaba lo que está en marcha y ahí se espera. Un minijuego no se puede parar.
+      if (hasta) reloj = after(ms, () => { if (pausa && nueva !== 'mini') { parado = fn; hasta = null; } else fn(); });
     }
 
     /* ---------- Partida ---------- */
@@ -63,6 +72,7 @@ export default {
     function empezar(desde) {
       const ids = gente().map((p) => p.id);
       if (ids.length < 2) return;
+      pausa = false;
       g = { ronda: 0, final: 0, desde, llegados: 0, zonas: new Set([Math.floor(desde / 10)]), empuje: [], j: new Map(ids.map((id) => [id, nuevo(UVAS_INICIO, desde)])), orden: barajar(ids), turno: null, cola: [], mazo: [], fin: null, loca: null, reto: null };
       publicar();
       pasar('intro', T.intro, ronda); // la cámara recorre el camino
@@ -105,7 +115,7 @@ export default {
         if (g.loca === 'lluvia') for (const x of g.j.values()) x.uvas += 5;
       }
       publicar();
-      pasar('dados', pausa ? null : T.dados + (g.loca ? 3500 : 0), aMover);
+      pasar('dados', pausa ? null : lento(T.dados) + (g.loca ? 3500 : 0), aMover);
     }
 
     function tirar(id, dado, numero) {
@@ -127,7 +137,7 @@ export default {
       if (!pausa) revisarDados();
     }
     function revisarDados() {
-      if (fase === 'dados' && enLinea().every((id) => !g.j.has(id) || g.j.get(id).tirada)) pasar('dados', T.trasDados, aMover);
+      if (fase === 'dados' && enLinea().every((id) => !g.j.has(id) || g.j.get(id).tirada)) pasar('dados', lento(T.trasDados), aMover);
     }
 
     function aMover() {
@@ -143,23 +153,25 @@ export default {
       if (!id) return aMinijuego();
       const x = g.j.get(id);
       if (!x) return turno();
-      const ritmo = g.j.size > 5 ? 0.8 : 1;
+      const ritmo = (g.j.size > 5 ? 0.8 : 1) * RITMOS[ritmoId];
       const pasos = []; // { t, a } la ficha llega a la casilla `a` en el momento t
       const avisos = []; // { t, tipo, texto, uvas: { id: cambio } }
-      let t = 900 * ritmo;
+      let t = 1500 * ritmo; // primero se ve a quién le toca y qué ha sacado
       const { total, dado: tipo } = x.tirada;
-      const salto = (total > 6 ? 190 : 260) * ritmo;
+      const salto = (total > 6 ? 200 : 270) * ritmo;
       const doble = ultima() ? 2 : 1;
-      const avisa = (que, ms, mas = {}) => { avisos.push({ t: Math.round(t), tipo: que, ...mas }); t += ms * ritmo; };
+      const avisa = (que, ms, mas = {}) => { const largo = Math.round(ms * ritmo); avisos.push({ t: Math.round(t), tipo: que, ms: largo, ...mas }); t += largo; };
+      // Lo que se tarda en leer un texto en la tele, aunque seáis muchos.
+      const leer = (texto) => Math.max(3600, 1100 + texto.length * 38) * RITMOS[ritmoId] / ritmo;
       const cambia = (quien, n) => { const y = g.j.get(quien); const real = Math.max(-y.uvas, n); y.uvas += real; return real; };
       const desde = g.visto.get(id).pos;
 
       // En cada puerta se compran campanas, y quien abre una zona la presenta.
       const puerta = (pos) => {
         const z = pos / 10;
-        if (!g.zonas.has(z)) { g.zonas.add(z); avisa('zona', 2300, { z }); }
+        if (!g.zonas.has(z)) { g.zonas.add(z); avisa('zona', 2600, { z }); }
         const n = Math.min(MAX_COMPRA, Math.floor(x.uvas / PRECIO));
-        if (n) { cambia(id, -n * PRECIO); x.campanas += n; avisa('campana', 2300, { n, de: pos, uvas: { [id]: -n * PRECIO } }); } else avisa('pobre', 1200, { faltan: PRECIO - x.uvas });
+        if (n) { cambia(id, -n * PRECIO); x.campanas += n; avisa('campana', 2600, { n, de: pos, uvas: { [id]: -n * PRECIO } }); } else avisa('pobre', 1700, { faltan: PRECIO - x.uvas });
       };
       const llega = () => {
         x.llegada = ++g.llegados;
@@ -179,10 +191,10 @@ export default {
 
       if (x.pos === META) {
         // Ya ha llegado a la plaza: lo que saque son uvas.
-        avisa('campeando', 1500, { uvas: { [id]: cambia(id, total) } });
+        avisa('campeando', 1800, { uvas: { [id]: cambia(id, total) } });
       } else {
-        if (total === 6 || total === 7) avisa('seis', 1000, { uvas: { [id]: cambia(id, 2) } });
-        if (tipo === 'oro') avisa('oro', 700, { uvas: { [id]: cambia(id, total) } });
+        if (total === 6 || total === 7) avisa('seis', 1300, { uvas: { [id]: cambia(id, 2) } });
+        if (tipo === 'oro') avisa('oro', 1300, { uvas: { [id]: cambia(id, total) } });
         for (let i = 0; i < total && x.pos < META; i++) {
           x.pos += 1;
           t += salto;
@@ -193,7 +205,7 @@ export default {
               const uvas = {};
               for (const [otro] of pillados) { uvas[otro] = cambia(otro, -2); uvas[id] = (uvas[id] ?? 0) - uvas[otro]; }
               cambia(id, uvas[id]);
-              avisa('ladron', 800, { uvas });
+              avisa('ladron', 1300, { uvas });
             }
           }
           if (MAPA[x.pos] === 'puerta') puerta(x.pos);
@@ -201,16 +213,16 @@ export default {
         t += 250 * ritmo;
         const casilla = MAPA[x.pos];
         if (casilla === 'meta') llega();
-        if (casilla === 'uva') avisa('uva', 1000, { uvas: { [id]: cambia(id, 3 * doble) } });
-        if (casilla === 'carbon') { x.carbon += 1; avisa('carbon', 1200, { uvas: { [id]: cambia(id, -3 * doble) } }); }
+        if (casilla === 'uva') avisa('uva', 1500, { uvas: { [id]: cambia(id, 3 * doble) } });
+        if (casilla === 'carbon') { x.carbon += 1; avisa('carbon', 1800, { uvas: { [id]: cambia(id, -3 * doble) } }); }
         if (casilla === 'dado') {
-          if (x.dados.length < MAX_DADOS) { const d = elige(ESPECIALES); x.dados.push(d); avisa('dado', 1600, { dado: d }); } else avisa('uva', 1000, { uvas: { [id]: cambia(id, 4) } });
+          if (x.dados.length < MAX_DADOS) { const d = elige(ESPECIALES); x.dados.push(d); avisa('dado', 2300, { dado: d }); } else avisa('uva', 1500, { lleno: true, uvas: { [id]: cambia(id, 4) } });
         }
         if (casilla === 'tren') {
           const otra = MAPA.indexOf('tren', x.pos + 1);
-          if (otra > 0) { const sigue = viaja(otra - x.pos); avisa('tren', 2600, { a: x.pos }); sigue(); } else avisa('retraso', 1900, { uvas: { [id]: cambia(id, 5) } });
+          if (otra > 0) { const sigue = viaja(otra - x.pos); avisa('tren', 3000, { a: x.pos }); sigue(); } else avisa('retraso', 2300, { uvas: { [id]: cambia(id, 5) } });
         }
-        if (casilla === 'reto') { avisa('reto', 1500); g.reto = { id }; }
+        if (casilla === 'reto') { avisa('reto', 1700); g.reto = { id }; }
         if (casilla === 'meme' || casilla === 'ruleta' || Object.hasOwn(PARADAS, casilla)) {
           x.memes += 1;
           const uvas = {};
@@ -291,12 +303,12 @@ export default {
             texto = RULETA[k].hace(j);
           } else texto = PARADAS[casilla](j);
           if (g.loca === 'barra' && mas.tragos) texto += ' Y con barra lliure va doble.';
-          avisa('meme', 4200, { en: casilla, titulo, texto, uvas, ...mas });
+          avisa('meme', leer(texto), { en: casilla, titulo, texto, uvas, ...mas });
           sigue?.();
         }
       }
-      g.turno = { n: ++serie, id, tirada: x.tirada, desde, t0: Date.now(), pasos, avisos, quedan: g.cola.length };
-      pasar('turno', Math.round(t + 250), g.reto ? retar : turno);
+      g.turno = { n: ++serie, id, tirada: x.tirada, desde, t0: Date.now(), pasos, avisos, cola: [...g.cola] };
+      pasar('turno', Math.round(t + lento(450)), g.reto ? retar : turno);
     }
 
     /* ---------- Retos ---------- */
@@ -308,12 +320,12 @@ export default {
       if (!retos.length) retos = barajar(RETOS);
       const { t, s } = retos.pop();
       g.reto = { id: g.reto.id, n: ++serie, texto: t, s, estado: 'elige', votos: new Map(), ...RETO };
-      pasar('reto', T.retoElige, () => cierraReto('pasa'));
+      pasar('reto', lento(T.retoElige), () => cierraReto('pasa'));
     }
     function hazReto() {
       g.reto.estado = 'hace';
       g.reto.t0 = Date.now();
-      pasar('reto', g.reto.s * 1000 + T.retoVota, () => cierraReto());
+      pasar('reto', g.reto.s * 1000 + lento(T.retoVota), () => cierraReto());
     }
     const jurado = () => enLinea().filter((id) => g.j.has(id) && id !== g.reto.id);
     function cierraReto(como) {
@@ -327,7 +339,7 @@ export default {
         if (x.dados.length < MAX_DADOS) { r.dado = elige(ESPECIALES); x.dados.push(r.dado); }
       } else r.beben = beber(r.id, RETO.tragos);
       publicar();
-      pasar('reto', T.retoFin, () => { g.reto = null; turno(); });
+      pasar('reto', lento(T.retoFin), () => { g.reto = null; turno(); });
     }
 
     /* ---------- Minijuegos ---------- */
@@ -351,7 +363,7 @@ export default {
     function explicar(id, ensayo) {
       mini = { def: MINIJUEGOS.get(id), juego: null, t0: null, listos: new Set(), ensayo, ids: [] };
       resultado = null;
-      pasar('explica', T.explica, jugar);
+      pasar('explica', lento(T.explica), jugar);
     }
 
     function jugar() {
@@ -365,7 +377,7 @@ export default {
         dentro: () => { const on = new Set(enLinea()); return este.ids.filter((id) => on.has(id)); },
         // Durante la cuenta atrás los plazos se cuentan desde t0.
         luego: (ms, fn) => after(Math.max(0, este.t0 - Date.now()) + ms, vivo(fn)),
-        acabar: (ms = 900) => { if (acabando) return; acabando = true; pasar('mini', ms, repartir); },
+        acabar: (ms = 1800) => { if (acabando) return; acabando = true; pasar('mini', ms, repartir); },
       });
       pasar('mini', T.cuenta + este.def.ms, repartir);
     }
@@ -398,14 +410,14 @@ export default {
         publicar();
       }
       resultado = { id: mini.def.id, lista, doble: doble > 1, ensayo: mini.ensayo, final: mini.juego.final?.() ?? null };
-      pasar('resultado', T.resultado, () => {
+      pasar('resultado', lento(T.resultado), () => {
         if (mini.ensayo) return volver();
         if (ultima()) return premios();
         ronda();
       });
     }
 
-    function volver() { mini = null; resultado = null; g = null; pasar('espera'); }
+    function volver() { pausa = false; mini = null; resultado = null; g = null; pasar('espera'); }
 
     /* ---------- Final ---------- */
     function premios() {
@@ -430,7 +442,7 @@ export default {
         for (const id of p.ids) if (g.j.has(id)) { const x = g.j.get(id); const n = p.n?.[id] ?? 1; x.campanas += n; if (p.n) x.uvas -= n * CAMBIO; }
         g.visibles += 1;
         publicar();
-        pasar('premios', T.premio, abre);
+        pasar('premios', lento(T.premio), abre);
       };
       pasar('premios', 2600, abre);
     }
@@ -474,9 +486,12 @@ export default {
           if (a.type === 'empezar' && fase === 'espera' && SALIDAS.includes(a.desde)) empezar(a.desde);
           if (a.type === 'ensayo' && fase === 'espera' && MINIJUEGOS.has(a.mini) && gente().length >= MINIJUEGOS.get(a.mini).min) explicar(a.mini, true);
           if (a.type === 'saltar' && siguiente && fase !== 'mini') { clearTimeout(reloj); siguiente(); }
+          if (a.type === 'ritmo' && Object.hasOwn(RITMOS, a.ritmo)) ritmoId = a.ritmo;
           if (a.type === 'pausa' && g && !g.fin) {
             pausa = a.on === true;
-            if (fase === 'dados') { clearTimeout(reloj); hasta = null; if (!pausa) { pasar('dados', T.dados, aMover); revisarDados(); } }
+            const espera = parado;
+            if (!pausa && espera) espera();
+            else if (fase === 'dados') { clearTimeout(reloj); hasta = null; if (!pausa) { pasar('dados', lento(T.dados), aMover); revisarDados(); } }
           }
           if (a.type === 'volver' && (fase === 'fin' || mini?.ensayo)) volver();
           return;
@@ -501,7 +516,7 @@ export default {
 
       view(viewer) {
         const base = {
-          fase, hasta,
+          fase, hasta, dura,
           ...(g && { ronda: g.ronda, ultima: ultima(), precio: PRECIO, meta: META, loca: g.loca }),
           ...(g?.reto && fase === 'reto' && { reto: { id: g.reto.id, n: g.reto.n, texto: g.reto.texto, s: g.reto.s, t0: g.reto.t0 ?? null, estado: g.reto.estado, uvas: RETO.uvas, tragos: RETO.tragos, beben: g.reto.beben ?? null, dado: g.reto.dado ?? null } }),
           ...(mini && { mini: miniBase() }),
@@ -511,7 +526,7 @@ export default {
         const datos = (id) => { const v = g.visto.get(id); return v && { ...v, tirada: g.j.get(id)?.tirada ?? null }; };
         if (viewer === null) {
           return {
-            ...base, wide: fase !== 'espera', pausa, mapa: MAPA, opciones: SALIDAS, minijuegos: [...MINIJUEGOS.values()].map(({ id, min }) => ({ id, min })),
+            ...base, wide: fase !== 'espera', pausa, parado: Boolean(parado), ritmo: ritmoId, mapa: MAPA, opciones: SALIDAS, minijuegos: [...MINIJUEGOS.values()].map(({ id, min }) => ({ id, min })),
             ...(g && { j: Object.fromEntries([...g.j.keys()].map((id) => [id, datos(id)])), orden: g.orden, desde: g.desde, empuje: g.empuje, cambio: CAMBIO, turno: fase === 'turno' ? g.turno : null, ...(fase === 'reto' && g.reto && { votos: Object.fromEntries(g.reto.votos) }) }),
             ...(mini && { listos: [...mini.listos], juego: fase === 'mini' || fase === 'resultado' ? mini.juego.tele() : null }),
             ...(g?.premios && (fase === 'premios' || fase === 'fin') && { premios: g.premios.slice(0, g.visibles) }),

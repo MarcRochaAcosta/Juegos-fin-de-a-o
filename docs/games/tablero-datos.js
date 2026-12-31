@@ -118,6 +118,8 @@ export const PREMIOS_TXT = {
   tragos: 'Quien más ha bebido. Un aplauso y un vaso de agua',
   cambio: 'Cada 15 uvas que sobran, una campana',
 };
+// Cuándo sale de viaje la ficha tras un aviso, y cuánto tarda: primero da tiempo a leerlo.
+export const viajeDe = (av) => (av.tipo === 'tren' ? [350, Math.round(av.ms * 0.5)] : [Math.round(av.ms * 0.52), 1250]);
 export const juntar = (nombres) => (nombres.length < 2 ? nombres[0] ?? '' : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`);
 export const tragosTxt = (n) => `${n} ${n === 1 ? 'trago' : 'tragos'}`;
 export const uvasTxt = (n) => `${n} ${Math.abs(n) === 1 ? 'uva' : 'uvas'}`;

@@ -19,6 +19,7 @@ export function createHost(root, { net }) {
   const clock = h('p', { class: 'clock' });
   countdown(clock);
   musica.enciende();
+  sound.prepara();
   const requests = h('section', { class: 'requests ticket-wrap', 'aria-live': 'polite' });
   const grid = h('div', { class: 'game-grid' });
   const games = h('section', { class: 'showcase' }, grid);
@@ -95,7 +96,6 @@ export function createHost(root, { net }) {
     const cartel = h('div', { class: 'llegada', role: 'status' }, r, h('div', {}, h('p', {}, '¡Ha llegado!'), h('h2', { class: 'letters' }, p.name), p.aspecto?.grito && h('p', { class: 'grito' }, p.aspecto.grito)));
     document.body.append(cartel);
     sound.firma(p.aspecto?.sonido);
-    if (p.aspecto?.grito) setTimeout(() => sound.say(p.aspecto.grito), 900);
     const dura = cola.length > 2 ? 2000 : 3300; // si llegan muchos de golpe, más deprisa
     setTimeout(() => cartel.classList.add('fuera'), dura);
     setTimeout(() => { cartel.remove(); recibe(); }, dura + 400);
@@ -108,7 +108,7 @@ export function createHost(root, { net }) {
       h('div', { class: 'row between' },
         h('h2', {}, asking.length === 1 ? 'Alguien quiere entrar' : `${asking.length} personas quieren entrar`),
         asking.length > 1 && asking.some((p) => !gameOf(p).full) && h('button', { class: 'primary', onclick: () => act('acceptAll') }, 'Aceptar a todos')),
-      h('ul', {}, asking.map((p) => h('li', {},
+      h('ul', {}, asking.map((p) => h('li', { 'data-k': p.id },
         dot(p),
         h('span', { class: 'name' }, h('strong', {}, p.name), ` quiere jugar a ${gameOf(p).name}`, gameOf(p).full && h('small', {}, ` Está lleno: ${gameOf(p).max} como mucho.`)),
         h('button', { class: 'primary', disabled: Boolean(gameOf(p).full), onclick: () => act('accept', { id: p.id }) }, 'Aceptar'),
@@ -118,12 +118,12 @@ export function createHost(root, { net }) {
   function buildGames(state) {
     return state.games.map((g, i) => {
       const inside = state.players.filter((p) => p.gameId === g.id);
-      return h('article', { class: 'game-card', style: `--i:${i * 90}ms` },
+      return h('article', { class: 'game-card', 'data-k': g.id, style: `--i:${i * 90}ms` },
         h('div', { class: 'prop', 'data-prop': g.id }, propImage(g.id)),
         h('h3', {}, g.name),
         h('p', { class: 'muted' }, g.description),
         inside.length
-          ? h('p', { class: 'chips' }, h('span', { class: 'chip muted' }, `${inside.length} de ${g.max}`), inside.map((p) => h('span', { class: p.online ? 'chip' : 'chip off' }, dot(p), p.name)))
+          ? h('p', { class: 'chips' }, h('span', { class: 'chip muted' }, `${inside.length} de ${g.max}`), inside.map((p) => h('span', { class: p.online ? 'chip' : 'chip off', 'data-k': p.id }, dot(p), p.name)))
           : h('p', { class: 'chips muted' }, 'Todavía no hay nadie dentro.'),
         inside.length > 0 && h('button', { class: 'primary', onclick: () => open(g.id) }, 'Ver partida'));
     });
@@ -145,7 +145,7 @@ export function createHost(root, { net }) {
     return [
       h('div', { class: 'row between' }, h('h2', {}, 'Clasificación'),
         h('button', { class: 'quiet', onclick: async () => await ask('¿Poner todos los puntos a cero?', 'A cero') && act('resetScores') }, 'Poner a cero')),
-      h('ol', {}, sorted.map((p, i) => h('li', { class: `${p.online ? '' : 'off'} ${i === 0 && p.score > 0 ? 'lead' : ''}` },
+      h('ol', {}, sorted.map((p, i) => h('li', { 'data-k': p.id, class: `${p.online ? '' : 'off'} ${i === 0 && p.score > 0 ? 'lead' : ''}` },
         dot(p),
         h('span', { class: 'name' }, p.name, !p.online && h('small', {}, 'Fuera')),
         h('button', { class: 'quiet', 'aria-label': `Quitar un punto a ${p.name}`, onclick: () => act('points', { id: p.id, points: -1 }) }, '−'),
@@ -179,10 +179,10 @@ export function createHost(root, { net }) {
     last = state;
     const asking = state.players.filter((p) => p.request);
     document.title = `${asking.length ? `(${asking.length}) ` : ''}Juegos de Fin de Año`;
-    if (asking.some((p) => !knocking.has(p.id))) sound.knock();
+    if (asking.some((p) => !knocking.has(p.id))) { sound.knock(); if (!openGame) setTimeout(() => sound.jaime('oye', { cada: 20_000 }), 450); }
     knocking = new Set(asking.map((p) => p.id));
     requests.hidden = !asking.length;
-    paint(requests, [asking, state.games.map((g) => g.full)], () => buildRequests(asking, state));
+    paint(requests, [asking, state.games.map((g) => g.full)], () => buildRequests(asking, state), 'piden');
 
     if (openGame && !state.tables[openGame]) openGame = null;
     if (video && video.id !== openGame) cierraVideo();
@@ -201,19 +201,19 @@ export function createHost(root, { net }) {
       // La Ruta tiene su propia salida, con el mapa; los demás esperan aquí.
       const falta = id !== 'tablero' && state.salas?.[id] !== 'juego';
       const repetible = !falta && (id !== 'tablero' || ['espera', 'fin'].includes(state.tables[id].fase));
-      paint(tableBar, [game, repetible], () => buildTableBar(game, repetible));
+      paint(tableBar, [game, repetible], () => buildTableBar(game, repetible), id);
       previa.hidden = !falta;
       if (falta) {
         stage.clear();
-        paint(previa, [id, gente.map((p) => [p.name, p.aspecto, p.online])], () => antesala(game, gente, { jugar: () => estrena(id), directo: () => act('sala', { game: id, sala: 'juego' }) }));
+        paint(previa, [id, gente.map((p) => [p.name, p.aspecto, p.online])], () => antesala(game, gente, { jugar: () => estrena(id), directo: () => act('sala', { game: id, sala: 'juego' }) }), id);
       } else stage.show(id, state.tables[id], gente);
     } else {
       stage.clear();
       paint(previa, null, () => null);
-      paint(grid, [state.games, state.players.map((p) => [p.name, p.aspecto, p.online, p.gameId])], () => buildGames(state));
+      paint(grid, [state.games, state.players.map((p) => [p.name, p.aspecto, p.online, p.gameId])], () => buildGames(state), 'juegos');
       openShowcase();
     }
-    paint(list, state.players.map(({ id, name, aspecto, score, online }) => [id, name, aspecto, score, online]), () => buildList(state));
+    paint(list, state.players.map(({ id, name, aspecto, score, online }) => [id, name, aspecto, score, online]), () => buildList(state), 'lista');
     scores = new Map(state.players.map((p) => [p.id, p.score]));
     if (conocidos) for (const p of state.players) if (!conocidos.has(p.id)) cola.push(p);
     conocidos = new Set(state.players.map((p) => p.id));

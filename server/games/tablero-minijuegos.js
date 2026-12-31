@@ -336,7 +336,7 @@ const brindis = {
 
 /* Tirar la caña: mantener para servir y soltar justo en la raya. */
 const cana = {
-  id: 'cana', ms: 36_000, min: 1,
+  id: 'cana', ms: 42_000, min: 1,
   crear({ ids, ahora, azar, acabar, dentro, luego }) {
     const RONDAS = 3;
     let ronda = 0;
@@ -358,8 +358,8 @@ const cana = {
     function cerrar() {
       abierto = false;
       for (const id of desde.keys()) if (!nivel.has(id)) sirve(id, 1.1);
-      if (ronda >= RONDAS) return acabar(2200);
-      luego(2400, empezar);
+      if (ronda >= RONDAS) return acabar(3200);
+      luego(3400, empezar);
     }
     luego(0, empezar);
     return {
@@ -406,8 +406,8 @@ const patata = {
       luego(entre(azar, 3200 + k * 1400, 7200 + k * 3000), () => {
         pum = quien; quien = null;
         vivos.splice(vivos.indexOf(pum), 1); fuera.push(pum);
-        if (vivos.length < 2) return acabar(2600);
-        luego(2200, empezar);
+        if (vivos.length < 2) return acabar(3400);
+        luego(3200, empezar);
       });
     }
     luego(0, empezar);
@@ -433,7 +433,7 @@ function saca(azar, lista, n) {
 
 /* ¿Quién es más probable que…? Puntúa quien vota lo mismo que la mayoría; bebe la persona elegida. */
 const votos = {
-  id: 'votos', ms: 70_000, min: 3,
+  id: 'votos', ms: 90_000, min: 3,
   crear({ ids, azar, acabar, dentro, luego }) {
     const frases = saca(azar, PROBABLES, 4);
     let ronda = 0;
@@ -445,7 +445,7 @@ const votos = {
     function empezar() {
       ronda += 1; voto = new Map(); gana = null; abierto = true;
       const esta = ronda;
-      luego(11_000, () => { if (ronda === esta && abierto) cerrar(); });
+      luego(14_000, () => { if (ronda === esta && abierto) cerrar(); });
     }
     function cerrar() {
       abierto = false;
@@ -454,8 +454,8 @@ const votos = {
       gana = max ? [...n].filter(([, x]) => x === max).map(([id]) => id) : [];
       for (const [id, a] of voto) suma.set(id, (suma.get(id) ?? 0) + (gana.includes(a) ? 1 : 0));
       for (const id of gana) bebe.set(id, (bebe.get(id) ?? 0) + 1);
-      if (ronda >= frases.length) return acabar(4000);
-      luego(4000, empezar);
+      if (ronda >= frases.length) return acabar(6000);
+      luego(6000, empezar);
     }
     luego(0, empezar);
     return {
@@ -475,10 +475,10 @@ const votos = {
 
 /* Verdad o trola: acertar, y cuanto antes mejor. */
 const trola = {
-  id: 'trola', ms: 80_000, min: 1,
+  id: 'trola', ms: 115_000, min: 1,
   crear({ ids, ahora, azar, acabar, dentro, luego }) {
     const frases = barajar(azar, [...saca(azar, TROLAS, 6)]);
-    const TIEMPO = 9000;
+    const TIEMPO = 11_000;
     let ronda = 0;
     let abierto = false;
     let desde = 0;
@@ -493,8 +493,8 @@ const trola = {
       abierto = false;
       const { v } = frases[ronda - 1];
       for (const [id, d] of dicho) suma.set(id, (suma.get(id) ?? 0) + (d.v === v ? 1000 - Math.round((d.ms / TIEMPO) * 500) : 0));
-      if (ronda >= frases.length) return acabar(3600);
-      luego(3600, empezar);
+      if (ronda >= frases.length) return acabar(6500);
+      luego(6500, empezar);
     }
     luego(0, empezar);
     // La solución solo sale cuando ya no se puede contestar.

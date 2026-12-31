@@ -44,7 +44,9 @@ export function mount(root, { me, send }) {
   // En el PC las cartas se conservan entre cambios, para que se vean girar.
   const wall = h('ul', { class: 'hb-wall' });
   const slots = new Map(); // id -> { el, key }
+  let explicado = false;
   function updateWall(cards, byId) {
+    if (!explicado && cards.length > 1) { explicado = true; sound.jaime('pasoUno', { veces: 1 }); setTimeout(() => sound.jaime('preguntas', { veces: 1 }), 9000); }
     for (const [id, s] of slots) if (!cards.some((c) => c.id === id && c.key === s.key)) { s.el.remove(); slots.delete(id); }
     cards.forEach((c, i) => {
       const player = byId.get(c.id);
@@ -56,14 +58,15 @@ export function mount(root, { me, send }) {
         wall.append(s.el);
       }
       const over = c.status !== 'playing';
-      if (over && s.status === 'playing' && c.status === 'guessed') { party(); sound.fanfare(); setTimeout(() => sound.firma(player.aspecto?.sonido), 1000); }
+      if (over && s.status === 'playing' && c.status === 'guessed') { party(); sound.fanfare(); setTimeout(() => sound.firma(player.aspecto?.sonido), 1000); setTimeout(() => sound.jaime('tresPuntos', { veces: 1 }), 2200); }
+      if (over && s.status === 'playing' && c.status === 'passed') sound.jaime('teLoRecordaremos', { cada: 30_000 });
       s.status = c.status;
       s.el.style.setProperty('--c', player.color);
       paint(s.cara, [player.name, player.aspecto], () => [retrato(player, { entero: true }), h('b', {}, '?')]);
       s.el.className = `${over ? 'open' : c.up ? 'up' : ''} ${player.online ? '' : 'off'}`;
       paint(s.zone, [c.name, c.who, c.points, c.status], () => over && [h('h3', {}, c.name), c.who && h('p', {}, c.who), c.status === 'guessed' && h('strong', {}, pts(c.points))]);
       paint(s.foot, [player.name, noteOf(c, player), over], () => [h('span', { class: 'who' }, player.name), h('span', { class: 'muted' }, noteOf(c, player)),
-        !over && h('button', { class: 'gold', onclick: () => send({ type: 'guessed', id: c.id }) }, 'Lo ha adivinado')]);
+        !over && h('button', { class: 'gold', onclick: () => send({ type: 'guessed', id: c.id }) }, 'Lo ha adivinado')], c.id);
     });
   }
 

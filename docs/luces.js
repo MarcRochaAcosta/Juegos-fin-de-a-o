@@ -3,6 +3,7 @@ import { h } from './dom.js';
 
 export function bulbs(el, { gap = 30, inset = 13 } = {}) {
   const ring = h('span', { class: 'bulbs', 'aria-hidden': 'true' });
+  ring._suyo = true; // las bombillas las coloca esta función, no quien repinta
   el.append(ring);
   let key = '';
   function place() {

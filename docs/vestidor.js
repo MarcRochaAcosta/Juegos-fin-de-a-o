@@ -132,7 +132,7 @@ export function createVestidor({ net, me }) {
       return [
         h('label', { for: 'v-llama' }, 'Tu nombre', llama),
         h('label', { for: 'v-grito' }, 'Tu frase', escribe),
-        h('p', { class: 'muted' }, 'La tele la dice en voz alta cuando llegas y cuando ganas.'),
+        h('p', { class: 'muted' }, 'Sale en un bocadillo en la tele cuando llegas, en tu turno y cuando ganas.'),
         h('div', { class: 'v-frases' }, GRITOS.map((g) => h('button', { class: 'small', onclick: () => { escribe.value = g; pon({ grito: g }); actua(false); } }, g))),
         titulo('Tu sonido'),
         h('div', { class: 'v-lista' }, Object.entries(OPCIONES.sonido).map(([k, t]) => opcion('sonido', k, `${k === l.sonido ? '🔊' : '🔈'} ${t}`, { al: () => sound.firma(k) }))),

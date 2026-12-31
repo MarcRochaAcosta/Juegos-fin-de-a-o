@@ -21,9 +21,9 @@ export function mount(root, { me, send }) {
   button.addEventListener('click', (e) => { if (e.detail === 0) press(); });
   button.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const open = h('button', { class: 'primary', onclick: () => send({ type: 'open' }) }, 'Abrir pulsador');
-  const correct = h('button', { class: 'gold', onclick: () => { party(); sound.fanfare(); send({ type: 'correct' }); } }, 'Acierto: +1');
-  const wrong = h('button', { onclick: () => { sound.boo(); send({ type: 'wrong' }); } }, 'Fallo: pasa turno');
+  const open = h('button', { class: 'primary', onclick: () => { send({ type: 'open' }); sound.jaime('ahoraSi'); } }, 'Abrir pulsador');
+  const correct = h('button', { class: 'gold', onclick: () => { party(); sound.fanfare(); setTimeout(() => sound.jaime('unPunto'), 850); send({ type: 'correct' }); } }, 'Acierto: +1');
+  const wrong = h('button', { onclick: () => { sound.boo(); setTimeout(() => sound.jaime('pasaTurno'), 700); send({ type: 'wrong' }); } }, 'Fallo: pasa turno');
 
   // La pantalla principal maneja la ronda, pero no pulsa.
   root.append(h('div', { class: tv ? 'buzz tv' : 'buzz' }, sign || title, !tv && button,
@@ -57,7 +57,7 @@ export function mount(root, { me, send }) {
       open.textContent = state.open ? 'Reiniciar pulsador' : 'Abrir pulsador';
       correct.disabled = wrong.disabled = !first;
       paint(order, state.presses.map((p) => [p.id, nameOf(p.id), who(p.id)?.aspecto, p.delay]), () => state.presses.map((p, i) =>
-        h('li', {}, who(p.id) && dot(who(p.id)), nameOf(p.id), i > 0 && h('span', { class: 'muted digits' }, `+${(p.delay / 1000).toFixed(2)} s`))));
+        h('li', { 'data-k': p.id }, who(p.id) && dot(who(p.id)), nameOf(p.id), i > 0 && h('span', { class: 'muted digits' }, `+${(p.delay / 1000).toFixed(2)} s`))), 'cola');
     },
   };
 }

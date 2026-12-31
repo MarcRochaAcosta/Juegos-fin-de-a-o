@@ -31,16 +31,10 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 
 ## Los juegos
 
-- **La Ruta de las Uvas** (2 a 10): un viaje de 80 casillas del pueblo de la abuela a las campanadas de Barcelona, por ocho zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas, cambiar el sitio con otra persona o beber), retos que juzgan los demás, una ruleta, rondas locas, dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda (hay 14). Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde la Festa Major o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos.
+- **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos. El ritmo es «Tranquilo» (con tiempo para leerlo todo) o «Rápido», y con «Pausa» se acaba el turno en marcha y se espera.
 - **Headbanz**: el móvil en la frente y a adivinar qué famoso eres.
 - **Bingo cañí**: sin números, con memes y famosos.
 - **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
-
-## La música
-
-Suena solo en el PC y cambia con el momento: fiesta en el menú y en el mapa, rápida en los minijuegos y bajita cuando se habla. Arriba se elige el estilo (pop, rap, villancicos o de todo), el volumen y se pasa de canción. El navegador no deja sonar nada hasta el primer clic.
-
-Los villancicos son tradicionales y el resto está compuesto para la fiesta. Las partituras están en `musica/canciones.js`; si cambias una, `node musica/grabar.js` la vuelve a grabar (necesita ffmpeg).
 
 ## Preparación (una sola vez)
 
@@ -67,9 +61,8 @@ Los puntos, el tiempo entre bolas y la frecuencia de las bolas locas están al p
 
 - `server/games/tablero-mapa.js`: las casillas en orden, los dados especiales, lo que pasa en cada parada con meme (`PARADAS`) y las cartas de «¿Meme?» (`MEMES`).
 - `server/games/tablero.js`: los precios y los premios, al principio.
-- `server/games/tablero-preguntas.js`: las preguntas de «¿Quién es más probable?» y las frases de «¿Verdad o trola?». Los retos están en `server/games/tablero-mapa.js`.
 - `docs/games/tablero-datos.js`: los nombres, iconos y colores de zonas y casillas.
-- `docs/games/mapa-decorado.js`: qué hay en cada sitio del mapa. `docs/games/mapa-figuras.js`: cómo es cada muñeco u objeto. `docs/games/mapa-catalunya.js`: lo catalán. `docs/games/mapa-festa.js`: la Festa Major y la Fira. `docs/games/mapa-terreno.js`: el camino, la isla, el mar y el cielo.
+- `docs/games/mapa-decorado.js`: qué hay en cada sitio del mapa. `docs/games/mapa-figuras.js`: cómo es cada muñeco u objeto. `docs/games/mapa-catalunya.js`: lo catalán. `docs/games/mapa-terreno.js`: el camino, la isla, el mar y el cielo.
 - `docs/games/tablero-escenarios.js`: el decorado de cada minijuego.
 - `docs/games/arte/`: texturas, modelos escaneados y cielo, empaquetados para que carguen rápido.
 - `server/games/tablero-minijuegos.js`: las reglas de cada minijuego. Para añadir uno hacen falta también su texto (`docs/games/tablero-datos.js`), su escenario en el PC (`docs/games/tablero-juegos-3d.js`) y su mando en el móvil (`docs/games/tablero-movil.js`).
@@ -93,7 +86,8 @@ No son archivos de vídeo: el PC los representa en directo, así que salen los n
 
 - `docs/videos/<id>.js`: el guion de cada juego. Una lista de escenas; cada una devuelve sus frases, y cada `|` de una frase dispara la animación siguiente.
 - `docs/videos/fondos.js` y `docs/videos/piezas.js`: decorados y objetos. `docs/video.js` es el reproductor y `docs/video.css` su estilo.
-- `docs/videos/voz/<id>.mp3` y `<id>.json`: la voz grabada (Jaime, hecha con [ElevenLabs](https://elevenlabs.io)) y en qué segundo está cada frase. Si cambias una frase del guion, o un juego no tiene grabación, esa frase la lee la voz del navegador.
+- `docs/videos/voz/<id>.mp3` y `<id>.json`: la voz grabada (Jaime, hecha con [ElevenLabs](https://elevenlabs.io)) y en qué segundo está cada frase. Si cambias una frase del guion, o un juego no tiene grabación, esa frase sale solo en los subtítulos: nunca habla la voz robot del navegador.
+- `docs/videos/voz/jaime.mp3` y `jaime.json`: las frases de Jaime que se oyen mientras se juega. Las junta `node voz/montar.js` (necesita ffmpeg) a partir de los audios de los vídeos y de lo que haya en `voz/nuevas/<clave>.mp3`. Un juego las lanza con `sound.jaime('clave')`.
 - Lo que va entre paréntesis al final de una frase, como `(${a.n})`, se ve en el subtítulo pero la voz grabada no lo dice.
 - `docs/antesala.js`: la espera de antes de jugar, en el PC y en el móvil.
 - Un juego nuevo sin guion empieza directamente, sin vídeo.
@@ -111,6 +105,7 @@ En los juegos, cada jugador trae su `aspecto`: `dot(jugador)` pinta su cara y `r
 Todo es un plató de Nochevieja: telón, bombillas y papel de imprenta.
 
 - `docs/style.css`: colores, letras y movimiento. Los colores están al principio.
+- `docs/dom.js`: crear y repintar. `paint(zona, datos, construye, clave)`: mientras la `clave` sea la misma, se retoca solo lo que ha cambiado y la pantalla no parpadea; en las listas, pon `data-k` a cada elemento.
 - `docs/telon.js`: el telón. `docs/luces.js`: las bombillas. `docs/fiesta.js`: el confeti. `docs/sonido.js`: todos los sonidos y la voz.
 - `docs/tres.js`: los objetos en 3D, solo en el PC. Los móviles usan fotos de esos mismos objetos, para no gastar batería. Si el PC no puede con el 3D, también usa las fotos.
 - A las 00:00 todas las pantallas felicitan el año a la vez (`docs/countdown.js`).

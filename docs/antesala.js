@@ -19,7 +19,7 @@ export function antesala(game, gente, { jugar, directo }) {
     h('ul', { class: 'as-gente', style: `--n:${Math.max(3, gente.length > 6 ? Math.ceil(gente.length / 2) : gente.length)}` }, gente.map((p, i) => {
       const r = retrato(p, { entero: true });
       r.classList.add(`baila-${p.aspecto?.baile}`);
-      return h('li', { class: p.online ? '' : 'off', style: `--i:${i * 70}ms` }, r, h('b', {}, p.name));
+      return h('li', { 'data-k': p.name, class: p.online ? '' : 'off', style: `--i:${i * 70}ms` }, r, h('b', {}, p.name));
     })),
     h('div', { class: 'row as-botones' },
       h('button', { class: 'primary grande', disabled: !gente.length, onclick: jugar }, '¡Jugar!'),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Room } from '../room.js';
-import tablero from './tablero.js';
+import tablero, { RITMOS } from './tablero.js';
 import { DADOS, ESPECIALES, MAPA, MEMES, META, PARADAS, RETOS, RULETA, SALIDAS } from './tablero-mapa.js';
 import { MINIJUEGOS } from './tablero-minijuegos.js';
 import { PROBABLES, TROLAS } from './tablero-preguntas.js';
@@ -185,7 +185,7 @@ test('en un reto solo decide quien ha caído y votan los demás', (t) => {
   resto.forEach((p, i) => s.hace(p, { type: 'reto', vale: i > 0 }));
   assert.equal(s.tele().reto.estado, 'bien');
   assert.equal(s.tele().j[quien.id].uvas, j[quien.id].uvas + 8);
-  s.pasa(4300);
+  s.pasa(4200 * RITMOS.tranquilo + 100);
   assert.notEqual(s.tele().fase, 'reto');
 });
 
@@ -231,7 +231,7 @@ test('se puede llegar tarde, irse a medias y pausar', (t) => {
   room.accept(tarde.id);
   assert.equal(Object.keys(tele().j).length, 4);
   marc({ type: 'pausa', on: false });
-  pasa(26_000);
+  pasa(38_000);
   assert.equal(tele().fase, 'turno');
   room.leaveGame(gente[0].id);
   room.setOnline(gente[1].id, false);
@@ -240,6 +240,26 @@ test('se puede llegar tarde, irse a medias y pausar', (t) => {
   room.leaveGame(gente[1].id);
   room.leaveGame(gente[2].id);
   assert.equal(tele().fase, 'espera');
+});
+
+test('la pausa deja acabar el turno y espera; el ritmo rápido acorta', (t) => {
+  const { gente, marc, tele, hace, pasa } = setup(t, 3);
+  const lanzan = () => gente.forEach((p) => hace(p, { type: 'tirar', dado: 'normal' }));
+  marc({ type: 'ritmo', ritmo: '__proto__' });
+  assert.equal(tele().ritmo, 'tranquilo');
+  marc({ type: 'empezar', desde: 0 }); marc({ type: 'saltar' });
+  assert.equal(tele().dura, 37_500);
+  lanzan(); pasa(3000);
+  const { n } = tele().turno;
+  assert.equal(tele().turno.cola.length, 2);
+  marc({ type: 'pausa', on: true });
+  pasa(200_000);
+  assert.deepEqual([tele().fase, tele().turno.n, tele().parado], ['turno', n, true]);
+  marc({ type: 'pausa', on: false });
+  assert.ok(tele().fase === 'reto' || tele().turno.n > n);
+  assert.equal(tele().parado, false);
+  marc({ type: 'ritmo', ritmo: 'rapido' });
+  assert.equal(tele().ritmo, 'rapido');
 });
 
 test('las paradas que castigan hacen lo que dicen', () => {

@@ -4,7 +4,7 @@ import { baila, estelas, ficha, quieta } from '../ficha-3d.js';
 import { botella, campana, copa, dado, letra, muestra, olvidarPiezas } from '../piezas.js';
 import { createRenderer, forgetSkins, glowTexture, lacquer, lights, loadThree, metal, studio } from '../tres.js';
 import { tren as crearTren } from './mapa-figuras.js';
-import { ZONAS } from './tablero-datos.js';
+import { ZONAS, viajeDe } from './tablero-datos.js';
 import { escenarios } from './tablero-escenarios.js';
 import { ARTE, cargarArte, precargar } from './mapa-material.js';
 import { crearMundo } from './mapa-mundo.js';
@@ -112,7 +112,6 @@ export async function crearEscena(lienzo, capa) {
   }
 
   // Dónde está la ficha que se mueve, según el guion que mandó el servidor.
-  const VIAJE = { tren: [350, 1500], meme: [2100, 1050] };
   function guion(t, ms) {
     let a = t.desde;
     let previo = 0;
@@ -123,8 +122,8 @@ export async function crearEscena(lienzo, capa) {
       a = p.a; previo = p.t;
     }
     for (const av of t.avisos) {
-      const viaje = VIAJE[av.tipo];
-      if (!viaje || av.a === undefined) continue;
+      if (av.a === undefined) continue;
+      const viaje = viajeDe(av);
       const k = (ms - av.t - viaje[0]) / viaje[1];
       if (k >= 1) a = av.a; else if (k > 0) return { a, b: av.a, k: suave(k), alto: av.aire ? 2.6 : 0.4, aire: Boolean(av.aire), viaje: av.tipo };
     }
@@ -208,7 +207,7 @@ export async function crearEscena(lienzo, capa) {
     }
     // El dado cae sobre la ficha y se para en su número.
     dados.piezas.forEach((d, i) => {
-      const k = clamp(ms / 620), sale = clamp((ms - 980) / 260);
+      const k = clamp(ms / 620), sale = clamp((ms - Math.max(980, (turno.pasos[0]?.t ?? 1500) - 560)) / 260);
       d.visible = sale < 1;
       d.position.copy(f.g.position); d.position.x += (i - (dados.piezas.length - 1) / 2) * 0.95; d.position.y += 1.75 + f.g.userData.alto * TALLA + (1 - suave(k)) * 1.1;
       d.scale.setScalar(0.8 * (1 - sale) * (0.6 + 0.4 * k) + 0.001);
@@ -307,10 +306,10 @@ export async function crearEscena(lienzo, capa) {
     else {
       const sitios = new Map();
       for (const id of ids) { const x = st.j[id]; if (x && id !== turno?.id) sitios.set(x.pos, [...(sitios.get(x.pos) ?? []), id]); }
-      const cambio = turno?.avisos.find((a) => a.otros);
+      const cambio = turno?.avisos.find((a) => a.otros); const [sale, tarda] = cambio ? viajeDe(cambio) : [];
       for (const [pos, lista] of sitios) lista.forEach((id, i) => {
         const f = gente.get(id); const [dx, dz] = hueco(i, lista.length); const [x, y, z] = casilla(pos); const r = pos === 0 || pos === FIN ? 1.15 : 0.8;
-        if (cambio?.otros[id] !== undefined && ms > cambio.t + VIAJE.meme[0]) { f.g.position.copy(tramo(pos, cambio.otros[id], suave(clamp((ms - cambio.t - VIAJE.meme[0]) / VIAJE.meme[1])), cambio.aire ? 2.4 + i * 0.7 : 0.4, Boolean(cambio.aire))); return; }
+        if (cambio?.otros[id] !== undefined && ms > cambio.t + sale) { f.g.position.copy(tramo(pos, cambio.otros[id], suave(clamp((ms - cambio.t - sale) / tarda)), cambio.aire ? 2.4 + i * 0.7 : 0.4, Boolean(cambio.aire))); return; }
         lleva(f, x + dx * r, y + ALTO, z + dz * r, dt);
       });
       op = { ancho: 12, noche: clamp(lejos * 1.05) };
@@ -331,17 +330,17 @@ export async function crearEscena(lienzo, capa) {
         f.g.scale.setScalar(TALLA * 1.18);
         f.g.rotation.y = av?.en === 'gato' && pasa > 700 && pasa < 3200 ? pasa / 45 : sitio.viaje === 'meme' ? sitio.k * 12.566 : 0;
         const quedan = turno.pasos.filter((p) => p.t > ms).length;
-        if (ms > 620 && quedan) etiqueta('pasos', String(quedan), v.copy(f.g.position).setY(f.g.position.y + 1.62 + gorro), { clase: 'pasos' });
+        if (quedan && ms > (turno.pasos[0]?.t ?? 0) - 300) etiqueta('pasos', String(quedan), v.copy(f.g.position).setY(f.g.position.y + 1.62 + gorro), { clase: 'pasos' });
         etiqueta('turno', f.nombre, v.copy(f.g.position).setY(f.g.position.y + 1.02 + gorro), { color: f.color, clase: 'turno' });
         if (f.grito && (av?.tipo === 'llega' ? pasa < 3000 : ms > 500 && ms < 2100)) etiqueta('grito', f.grito, v.copy(f.g.position).setX(f.g.position.x + 1.5).setY(f.g.position.y + 0.72), { clase: 'grito lado' });
         ponDados(turno, f, ms);
 
         // Encuadre: la ficha, y si hay número, también su decorado.
-        const deco = av?.tipo === 'meme' && pasa < 2600 ? mundo.deco.paradas[av.en] : null;
+        const deco = av?.tipo === 'meme' && pasa < av.ms * 0.6 ? mundo.deco.paradas[av.en] : null;
         const { x, y, z } = f.g.position;
-        if (av?.otros && Object.keys(av.otros).length > 1 && pasa > 1700) grupo(st, t, dt, panel, op, Object.entries(av.otros).flatMap(([o, p]) => [st.j[o]?.pos ?? p, p]).concat(turno.desde, av.a)); // se mueve mucha gente: plano general
+        if (av?.otros && Object.keys(av.otros).length > 1 && pasa > sale - 400) grupo(st, t, dt, panel, op, Object.entries(av.otros).flatMap(([o, p]) => [st.j[o]?.pos ?? p, p]).concat(turno.desde, av.a)); // se mueve mucha gente: plano general
         else if (deco) { deco.getWorldPosition(v); mira.set((x + v.x) / 2, Math.min(y, v.y) + 1.15, (Math.min(z, v.z) + z) / 2 - 0.2); enfoca(mira, [(v.x - x) * 0.05, 0.34, 1], 7.4, 4.7 + Math.abs(v.z - z) * 0.25, dt, panel, 3.4); }
-        else if (av?.tipo === 'zona' && pasa < 2300) { const [zx, zy, zz] = mundo.camino.punto(Math.min(FIN, sitio.a + 4)); mira.set(zx, zy + 1.3, zz - 0.8); enfoca(mira, [0, 0.42, 1], 14.5, 8.2, dt, panel, 2.8); }
+        else if (av?.tipo === 'zona' && pasa < av.ms) { const [zx, zy, zz] = mundo.camino.punto(Math.min(FIN, sitio.a + 4)); mira.set(zx, zy + 1.3, zz - 0.8); enfoca(mira, [0, 0.42, 1], 14.5, 8.2, dt, panel, 2.8); }
         else if (av?.tipo === 'llega') { mira.set(x, y + 1.9, z - 1.4); enfoca(mira, [0.1, 0.24, 1], 9.6, 7, dt, panel, 2.6); op.fuegos = true; op.noche = 1; }
         else { mira.set(x + 0.3, y + 0.75, z - 0.35); enfoca(mira, [Math.sin(t * 0.3) * 0.06, 0.52, 1], 8.6, 5.3, dt, panel, 3.6); }
 

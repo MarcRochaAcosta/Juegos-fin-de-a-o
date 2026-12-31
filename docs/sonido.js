@@ -1,5 +1,6 @@
-// Sonido de la pantalla del PC: efectos y la voz que canta las bolas (la del
-// propio navegador). Un solo interruptor para todos los juegos.
+// Sonido de la pantalla del PC: los efectos y la voz, que siempre es la de Jaime y está
+// grabada. Lo que no tenga grabado no se dice: nunca habla la voz robot del navegador.
+// Un solo interruptor para todos los juegos.
 import { contexto } from './audio.js';
 import { musica } from './musica.js';
 
@@ -8,7 +9,6 @@ try { on = localStorage.getItem('sonido') !== 'no'; } catch { /* sin memoria: en
 let audio = null;
 musica.silencio(!on);
 let lastClick = 0;
-const speech = window.speechSynthesis;
 
 function tone(freq, start, length, volume, type = 'triangle', to = freq) {
   audio ??= contexto();
@@ -40,16 +40,27 @@ function ruido(start, length, volume, f0, f1 = f0, q = 1.2) {
   src.connect(filtro).connect(gain).connect(audio.destination); src.start(t, Math.random() * 0.5); src.stop(t + length);
 }
 
-// Las voces del vídeo. Cada personaje habla con su tono y, si el PC tiene varias
-// voces en español, también con otra distinta.
-const VOCES = {
-  narrador: { rate: 1.22, pitch: 1 },
-  cunado: { rate: 1.1, pitch: 0.55, busca: /pablo|[aá]lvaro|jorge|ra[uú]l|dar[ií]o/i },
-  abuela: { rate: 1.05, pitch: 1.8, busca: /helena|laura|elvira|m[oó]nica|ximena|herena/i },
-  persona: { rate: 1.12, pitch: 1.35, busca: /laura|helena|elvira|abril/i },
-  epico: { rate: 0.9, pitch: 0.6 },
-};
-let frase = null; // se guarda para que el navegador no la olvide a medias
+// A qué velocidad van los subtítulos de cada personaje si el vídeo se ve sin sonido.
+const RITMO = { narrador: 1.22, cunado: 1.1, abuela: 1.05, persona: 1.12, epico: 0.9 };
+// Las frases sueltas para durante las partidas: un solo audio y dónde empieza y cuánto dura cada una.
+let frases = null; // { pista, indice }
+let hablando = null; // la que suena
+let pendiente = null; // la siguiente, si llega mientras habla
+const dichas = new Map(); // frase -> { n, t }
+function habla(k) {
+  const [x, d] = frases.indice[k];
+  const src = audio.createBufferSource(); src.buffer = frases.pista; src.connect(frases.salida); src.start(0, x, d);
+  const mia = hablando = { src };
+  dichas.set(k, { n: (dichas.get(k)?.n ?? 0) + 1, t: performance.now() });
+  musica.agacha(true);
+  mia.fin = setTimeout(() => {
+    if (hablando !== mia) return;
+    hablando = null; musica.agacha(false);
+    const p = pendiente; pendiente = null;
+    if (p && performance.now() - p.t < 1600) habla(p.k);
+  }, d * 1000 + 60);
+}
+function enmudece() { pendiente = null; if (!hablando) return; clearTimeout(hablando.fin); try { hablando.src.stop(); } catch { /* ya había acabado */ } hablando = null; }
 // La voz grabada de un vídeo: un audio por juego y la lista de frases, cada una con
 // dónde empieza (x), cuánto dura (d) y en qué segundo cae cada palabra (p).
 let grabada = null;
@@ -64,13 +75,12 @@ function calla(aMedias) {
   try { l.src.stop(); } catch { /* ya había acabado */ }
   if (aMedias) l.alAcabar?.(true);
 }
-speech?.getVoices(); // la primera vez la lista tarda en llegar
 
 export const sound = {
   get on() { return on; },
   toggle() {
     on = !on;
-    if (!on) { speech?.cancel(); calla(true); }
+    if (!on) { enmudece(); calla(true); }
     musica.silencio(!on);
     try { localStorage.setItem('sonido', on ? 'si' : 'no'); } catch { /* da igual */ }
     return on;
@@ -117,19 +127,31 @@ export const sound = {
       triste: () => toca([[311, 0, 0.3], [294, 0.32, 0.3], [277, 0.64, 0.3], [262, 0.96, 1, 233]], 'sawtooth', 0.11),
     })[cual]?.();
   },
-  say(text) {
-    if (!on || !speech) return;
-    speech.cancel();
-    const line = new SpeechSynthesisUtterance(text);
-    line.lang = 'es-ES';
-    const voices = speech.getVoices();
-    line.voice = voices.find((v) => v.lang === 'es-ES') ?? voices.find((v) => v.lang.startsWith('es')) ?? null;
-    line.onend = line.onerror = () => musica.agacha(false);
-    musica.agacha(true);
-    speech.speak(line);
+  // Carga las frases sueltas de Jaime. Sin ellas, se juega igual y sin voz.
+  async prepara() {
+    if (frases) return;
+    try {
+      const [indice, mp3] = await Promise.all(['json', 'mp3'].map((x) => fetch(new URL(`./videos/voz/jaime.${x}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('sin voz'); return x === 'json' ? r.json() : r.arrayBuffer(); })));
+      audio ??= contexto();
+      const pista = await audio.decodeAudioData(mp3);
+      const salida = audio.createGain(); salida.gain.value = 1.25; salida.connect(audio.destination);
+      frases = { pista, indice, salida };
+    } catch (err) { console.warn('Sin la voz de Jaime', err); }
   },
-  hush() { musica.agacha(false); frase = null; speech?.cancel(); calla(); },
-  // Prepara la voz grabada de un juego. Si no la hay, leerá la del navegador.
+  // Jaime dice una de sus frases. `veces`: cuántas como mucho; `cada`: ms sin repetirla.
+  // Devuelve si la va a decir.
+  jaime(k, { veces = Infinity, cada = 0 } = {}) {
+    if (!on || !frases?.indice[k] || audio.state !== 'running' || locutor) return false;
+    if (pendiente?.k === k) { pendiente.t = performance.now(); return false; } // ya está en la cola
+    const antes = dichas.get(k);
+    if (antes && (antes.n >= veces || performance.now() - antes.t < cada)) return false;
+    if (hablando) pendiente = { k, t: performance.now() }; else habla(k);
+    return true;
+  },
+  // Partida nueva: las explicaciones vuelven a contarse.
+  olvida() { dichas.clear(); },
+  hush() { enmudece(); musica.agacha(false); calla(); },
+  // Prepara la voz grabada de un juego. Si no la hay, el vídeo va con subtítulos.
   async carga(juego) {
     grabada = null;
     try {
@@ -143,13 +165,12 @@ export const sound = {
       grabada = { pista, salida, frases: new Map(lista.map((f) => [f.t, f])) };
     } catch { /* juego sin voz grabada */ }
   },
-  // Lee una frase del vídeo: con la voz grabada si la hay (y devuelve lo que dura) o
-  // con la del navegador. Devuelve false si no puede hablar (sin sonido o sin voz
-  // en español) y entonces el vídeo va al ritmo de los subtítulos.
-  cuenta(texto, { voz = 'narrador', alHablar, alAcabar } = {}) {
+  // Lee una frase del vídeo y devuelve lo que dura. Devuelve false si no puede (sin sonido
+  // o sin esa frase grabada) y entonces el vídeo va al ritmo de los subtítulos.
+  cuenta(texto, { alHablar, alAcabar } = {}) {
     const g = on && audio?.state === 'running' && grabada?.frases.get(sinNombre(texto));
     if (g) {
-      speech?.cancel(); calla();
+      enmudece(); calla();
       const src = audio.createBufferSource(); src.buffer = grabada.pista;
       const gana = audio.createGain(); const t = audio.currentTime + 0.02;
       gana.gain.setValueAtTime(0, t); gana.gain.linearRampToValueAtTime(1, t + 0.012);
@@ -160,23 +181,9 @@ export const sound = {
       l.relojes.push(setTimeout(() => { if (locutor === l) { locutor = null; musica.agacha(false); alAcabar?.(); } }, g.d * 1000 + 20));
       return g.d * 1000;
     }
-    const todas = speech?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es')) ?? [];
-    if (!on || !todas.length) return false;
-    const { rate, pitch, busca } = VOCES[voz] ?? VOCES.narrador;
-    const orden = (v) => (v.lang.replace('_', '-') === 'es-ES' ? 0 : 4) + (/natural/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : 2);
-    const buenas = [...todas].sort((a, b) => orden(a) - orden(b));
-    speech.cancel();
-    const f = frase = new SpeechSynthesisUtterance(texto);
-    f.voice = (busca && buenas.find((v) => busca.test(v.name) && v !== buenas[0])) || buenas[0];
-    f.lang = f.voice.lang; f.rate = rate; f.pitch = pitch;
-    f.onboundary = (e) => { if (frase === f && e.name !== 'sentence') alHablar?.(e.charIndex); };
-    f.onend = () => { if (frase === f) { musica.agacha(false); alAcabar?.(); } };
-    f.onerror = () => { if (frase === f) { musica.agacha(false); alAcabar?.(true); } };
-    musica.agacha(true);
-    speech.speak(f);
-    return true;
+    return false;
   },
-  ritmo: (voz) => VOCES[voz]?.rate ?? 1,
+  ritmo: (voz) => RITMO[voz] ?? 1,
   // Efectos del vídeo
   disco() { if (on) { ruido(0, 0.13, 0.5, 700, 3200, 2); ruido(0.12, 0.3, 0.6, 3000, 260, 2.4); tone(420, 0.12, 0.28, 0.1, 'sawtooth', 70); } },
   golpazo() { if (on) { tone(120, 0, 0.75, 0.5, 'sine', 36); ruido(0, 0.12, 0.3, 300, 90); } },

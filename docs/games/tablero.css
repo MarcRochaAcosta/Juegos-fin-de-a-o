@@ -35,7 +35,7 @@
 .tb-alto { position: absolute; left: 0; top: 0; display: grid; gap: 4px; justify-items: start; pointer-events: none; }
 .tb-alto h2 { font-size: clamp(1.9rem, 2.6vw, 3.5rem); }
 .tb-alto h2.letters { padding: 0 20px 6px 16px; border-radius: 22px; background: rgb(38 4 11 / 0.8); }
-.tb-alto.entra h2 { animation: slam 520ms var(--spring); }
+.tb-alto h2 { animation: slam 520ms var(--spring); }
 .tb-alto h2.menor { font-size: clamp(1.7rem, 2.5vw, 3rem); }
 .tb-ronda { padding: 3px 14px 4px; border-radius: 99px; font-weight: 700; font-size: 1.15rem; color: var(--gold); background: rgb(38 4 11 / 0.8); }
 .tb-linea { padding: 2px 16px 2px 14px; border-radius: 99px; background: rgb(38 4 11 / 0.8); }
@@ -260,7 +260,6 @@ html:has(.tm-grande) { overscroll-behavior: none; }
 .tb[data-fase='reto'] .tb-centro { right: clamp(290px, 24vw, 480px); }
 .tb-reto { align-self: start; margin-top: 7vh; width: min(94%, 820px); animation: slam 480ms var(--spring); }
 .tb-frase { align-self: start; margin-top: 1.5vh; width: min(58%, 900px); animation: slam 420ms var(--spring); }
-.tb-reto.quieto, .tb-frase.quieto { animation: none; }
 .tb-reto .ticket, .tb-frase .ticket { padding: 20px 44px 24px; display: grid; gap: 10px; justify-items: center; text-align: center; }
 .tb-reto h2 { font-size: clamp(1.9rem, 2.7vw, 3.2rem); line-height: 1.12; text-wrap: balance; }
 .tb-frase h3 { font-size: clamp(1.7rem, 2.4vw, 2.9rem); line-height: 1.15; text-wrap: balance; }
@@ -311,3 +310,20 @@ html:has(.tm-grande) { overscroll-behavior: none; }
 .tm-hueco i { position: absolute; left: 50%; top: 30%; translate: -50% -50%; font: 400 2.2rem/1 var(--show); animation: tb-sube 600ms var(--out) both; pointer-events: none; }
 .tm-hueco i.bien { color: var(--grape); } .tm-hueco i.mal { color: #ff8f6e; }
 @media (prefers-reduced-motion: reduce) { .tb-trago .copa, .tm-bebe .tm-ojos, .quema > h2 { animation: none; } }
+
+/* Que se entienda: en qué punto de la ronda estamos, quién va después y qué le pasó a cada uno */
+.tb-fases { list-style: none; margin: 0 0 2px; padding: 5px 7px; display: flex; gap: 4px; border-radius: 99px; background: rgb(38 4 11 / 0.88); }
+.tb-fases li { display: flex; align-items: center; gap: 8px; padding: 4px 16px 5px 6px; border-radius: 99px; font-weight: 700; font-size: 1.05rem; color: var(--muted); }
+.tb-fases b { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; font: 400 1rem/1 var(--show); background: rgb(246 196 83 / 0.18); }
+.tb-fases .ahora { background: var(--gold); color: var(--ink); } .tb-fases .ahora b { background: var(--ink); color: var(--gold); }
+.tb-cola { display: flex; align-items: center; gap: 12px; padding: 4px 16px 5px 14px; border-radius: 99px; font-weight: 700; background: rgb(38 4 11 / 0.8); }
+.tb-cola span { display: inline-flex; align-items: center; gap: 6px; }
+.tb-tabla .n small em { font-style: normal; } .tb-tabla .nota { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.86rem; font-weight: 600; opacity: 0.85; }
+.tb-tabla .n small { align-items: center; line-height: 1.25; }
+.tb-regla { margin: 9px 0 0; padding: 8px 16px 9px; border-radius: 18px; display: grid; justify-items: center; text-align: center; font-weight: 600; font-size: 0.98rem; background: rgb(38 4 11 / 0.88); } .tb-regla b { color: var(--gold); font-size: 1.05rem; }
+.tb-aviso h3 .tb-cara { font-size: 0.95em; margin-right: 0.3em; vertical-align: -0.35em; }
+.tb-aviso .turno .ticket { background: var(--cream); } .tb-aviso .bien h3 { color: var(--grape-deep); }
+.tb-explica .tb-linea { background: none; padding: 0; color: var(--ink-soft); } .tb-explica .tb-tiempo > b { color: #b3122a; }
+.tb-opciones.ritmo button { min-height: 52px; min-width: 190px; }
+@media (max-height: 780px) { .tb-regla { padding: 4px 14px 5px; margin-top: 5px; font-size: 0.86rem; } }
+@media (max-height: 780px) { .tb-tabla ol:has(li:nth-child(9)) + .tb-regla { display: none; } }

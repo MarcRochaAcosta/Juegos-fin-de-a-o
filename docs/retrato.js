@@ -69,6 +69,8 @@ export function retrato({ name = '', color, aspecto }, { entero = false, busto =
   const el = document.createElement('span');
   el.className = entero ? 'retrato entero' : busto ? 'retrato busto' : 'retrato';
   el.style.setProperty('--c', l.color);
+  const { baile, grito, sonido, estela, ...visto } = l;
+  el._firma = JSON.stringify([visto, l.simbolo === 'inicial' && name[0], entero, busto]); // con la misma firma, el dibujo es el mismo
   const defs = `<radialGradient id="${id}c" cx=".38" cy=".3" r=".8"><stop offset=".45" stop-color="#26060c" stop-opacity="0"/><stop offset="1" stop-color="#26060c" stop-opacity=".42"/></radialGradient>${entero ? (DEGRADADO[l.acabado] ?? '').replace('id="#"', `id="${id}b"`) : ''}${entero && l.dibujo !== 'liso' ? `<pattern id="${id}d" width="16" height="16" patternUnits="userSpaceOnUse">${trazos(ESTAMPADO[l.dibujo], l)}</pattern>` : ''}`;
   el.innerHTML = `<svg viewBox="${entero ? '-44 -68 88 146' : busto ? '-46 -68 92 102' : '-32 -32 64 64'}" aria-hidden="true" focusable="false"><defs>${defs}</defs>${entero ? cuerpo(l, id) : ''}${cabeza(l, name, id)}</svg>`;
   return el;

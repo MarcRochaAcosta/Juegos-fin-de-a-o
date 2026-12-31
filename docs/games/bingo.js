@@ -69,14 +69,17 @@ function mountScreen(root, { send }) {
 
   function announce(news) {
     if (news.kind === 'ball' || news.kind === 'crazy') {
-      later(850, () => sound.say(`${news.kind === 'crazy' ? '¡Bola loca! ' : ''}${news.text}. ${news.joke}`));
+      // Jaime no tiene grabadas las bolas: canta la primera, las locas y de vez en cuando anima.
+      const loca = { '¡Terremoto!': 'terremoto', '¡Cambiazo!': 'cambiazo', '¡Reto!': 'reto' }[news.text];
+      const va = last.drawn.length;
+      later(850, () => (news.kind === 'crazy' ? sound.jaime(loca) : va === 1 ? sound.jaime('primeraBola') : va === 3 ? sound.jaime('laTocas') : va % 6 === 0 && sound.jaime('laTienes')));
       return;
     }
     const d = describe(news);
     if (d.bad) sound.boo(); else sound.fanfare();
     if (news.kind === 'line') party();
     if (news.kind === 'bingo') bigParty();
-    later(300, () => sound.say(`${d.title} ${d.text.replace(/^\+(\d+)/, '$1')}`));
+    later(900, () => sound.jaime({ line: 'linea', bingo: 'bingo', false: 'abucheo' }[news.kind]));
   }
 
   function buildText(state) {
@@ -106,7 +109,7 @@ function mountScreen(root, { send }) {
     if (state.phase === 'waiting') shown = null;
     // Al abrir la pantalla a media partida no se repite lo que ya sonó.
     if (fresh) announce(state.news);
-    if (state.spinning && !state.news?.during) { clearTimeout(voice); sound.hush(); }
+    if (state.spinning && !state.news?.during) { clearTimeout(voice); sound.hush(); if (!state.drawn.length) sound.jaime('bombo', { cada: 60_000 }); }
     seen = state.news?.n ?? 0;
 
     paintDrum(state, fresh && isBall);
@@ -120,12 +123,12 @@ function mountScreen(root, { send }) {
       return bulbs(h('div', { class: note.bad ? 'bg-banner sign bad' : 'bg-banner sign' }, r, h('div', {}, h('h2', { class: 'letters' }, note.title), h('p', {}, note.text), !note.bad && canta?.aspecto?.grito && h('p', { class: 'grito' }, canta.aspecto.grito))));
     });
     paint(text, [state.spinning, state.spinning ? state.drawn.length : shown?.n ?? shown?.text ?? null], () => buildText(state));
-    paint(controls, [state.phase, state.spinning, state.left > 0, state.auto], () => buildControls(state));
+    paint(controls, [state.phase, state.spinning, state.left > 0, state.auto], () => buildControls(state), 'mandos');
 
-    const close = players.map((p) => ({ name: p.name, color: p.color, aspecto: p.aspecto, left: state.missing[p.id] })).filter((p) => p.left !== undefined).sort((a, b) => a.left - b.left);
-    paint(missing, close, () => close.map((p) => h('li', { class: p.left <= 2 ? 'hot' : '' }, h('span', { class: 'quien' }, dot(p), p.name),
-      h('span', { class: 'grapes12', role: 'img', 'aria-label': `${CELLS - p.left} de ${CELLS}` }, Array.from({ length: CELLS }, (_, i) => h('i', { class: i < CELLS - p.left ? 'on' : '' }))))));
-    paint(history, state.drawn, () => [...state.drawn].reverse().slice(state.spinning || !isBall ? 0 : 1).map((b) => h('li', {}, `${b.emoji} ${b.text}`)));
+    const close = players.map((p) => ({ id: p.id, name: p.name, color: p.color, aspecto: p.aspecto, left: state.missing[p.id] })).filter((p) => p.left !== undefined).sort((a, b) => a.left - b.left);
+    paint(missing, close, () => close.map((p) => h('li', { 'data-k': p.id, class: p.left <= 2 ? 'hot' : '' }, h('span', { class: 'quien' }, dot(p), p.name),
+      h('span', { class: 'grapes12', role: 'img', 'aria-label': `${CELLS - p.left} de ${CELLS}` }, Array.from({ length: CELLS }, (_, i) => h('i', { class: i < CELLS - p.left ? 'on' : '' }))))), 'faltan');
+    paint(history, state.drawn, () => [...state.drawn].reverse().slice(state.spinning || !isBall ? 0 : 1).map((b) => h('li', { 'data-k': b.text }, `${b.emoji} ${b.text}`)), 'salidas');
   }
 
   return { update, unmount() { gone = true; clearTimeout(voice); sound.hush(); drum?.destroy(); } };

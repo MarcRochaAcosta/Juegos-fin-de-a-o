@@ -209,7 +209,6 @@ function monta(guion, { gente, boton, acaba }) {
       const hablado = palabras.map((p) => p.t).join(' ');
       const desde = performance.now();
       const habla = sound.cuenta(dicho ?? hablado, {
-        voz,
         alHablar: (i) => {
           if (dicho || mio !== turno || hecho) return;
           for (const r of ritmo) clearTimeout(r);
@@ -217,10 +216,10 @@ function monta(guion, { gente, boton, acaba }) {
           const n = palabras.findLastIndex((p) => p.i <= i);
           if (n > va) llega(n);
         },
-        // Si la voz se corta nada más empezar, se deja tiempo para leer.
-        alAcabar: (mal) => { const va2 = performance.now() - desde; if (mal || (habla === true && va2 < largo * 0.35)) luego(largo - va2, acabar); else acabar(); },
+        // Si la voz se corta a medias, se deja tiempo para leer.
+        alAcabar: (mal) => { if (mal) luego(largo - (performance.now() - desde), acabar); else acabar(); },
       });
-      luego(habla === true ? largo * 1.9 + 3000 : habla ? habla + 1500 : largo, acabar);
+      luego(habla ? habla + 1500 : largo, acabar);
     });
   }
 
