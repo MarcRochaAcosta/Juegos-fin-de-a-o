@@ -33,7 +33,7 @@ function pickPool() {
 export default {
   id: 'bingo',
   name: 'Bingo cañí',
-  description: 'Sin números: personajes, palabras y pueblos con guasa.',
+  description: 'Sin números: memes y famosos con guasa.',
 
   create({ players, addPoints, after }) {
     let g;

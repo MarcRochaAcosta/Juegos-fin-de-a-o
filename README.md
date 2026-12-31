@@ -32,7 +32,7 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 
 - **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos.
 - **Headbanz**: el móvil en la frente y a adivinar qué famoso eres.
-- **Bingo cañí**: sin números, con personajes, palabras y pueblos.
+- **Bingo cañí**: sin números, con memes y famosos.
 - **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
 
 ## Preparación (una sola vez)
@@ -53,7 +53,7 @@ Edita `server/games/headbanz-personajes.js`: una línea por personaje, `['Nombre
 
 ### Cambiar las bolas del bingo
 
-Edita `server/games/bingo-bolas.js`: una línea por bola, `['emoji', 'Texto', 'Chascarrillo']`. Hay tres listas (personajes, palabras y pueblos) y los retos de la bola loca.
+Edita `server/games/bingo-bolas.js`: una línea por bola, `['emoji', 'Texto', 'Chascarrillo']`. Hay dos listas (personajes y memes) y los retos de la bola loca.
 Los puntos, el tiempo entre bolas y la frecuencia de las bolas locas están al principio de `server/games/bingo.js`.
 
 ### Cambiar La Ruta de las Uvas
