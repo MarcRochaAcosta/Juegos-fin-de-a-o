@@ -4,7 +4,7 @@ import { bolas, especiales, retos } from './bingo-bolas.js';
 export const CELLS = 15; // apaisado: 3 filas de 5
 const COLUMNS = 5; // lo que hay que llenar para cantar línea
 // Cuanta más gente, más bolas normales en el bombo. Se saca hasta que alguien cante bingo.
-export const POR_PERSONA = 25;
+export const POR_PERSONA = 16; // como mínimo 15, para que nadie comparta casilla
 export const cuantas = (gente) => Math.min(bolas.length, POR_PERSONA * Math.max(2, gente));
 export const SPIN_MS = 3000;
 const PAUSE = { ball: 8000, crazy: 13000, line: 10000 }; // en automático

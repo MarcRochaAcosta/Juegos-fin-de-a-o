@@ -27,7 +27,7 @@ function setup(t, ...names) {
 test('las bolas no se repiten y caben en la casilla', () => {
   assert.equal(new Set(bolas.map((b) => b.text.toLowerCase())).size, bolas.length);
   for (const b of bolas) assert.ok(b.emoji && b.joke && b.text.length <= 25, b.text);
-  assert.equal(cuantas(10), bolas.length, 'con diez van todas al bombo');
+  assert.ok(cuantas(10) <= bolas.length && cuantas(10) >= 10 * CELLS);
 });
 
 test('cada bola tiene su efecto, y cada especial también', async () => {
@@ -198,7 +198,7 @@ test('nadie se queda congelado para siempre, aunque haya un cambiazo por medio',
 });
 
 test('el bombo lleva bolas según cuánta gente juega', (t) => {
-  for (const [n, son] of [[1, 50], [2, 50], [4, 100], [7, 175], [10, 250]]) {
+  for (const [n, son] of [[1, 32], [2, 32], [4, 64], [7, 112], [10, 160]]) {
     const { screen } = setup(t, ...Array.from({ length: n }, (_, i) => `J${i}`));
     assert.equal(screen().left, son, `${n} personas`);
     t.mock.timers.reset();
@@ -206,16 +206,16 @@ test('el bombo lleva bolas según cuánta gente juega', (t) => {
   const { room, guests, view, screen, draw, host } = setup(t, 'Ana', 'Bea', 'Pol');
   const entra = (n) => { const p = room.addGuest(n); room.setOnline(p.id, true); room.request(p.id, 'bingo'); room.accept(p.id); return p; };
   room.remove(guests[2].id);
-  assert.equal(screen().left, 50, 'si alguien se va antes de empezar, sobran las suyas');
+  assert.equal(screen().left, 32, 'si alguien se va antes de empezar, sobran las suyas');
   draw();
   const nil = entra('Nil');
-  assert.equal(screen().left + screen().drawn.length, 75, 'quien llega tarde trae las suyas');
+  assert.equal(screen().left + screen().drawn.length, 48, 'quien llega tarde trae las suyas');
   room.remove(guests[1].id); entra('Mar');
-  assert.equal(screen().left + screen().drawn.length, 75, 'entrar y salir no infla el bombo');
+  assert.equal(screen().left + screen().drawn.length, 48, 'entrar y salir no infla el bombo');
   for (let i = 0; i < 900 && screen().left; i++) draw();
   const salidas = new Set(screen().drawn.map((b) => b.text));
-  assert.equal(salidas.size, 75);
+  assert.equal(salidas.size, 48);
   for (const p of [guests[0], nil]) assert.ok(view(p).card.cells.every((c) => salidas.has(c.text)), 'todo cartón se puede acabar');
   host({ type: 'newGame' });
-  assert.equal(screen().left, 75);
+  assert.equal(screen().left, 48);
 });
