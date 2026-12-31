@@ -130,7 +130,7 @@ function mountScreen(root, { send }) {
     const close = players.map((p) => ({ id: p.id, name: p.name, color: p.color, aspecto: p.aspecto, left: state.missing[p.id] })).filter((p) => p.left !== undefined).sort((a, b) => a.left - b.left);
     paint(missing, close, () => close.map((p) => h('li', { 'data-k': p.id, class: p.left <= 2 ? 'hot' : '' }, h('span', { class: 'quien' }, dot(p), p.name),
       h('span', { class: 'grapes12', role: 'img', 'aria-label': `${CELLS - p.left} de ${CELLS}` }, Array.from({ length: CELLS }, (_, i) => h('i', { class: i < CELLS - p.left ? 'on' : '' }))))), 'faltan');
-    paint(history, state.drawn, () => [...state.drawn].reverse().slice(state.spinning || !isBall ? 0 : 1).map((b) => h('li', { 'data-k': b.text }, `${b.emoji} ${b.text}`)), 'salidas');
+    paint(history, state.drawn, () => [...state.drawn].reverse().slice(state.spinning || !isBall ? 0 : 1).slice(0, 10).map((b) => h('li', { 'data-k': b.text }, `${b.emoji} ${b.text}`)), 'salidas');
   }
 
   return { update, unmount() { gone = true; clearTimeout(voice); musica.agacha(false); drum?.destroy(); } };

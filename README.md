@@ -33,7 +33,7 @@ El aspecto sale en la tele en todos los juegos, y cada móvil lo recuerda para o
 
 - **La Ruta de las Uvas** (2 a 10): un viaje de 60 casillas del pueblo de la abuela a las campanadas de Barcelona, por seis zonas llenas de memes y de Cataluña. Hay casillas buenas y casillas que fastidian (volver atrás, perder uvas o cambiar el sitio con otra persona), dados especiales, puertas donde se compran campanas y un minijuego para todos al final de cada ronda, que se abre desde el PC con «¡Minijuego!» cuando estéis todos. Cuando alguien llega a la meta queda una última ronda, que vale doble y acaba con las doce uvas. Se puede salir desde el pueblo, desde el barrio o desde el museo, según el rato que tengáis. Con «Probar minijuegos» se ensayan sueltos. El ritmo es «Tranquilo» (con tiempo para leerlo todo) o «Rápido», y con «Pausa» se acaba el turno en marcha y se espera.
 - **Headbanz**: el móvil en la frente y a adivinar qué famoso eres.
-- **Bingo cañí**: sin números, con 250 bolas de memes y famosos (salen 60 por partida) y 15 bolas especiales, de fastidiar, de ayudar y de fiesta. No habla nadie: cada bola suena a lo que es.
+- **Bingo cañí**: sin números, con 250 bolas de memes y famosos (van todas al bombo hasta que alguien canta bingo) y 15 bolas especiales, de fastidiar, de ayudar y de fiesta. No habla nadie: cada bola suena a lo que es.
 - **Pulsador**: preguntas en voz alta y responde el primero que pulsa.
 
 ## Preparación (una sola vez)

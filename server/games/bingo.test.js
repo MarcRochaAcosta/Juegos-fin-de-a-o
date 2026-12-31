@@ -27,7 +27,7 @@ function setup(t, ...names) {
 test('las bolas no se repiten y caben en la casilla', () => {
   assert.equal(new Set(bolas.map((b) => b.text.toLowerCase())).size, bolas.length);
   for (const b of bolas) assert.ok(b.emoji && b.joke && b.text.length <= 25, b.text);
-  assert.ok(bolas.length >= 230 && bolas.length >= POOL * 2);
+  assert.ok(bolas.length >= 230); assert.equal(POOL, bolas.length, 'van todas al bombo');
 });
 
 test('cada bola tiene su efecto, y cada especial también', async () => {
@@ -37,13 +37,13 @@ test('cada bola tiene su efecto, y cada especial también', async () => {
   for (const k of Object.keys(especiales)) assert.ok(EFECTOS.includes(k), k);
 });
 
-test('los cartones casi no coinciden: hasta cinco personas, nada; con diez, muy poco', (t) => {
+test('los cartones no comparten ninguna casilla al repartir, ni con diez personas', (t) => {
   for (const n of [5, 10]) {
     const { guests, view } = setup(t, ...Array.from({ length: n }, (_, i) => `J${i}`));
     const c = guests.map((p) => new Set(view(p).card.cells.map((x) => x.text)));
     let peor = 0;
     c.forEach((x, i) => c.slice(i + 1).forEach((y) => { peor = Math.max(peor, [...x].filter((k) => y.has(k)).length); }));
-    assert.ok(peor <= (n === 5 ? 0 : 4), `${n} personas: ${peor} iguales`);
+    assert.equal(peor, 0, `${n} personas: ${peor} iguales`);
     t.mock.timers.reset();
   }
 });
@@ -120,7 +120,7 @@ test('no se puede marcar lo que no ha salido, y cantar en falso no puntúa', (t)
 
 test('una partida entera: línea, bingo, puntos y partida nueva', (t) => {
   const { guests: [a, b], view, act, host, draw, markAll, score, screen } = setup(t, 'Ana', 'Bea');
-  for (let i = 0; i < 300 && screen().left; i++) draw(); // incluye bolas especiales
+  for (let i = 0; i < 900 && screen().left; i++) draw(); // incluye bolas especiales
   assert.equal(screen().drawn.length, POOL);
   assert.equal(new Set(screen().drawn.map((d) => d.text)).size, POOL);
   assert.ok(screen().missing[a.id] > 0, 'la pantalla no chiva lo que no han marcado');
@@ -135,11 +135,13 @@ test('una partida entera: línea, bingo, puntos y partida nueva', (t) => {
   act(a, { type: 'claim', kind: 'bingo' });
   assert.deepEqual([score(a), score(b)], [2, 5]);
   assert.equal(screen().phase, 'ended');
-  const before = screen().drawn.map((d) => d.text);
+  const before = view(a).card.key;
   host({ type: 'newGame' });
   assert.equal(screen().phase, 'waiting');
-  const now = new Set(view(a).card.cells.map((c) => c.text));
-  assert.ok(before.every((x) => !now.has(x)), 'la segunda partida trae bolas nuevas');
+  assert.equal(screen().left, POOL, 'el bombo vuelve a estar lleno');
+  assert.equal(screen().drawn.length, 0);
+  assert.notEqual(view(a).card.key, before);
+  assert.equal(view(a).card.marks.length, 0);
 });
 
 test('en automático saca bolas solo y se puede parar', (t) => {

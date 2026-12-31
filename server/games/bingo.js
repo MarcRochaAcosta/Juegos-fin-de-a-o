@@ -3,7 +3,7 @@ import { bolas, especiales, retos } from './bingo-bolas.js';
 
 export const CELLS = 12; // 4 filas de 3
 const COLUMNS = 3;
-export const POOL = 60; // bolas distintas en cada partida
+export const POOL = bolas.length; // van todas al bombo, y se saca hasta que alguien cante bingo
 export const SPIN_MS = 3000;
 const PAUSE = { ball: 8000, crazy: 13000, line: 10000 }; // en automático
 const FALSE_BLOCK_MS = 6000;
@@ -19,16 +19,6 @@ export function shuffle(list) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-// Las bolas de partidas anteriores van al final de la cola, para que cada
-// partida traiga cosas nuevas.
-let recent = [];
-function pickPool() {
-  const fresh = shuffle(bolas.filter((b) => !recent.includes(b)));
-  const pool = [...fresh, ...recent].slice(0, POOL);
-  recent = [...recent.filter((b) => !pool.includes(b)), ...pool].slice(-Math.floor(bolas.length * 0.7));
-  return pool;
 }
 
 export default {
@@ -48,13 +38,13 @@ export default {
 
     const nameOf = (id) => players().find((p) => p.id === id)?.name ?? 'Alguien';
     // Reparte las bolas que menos cartones tienen, para que se parezcan lo menos posible:
-    // hasta cinco personas no comparten ninguna, y con diez cada bola está en dos cartones.
+    // con todas las bolas en juego, ni diez personas comparten casilla al repartir.
     function deal(id) {
       const otros = [...cards].filter(([x]) => x !== id).map(([, c]) => c.cells);
       const cells = [];
       const comunes = otros.map(() => 0); // cuántas lleva ya en común con cada cartón
       const peso = (b) => otros.reduce((n, c, i) => (c.includes(b) ? n + 100 + comunes[i] : n), 0);
-      for (const bolsa = shuffle(g.pool); cells.length < CELLS;) {
+      for (const bolsa = shuffle(bolas); cells.length < CELLS;) {
         const b = bolsa.reduce((x, y) => (peso(y) < peso(x) ? y : x));
         bolsa.splice(bolsa.indexOf(b), 1); cells.push(b);
         otros.forEach((c, i) => { if (c.includes(b)) comunes[i] += 1; });
@@ -67,8 +57,7 @@ export default {
       clearTimeout(nextTimer);
       clearTimeout(spinTimer);
       auto = false;
-      const pool = pickPool();
-      g = { phase: 'waiting', pool, bag: shuffle(pool), drawn: [], spinning: false, news: null, line: null, bingo: null, calm: 0 };
+      g = { phase: 'waiting', bag: shuffle(bolas), drawn: [], spinning: false, news: null, line: null, bingo: null, calm: 0 };
       cards.clear();
       for (const p of players()) deal(p.id);
     }
@@ -134,7 +123,7 @@ export default {
         return n ? 'A todo el mundo se le han borrado dos marcas. Buscad cuáles y volved a marcarlas.' : null;
       },
       inspeccion() {
-        const id = primero(); const c = cards.get(id); const nueva = c && g.bag.find((b) => !c.cells.includes(b));
+        const id = primero(); const c = cards.get(id); const nueva = c && shuffle(g.bag).find((b) => !c.cells.includes(b)); // al azar: la primera de la bolsa saldría la última
         if (!nueva) return null;
         const i = alAzar([...c.marks]); const vieja = c.cells[i].text;
         c.marks.delete(i); c.cells = c.cells.map((x, k) => (k === i ? nueva : x)); c.key = ++serial;
