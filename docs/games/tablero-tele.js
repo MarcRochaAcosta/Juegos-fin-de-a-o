@@ -10,7 +10,7 @@ import { CASILLAS, DADOS_TXT, JUEGOS_TXT, PREMIOS_TXT, ZONAS, juntar, uvasTxt } 
 const uva = () => h('i', { class: 'tb-uva', 'aria-label': 'uvas' });
 const dadito = (tipo) => h('i', { class: `tb-dadito ${tipo}`, title: DADOS_TXT[tipo].nombre });
 
-export function montar(root, { send, serverNow }) {
+export function montar(root, { send, serverNow, visto = () => true, estrena, directo }) {
   const pinta = painter();
   const lienzo = h('canvas', { 'aria-hidden': 'true' });
   const capa = h('div', { class: 'tb-tags', 'aria-hidden': 'true' });
@@ -125,6 +125,7 @@ export function montar(root, { send, serverNow }) {
   function fotograma(t) {
     if (!vivo) return;
     cuadro = requestAnimationFrame(fotograma);
+    if (document.body.classList.contains('con-video')) return; // el vídeo tapa el mapa: que descanse
     const dt = Math.min(0.1, (t - antes) / 1000); antes = t;
     if (!st) return;
     const now = serverNow();
@@ -286,18 +287,20 @@ export function montar(root, { send, serverNow }) {
 
   /* ---------- Mandos de Marc ---------- */
   let desde = 20;
+  const empezar = () => send({ type: 'empezar', desde });
   let ensayando = false;
   function pintaMando() {
     const { fase } = st;
     const saltar = (texto) => h('button', { onclick: () => send({ type: 'saltar' }) }, texto);
-    pinta(mando, [fase, st.pausa, gente.length, desde, ensayando, st.mini?.ensayo], () => {
+    pinta(mando, [visto(), fase, st.pausa, gente.length, desde, ensayando, st.mini?.ensayo], () => {
       mando.className = `tb-mando ${fase}`;
       if (fase === 'espera') {
         const faltan = 2 - gente.length;
         return ensayando ? h('div', { class: 'tb-ensayos' }, h('h3', {}, 'Probar un minijuego'), h('div', { class: 'row' }, st.minijuegos.map((m) => h('button', { disabled: gente.length < m.min, onclick: () => send({ type: 'ensayo', mini: m.id }) }, JUEGOS_TXT[m.id].nombre))),
           h('p', { class: 'muted' }, 'Son de prueba: no dan uvas ni puntos.'), h('button', { class: 'quiet', onclick: () => { ensayando = false; pintaMando(); } }, 'Volver'))
           : [h('div', { class: 'tb-opciones', role: 'group', 'aria-label': 'Desde dónde se sale' }, st.opciones.map((n) => h('button', { class: n === desde ? 'gold' : '', 'aria-pressed': String(n === desde), onclick: () => { desde = n; pintaMando(); } }, { 0: 'Viaje entero', 20: 'Desde el barrio', 30: 'Desde el museo' }[n], h('small', {}, { 30: 'unos 15 min', 20: 'unos 20 min', 0: 'unos 25 min' }[n])))),
-            h('div', { class: 'row' }, h('button', { class: 'primary grande', disabled: faltan > 0, onclick: () => send({ type: 'empezar', desde }) }, faltan > 0 ? 'Hacen falta 2 personas' : '¡Empezar!'),
+            h('div', { class: 'row' }, h('button', { class: 'primary grande', disabled: faltan > 0, onclick: () => (visto() ? empezar() : estrena(empezar)) }, faltan > 0 ? 'Hacen falta 2 personas' : '¡Empezar!'),
+              !visto() && h('button', { class: 'quiet', disabled: faltan > 0, onclick: () => { directo(); empezar(); } }, 'Empezar sin vídeo'),
               h('button', { disabled: gente.length < 1, onclick: () => { ensayando = true; pintaMando(); } }, 'Probar minijuegos'))];
       }
       if (fase === 'intro') return h('button', { class: 'quiet', onclick: () => send({ type: 'saltar' }) }, 'Saltar el paseo');

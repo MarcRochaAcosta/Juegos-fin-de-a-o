@@ -1,11 +1,13 @@
 // Pantalla principal (el PC): invitar, conceder permisos y seguir las partidas.
 // La puede ver todo el mundo, así que aquí nunca llegan secretos.
+import { antesala } from './antesala.js';
 import { countdown } from './countdown.js';
 import { ask, dot, h, painter, propImage } from './dom.js';
 import { createShowcase } from './escaparate.js';
 import { retrato } from './retrato.js';
 import { sound } from './sonido.js';
 import { createStage } from './stage.js';
+import { ponVideo } from './video.js';
 
 export function createHost(root, { net }) {
   const paint = painter();
@@ -32,7 +34,8 @@ export function createHost(root, { net }) {
 
   const tableBar = h('div', { class: 'table-bar' });
   const slot = h('div');
-  table.append(tableBar, slot);
+  const previa = h('div');
+  table.append(tableBar, previa, slot);
 
   let openGame = null; // partida que se está mostrando en grande
   let last = null;
@@ -56,8 +59,26 @@ export function createHost(root, { net }) {
   function closeShowcase() { showcase?.destroy(); showcase = null; grid.classList.remove('live'); }
   const stage = createStage(slot, (id) => ({
     me: { id: null, isAdmin: true }, serverNow: net.serverNow, send: (action) => act('action', { game: id, action }),
+    visto: () => last?.salas?.[id] === 'juego', // ¿se ha puesto ya el vídeo en esta partida?
+    estrena: (luego) => estrena(id, luego),
+    directo: () => act('sala', { game: id, sala: 'juego' }),
   }));
   const open = (id) => { openGame = id; update(last); };
+
+  // El vídeo de cómo se juega. Mientras dura, los móviles dicen «mirad la tele».
+  let video = null; // { id, control }
+  const dentro = (id) => last.players.filter((p) => p.gameId === id);
+  function cierraVideo() { const v = video; video = null; v?.control?.cierra(); }
+  async function proyecta(id, boton, alAcabar) {
+    if (video) return;
+    const mio = video = { id, control: null };
+    const control = await ponVideo(id, { gente: dentro(id), boton, alAcabar: () => { if (video === mio) video = null; alAcabar?.(); } });
+    if (video === mio) mio.control = control; else control.cierra();
+  }
+  function estrena(id, luego) {
+    act('sala', { game: id, sala: 'video' });
+    proyecta(id, '¡A jugar!', () => { act('sala', { game: id, sala: 'juego' }); luego?.(); });
+  }
 
   // La entrada de cada persona: sale su ficha bailando y dice lo suyo.
   let conocidos = null;
@@ -106,11 +127,13 @@ export function createHost(root, { net }) {
     });
   }
 
-  function buildTableBar(game) {
+  function buildTableBar(game, repetible) {
     return [
       h('button', { class: 'quiet', onclick: () => open(null) }, '← Todos los juegos'),
       h('h2', { class: 'letters' }, game.name),
-      h('button', { class: 'quiet', onclick: async () => await ask(`¿Terminar la partida de ${game.name}? Todos volverán a elegir juego.`, 'Terminar') && act('end', { game: game.id }) }, 'Terminar partida'),
+      h('div', { class: 'tb-acciones' },
+        repetible && h('button', { class: 'quiet', onclick: () => proyecta(game.id, 'Seguir jugando') }, 'Ver el vídeo'),
+        h('button', { class: 'quiet', onclick: async () => await ask(`¿Terminar la partida de ${game.name}? Todos volverán a elegir juego.`, 'Terminar') && act('end', { game: game.id }) }, 'Terminar')),
     ];
   }
 
@@ -160,6 +183,7 @@ export function createHost(root, { net }) {
     paint(requests, [asking, state.games.map((g) => g.full)], () => buildRequests(asking, state));
 
     if (openGame && !state.tables[openGame]) openGame = null;
+    if (video && video.id !== openGame) cierraVideo();
     games.hidden = Boolean(openGame);
     table.hidden = !openGame;
     root.classList.toggle('playing', Boolean(openGame));
@@ -168,10 +192,20 @@ export function createHost(root, { net }) {
     if (openGame) {
       closeShowcase();
       const game = state.games.find((g) => g.id === openGame);
-      paint(tableBar, game, () => buildTableBar(game));
-      stage.show(openGame, state.tables[openGame], state.players.filter((p) => p.gameId === openGame));
+      const gente = dentro(openGame);
+      const id = openGame;
+      // La Ruta tiene su propia salida, con el mapa; los demás esperan aquí.
+      const falta = id !== 'tablero' && state.salas?.[id] !== 'juego';
+      const repetible = !falta && (id !== 'tablero' || ['espera', 'fin'].includes(state.tables[id].fase));
+      paint(tableBar, [game, repetible], () => buildTableBar(game, repetible));
+      previa.hidden = !falta;
+      if (falta) {
+        stage.clear();
+        paint(previa, [id, gente.map((p) => [p.name, p.aspecto, p.online])], () => antesala(game, gente, { jugar: () => estrena(id), directo: () => act('sala', { game: id, sala: 'juego' }) }));
+      } else stage.show(id, state.tables[id], gente);
     } else {
       stage.clear();
+      paint(previa, null, () => null);
       paint(grid, [state.games, state.players.map((p) => [p.name, p.aspecto, p.online, p.gameId])], () => buildGames(state));
       openShowcase();
     }

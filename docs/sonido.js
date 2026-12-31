@@ -23,6 +23,33 @@ function tone(freq, start, length, volume, type = 'triangle', to = freq) {
   osc.stop(t + length);
 }
 
+// Un soplido de ruido filtrado: rascar un disco, aplausos, platillos…
+let blanco = null;
+function ruido(start, length, volume, f0, f1 = f0, q = 1.2) {
+  audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+  if (!blanco) { blanco = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = blanco.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = audio.currentTime + start;
+  const src = audio.createBufferSource(); src.buffer = blanco; src.loop = true;
+  const filtro = audio.createBiquadFilter(); filtro.type = 'bandpass'; filtro.Q.value = q;
+  filtro.frequency.setValueAtTime(f0, t); filtro.frequency.exponentialRampToValueAtTime(f1, t + length);
+  const gain = audio.createGain(); gain.gain.setValueAtTime(volume, t); gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  src.connect(filtro).connect(gain).connect(audio.destination); src.start(t, Math.random() * 0.5); src.stop(t + length);
+}
+
+// Las voces del vídeo. Cada personaje habla con su tono y, si el PC tiene varias
+// voces en español, también con otra distinta.
+const VOCES = {
+  narrador: { rate: 1.22, pitch: 1 },
+  cunado: { rate: 1.1, pitch: 0.55, busca: /pablo|[aá]lvaro|jorge|ra[uú]l|dar[ií]o/i },
+  abuela: { rate: 1.05, pitch: 1.8, busca: /helena|laura|elvira|m[oó]nica|ximena|herena/i },
+  persona: { rate: 1.12, pitch: 1.35, busca: /laura|helena|elvira|abril/i },
+  epico: { rate: 0.9, pitch: 0.6 },
+};
+let frase = null; // se guarda para que el navegador no la olvide a medias
+let banda = null;
+speech?.getVoices(); // la primera vez la lista tarda en llegar
+
 export const sound = {
   get on() { return on; },
   toggle() {
@@ -92,5 +119,49 @@ export const sound = {
     line.voice = voices.find((v) => v.lang === 'es-ES') ?? voices.find((v) => v.lang.startsWith('es')) ?? null;
     speech.speak(line);
   },
-  hush() { speech?.cancel(); },
+  hush() { frase = null; speech?.cancel(); },
+  // Lee una frase del vídeo. Devuelve false si no puede hablar (sin sonido o sin voz
+  // en español) y entonces el vídeo va al ritmo de los subtítulos.
+  cuenta(texto, { voz = 'narrador', alHablar, alAcabar } = {}) {
+    const todas = speech?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es')) ?? [];
+    if (!on || !todas.length) return false;
+    const { rate, pitch, busca } = VOCES[voz] ?? VOCES.narrador;
+    const orden = (v) => (v.lang.replace('_', '-') === 'es-ES' ? 0 : 4) + (/natural/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : 2);
+    const buenas = [...todas].sort((a, b) => orden(a) - orden(b));
+    speech.cancel();
+    const f = frase = new SpeechSynthesisUtterance(texto);
+    f.voice = (busca && buenas.find((v) => busca.test(v.name) && v !== buenas[0])) || buenas[0];
+    f.lang = f.voice.lang; f.rate = rate; f.pitch = pitch;
+    f.onboundary = (e) => { if (frase === f && e.name !== 'sentence') alHablar?.(e.charIndex); };
+    f.onend = () => { if (frase === f) alAcabar?.(); };
+    f.onerror = () => { if (frase === f) alAcabar?.(true); };
+    speech.speak(f);
+    return true;
+  },
+  ritmo: (voz) => VOCES[voz]?.rate ?? 1,
+  // Efectos del vídeo
+  disco() { if (on) { ruido(0, 0.13, 0.5, 700, 3200, 2); ruido(0.12, 0.3, 0.6, 3000, 260, 2.4); tone(420, 0.12, 0.28, 0.1, 'sawtooth', 70); } },
+  golpazo() { if (on) { tone(120, 0, 0.75, 0.5, 'sine', 36); ruido(0, 0.12, 0.3, 300, 90); } },
+  grillos() { if (on) for (const t of [0, 0.62, 1.24]) for (let i = 0; i < 4; i++) tone(4300, t + i * 0.055, 0.04, 0.035, 'sine'); },
+  mal() { if (on) for (const t of [0, 0.17]) tone(155, t, 0.14, 0.17, 'square'); },
+  bien() { if (on) [784, 988, 1319].forEach((f, i) => tone(f, i * 0.07, 0.3, 0.1)); },
+  aviso() { if (on) { tone(622, 0, 0.2, 0.12, 'sine'); tone(466, 0.13, 0.42, 0.12, 'sine'); } },
+  aplauso() { if (on) for (let i = 0; i < 34; i++) ruido(Math.random() * 1.5, 0.07, 0.12, 900 + Math.random() * 1500, 900, 0.9); },
+  // La musiquilla del vídeo: pizpireta y bajita, para que se oiga la voz.
+  banda(suena) {
+    clearInterval(banda);
+    banda = null;
+    if (!suena) return;
+    let n = 0;
+    const bajo = [196, 0, 294, 0, 196, 0, 294, 247, 220, 0, 330, 0, 147, 0, 220, 185];
+    const canto = [0, 0, 784, 740, 784, 0, 988, 0, 0, 0, 880, 831, 880, 0, 740, 0, 0, 0, 784, 740, 784, 988, 1175, 0, 1109, 0, 880, 0, 740, 0, 587, 0];
+    banda = setInterval(() => {
+      if (on && !document.hidden) {
+        if (bajo[n % 16]) tone(bajo[n % 16], 0, 0.13, 0.05);
+        if (canto[n % 32] && n % 128 > 15) tone(canto[n % 32], 0, 0.09, 0.02, 'square');
+        if (n % 4 === 2) ruido(0, 0.04, 0.03, 7000);
+      }
+      n += 1;
+    }, 150);
+  },
 };

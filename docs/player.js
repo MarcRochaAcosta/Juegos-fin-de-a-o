@@ -1,4 +1,5 @@
 // Pantalla del móvil: elegir juego, pedir permiso y jugar.
+import { espera } from './antesala.js';
 import { ask, dot, h, painter, propImage } from './dom.js';
 import { bulbs } from './luces.js';
 import { retrato } from './retrato.js';
@@ -18,7 +19,8 @@ export function createPlayer(root, { net, me }) {
     h('header', { class: 'bar' }, name, h('button', { class: 'quiet', onclick: leave }, 'Salir')),
     mia, lobby, game, list);
   const slot = h('div');
-  game.append(slot, h('button', { class: 'quiet', onclick: leaveGame }, 'Cambiar de juego'));
+  const previa = h('div');
+  game.append(previa, slot, h('button', { class: 'quiet', onclick: leaveGame }, 'Cambiar de juego'));
 
   const stage = createStage(slot, () => ({
     me: { id: me, isAdmin: false }, serverNow: net.serverNow, send: (action) => net.send({ t: 'action', action }), vestidor: () => vestidor.abre(),
@@ -89,12 +91,21 @@ export function createPlayer(root, { net, me }) {
       const fase = state.game?.state.fase ?? null;
       if (fase !== antes && ['explica', 'mini', 'dados'].includes(fase)) vestidor.cierra();
       antes = fase;
+      // Antes de empezar se espera a Marc; durante el vídeo, se mira la tele.
+      const sala = state.game?.sala ?? 'juego';
+      const falta = Boolean(state.game) && (sala === 'video' || (sala === 'espera' && state.game.id !== 'tablero'));
+      if (sala === 'video') vestidor.cierra();
       lobby.hidden = Boolean(state.game);
       game.hidden = !state.game;
       if (state.game) {
         rejected = null;
         keepAwake();
-        stage.show(state.game.id, state.game.state, state.players.filter((p) => p.gameId === state.game.id));
+        previa.hidden = !falta;
+        if (falta && mine) {
+          stage.clear();
+          const g = state.games.find((x) => x.id === state.game.id);
+          paint(previa, [sala, g.id, sala === 'espera' && [mine.name, mine.aspecto]], () => espera(sala, g, mine, { vestidor: () => vestidor.abre() }));
+        } else stage.show(state.game.id, state.game.state, state.players.filter((p) => p.gameId === state.game.id));
       } else {
         awake?.release?.().catch(() => {});
         awake = null;

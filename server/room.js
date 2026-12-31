@@ -177,7 +177,7 @@ export class Room {
 
   #table(gameId) {
     if (this.tables.has(gameId)) return this.tables.get(gameId);
-    const table = { instance: null };
+    const table = { instance: null, sala: 'espera' }; // sala: espera | video | juego
     const alive = () => this.tables.get(gameId) === table;
     this.tables.set(gameId, table);
     table.instance = this.games.get(gameId).create({
@@ -188,6 +188,14 @@ export class Room {
       after: (ms, fn) => setTimeout(() => { if (alive()) { fn(); this.onChange(); } }, ms),
     });
     return table;
+  }
+
+  // Lo que pasa antes de jugar: se espera a la gente, se ve el vídeo y se juega.
+  ponSala(gameId, sala) {
+    const table = this.tables.get(gameId);
+    if (!table || !['espera', 'video', 'juego'].includes(sala) || table.sala === sala) return;
+    table.sala = sala;
+    this.onChange();
   }
 
   endGame(gameId) {
@@ -231,7 +239,7 @@ export class Room {
       players: [...this.players.values()].map(({ token, request, awaySince, aspecto, ...visible }) => visible),
       games: this.#games(),
       request: me?.request ?? null,
-      game: table ? { id: me.gameId, state: table.instance.view(id) } : null,
+      game: table ? { id: me.gameId, sala: table.sala, state: table.instance.view(id) } : null,
     };
   }
   // La pantalla del PC la ve todo el mundo: view(null) no debe incluir secretos.
@@ -240,6 +248,7 @@ export class Room {
       players: [...this.players.values()].map(({ token, awaySince, aspecto, ...visible }) => visible),
       games: this.#games(),
       tables: Object.fromEntries([...this.tables].map(([id, t]) => [id, t.instance.view(null)])),
+      salas: Object.fromEntries([...this.tables].map(([id, t]) => [id, t.sala])),
     };
   }
 

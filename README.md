@@ -12,6 +12,7 @@ Juegos para jugar con amigos desde el móvil, sincronizados en tiempo real. Todo
 2. Abre http://localhost:3000 en el PC e inicia sesión como admin.
 3. Cuando aparezca el código QR, que lo escaneen o envíales el enlace. Cambia cada vez que abres `JUGAR.bat`, así que no lo cierres en toda la noche.
 4. Acepta a la gente según vaya pidiendo entrar. Puede haber varias partidas a la vez, con un máximo de 10 personas en cada juego.
+5. Cuando estéis todos, «Ver partida» y **«¡Jugar!»** (en La Ruta, «¡Empezar!»). Primero sale un vídeo de broma con cómo se juega, protagonizado por vuestras fichas; mientras dura, los móviles dicen «¡Mirad la tele!». Se puede saltar (Esc), ir de escena en escena (← →) o jugar sin él. Para repetirlo, «Ver el vídeo».
 
 Para jugar tú también, entra desde tu móvil como un invitado más. El PC no enseña secretos.
 
@@ -78,6 +79,15 @@ El máximo de personas por juego es `MAX_IN_GAME`, en `server/room.js`.
 2. `docs/games/<id>.js`: la pantalla. `mount(root, { me, send, serverNow })` devuelve `update(estado, jugadores)`. En la pantalla principal `me.id` es `null`.
 3. Añádelo a la lista de `server/games/index.js`.
 4. Opcional: su objeto en 3D, en la función `prop` de `docs/tres.js`, y su foto para los móviles en `docs/img/<id>.webp`. Sin ellos sale una estrella dorada.
+
+### Cambiar los vídeos
+
+No son archivos de vídeo: el PC los representa en directo con la voz del navegador, así que salen los nombres y las fichas de quienes juegan.
+
+- `docs/videos/<id>.js`: el guion de cada juego. Una lista de escenas; cada una devuelve sus frases, y cada `|` de una frase dispara la animación siguiente.
+- `docs/videos/fondos.js` y `docs/videos/piezas.js`: decorados y objetos. `docs/video.js` es el reproductor y `docs/video.css` su estilo.
+- `docs/antesala.js`: la espera de antes de jugar, en el PC y en el móvil.
+- Un juego nuevo sin guion empieza directamente, sin vídeo.
 
 ### Añadir cosas al vestidor
 

@@ -123,7 +123,7 @@
 .tb-mando { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 12px; z-index: 2; }
 .tb-mando.espera { inset-inline: 0; flex-direction: column; justify-content: center; gap: 16px; }
 .tb-mando .row { justify-content: center; }
-.tb-mando > button.quiet { color: var(--cream); background: rgb(38 4 11 / 0.8); padding: 0 18px; border-radius: 99px; }
+.tb-mando > button.quiet, .tb-mando .row > button.quiet { color: var(--cream); background: rgb(38 4 11 / 0.8); padding: 0 18px; border-radius: 99px; }
 .tb-mando .grande { min-height: 66px; min-width: 240px; font: 400 1.6rem/1 var(--show); }
 .tb-mando.explica, .tb-mando.fin, .tb-mando.resultado { inset-inline: 0; justify-content: center; }
 .tb-mando.explica button, .tb-mando.fin button { min-height: 60px; min-width: 210px; font-size: 1.2rem; }

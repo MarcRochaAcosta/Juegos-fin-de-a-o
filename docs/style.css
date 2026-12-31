@@ -491,3 +491,26 @@ input[type='range'] { min-height: 44px; padding: 0; border: 0; accent-color: var
 [data-tema='carbon'] { --wine: #141012; --wine-2: #221c1f; --wine-3: #383035; --f1: #4d4248; --f2: #2a2327; --f3: #0b0809; --tecla: #4a4046; --tecla-2: #1d181b; --muted: #cfc4c8; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; } }
+
+/* ---------- Antes de jugar ---------- */
+.antesala { display: grid; justify-items: center; gap: 22px; text-align: center; padding-top: 6px; }
+.as-cartel { padding: 34px 70px 32px; display: grid; gap: 6px; justify-items: center; animation: sign 800ms var(--spring) both; transform-origin: 50% -40px; }
+.as-cartel h2 { font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: 1.05; }
+.as-cartel p { font-weight: 700; color: var(--gold); }
+.as-cartel .as-frase { color: var(--cream); font-weight: 500; }
+.as-gente { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 190px)); justify-content: center; gap: 10px 18px; width: 100%; }
+.as-gente li { display: grid; justify-items: center; gap: 6px; min-width: 0; animation: rise 520ms var(--out) both; animation-delay: var(--i); }
+.as-gente .retrato { height: clamp(110px, 21vh, 230px); max-width: 100%; filter: drop-shadow(0 14px 12px rgb(8 0 2 / 0.45)); }
+.as-gente b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15rem; }
+.as-gente .off { opacity: 0.45; }
+.as-botones { justify-content: center; }
+.as-botones .grande { font-size: 1.7rem; padding: 18px 54px; }
+.espera { min-height: 62dvh; display: grid; align-content: center; justify-items: center; gap: 16px; text-align: center; animation: rise 420ms var(--out) both; }
+.espera .retrato { height: 250px; filter: drop-shadow(0 14px 12px rgb(8 0 2 / 0.45)); }
+.espera h2 { font-size: 2.5rem; line-height: 1.05; }
+.espera p { max-width: 32ch; font-size: 1.1rem; }
+.es-tele { font-size: 120px; line-height: 1; animation: es-tele 900ms var(--in-out) infinite alternate; }
+@keyframes es-tele { from { transform: rotate(-7deg); } to { transform: rotate(7deg) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .es-tele { animation: none; } }
+.tb-acciones { display: flex; flex-wrap: nowrap; }
+.tb-acciones .quiet { white-space: nowrap; padding-inline: 12px; }

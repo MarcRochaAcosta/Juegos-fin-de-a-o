@@ -263,3 +263,26 @@ test('cambiar de nombre, y volver con el traje de la otra vez', async () => {
   assert.deepEqual([l.gorro, l.color, l.simbolo], ['barretina', '#ff7d9c', 'chulo']);
   assert.ok(Object.entries(OPCIONES).every(([k, v]) => Object.hasOwn(v, l[k])));
 });
+
+test('antes de jugar: se espera, se pone el vídeo y se juega; al acabar, vuelta a empezar', () => {
+  const sala = new Room({ games });
+  const p = sala.addGuest('Vera');
+  sala.setOnline(p.id, true);
+  sala.request(p.id, 'headbanz');
+  sala.accept(p.id);
+  const movil = () => sala.viewForPlayer(p.id).game.sala;
+  assert.equal(movil(), 'espera');
+  sala.ponSala('headbanz', 'video');
+  assert.equal(movil(), 'video');
+  assert.equal(sala.viewForHost().salas.headbanz, 'video');
+  sala.ponSala('headbanz', 'otra-cosa'); // se ignora
+  sala.ponSala('no-existe', 'juego');
+  assert.equal(movil(), 'video');
+  sala.ponSala('headbanz', 'juego');
+  assert.equal(movil(), 'juego');
+  sala.endGame('headbanz');
+  assert.equal(sala.viewForHost().salas.headbanz, undefined);
+  sala.request(p.id, 'headbanz');
+  sala.accept(p.id);
+  assert.equal(movil(), 'espera');
+});

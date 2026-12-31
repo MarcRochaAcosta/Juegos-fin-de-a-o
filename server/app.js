@@ -91,6 +91,7 @@ export function createApp({ room, admin, fotos }) {
   const hostActions = {
     accept: (m) => room.accept(m.id),
     acceptAll: () => room.acceptAll(),
+    sala: (m) => room.ponSala(m.game, m.sala),
     reject: (m) => {
       const game = room.reject(m.id);
       if (game && sockets.has(m.id)) send(sockets.get(m.id), { t: 'rejected', game });
